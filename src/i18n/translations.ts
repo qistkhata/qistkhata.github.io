@@ -1,0 +1,5011 @@
+import type { Language, PaymentMethod } from '../types/models';
+
+/**
+ * ============================================================================
+ * ROMAN URDU SPELLING GLOSSARY (used consistently across the entire app)
+ * ============================================================================
+ * - Home               -> Home
+ * - Customers          -> Customers / Customer
+ * - I Gave             -> Maine Diya
+ * - I Got              -> Mujhe Mila
+ * - Cash               -> Cash (Naqd)
+ * - Installment        -> Qist / Iqsat
+ * - Remaining Balance  -> Baqaya Raqam
+ * - Previous Balance   -> Pichla Baqaya
+ * - Total Due Now      -> Ab Kul Baqaya
+ * - Overdue            -> Zaaid-ul-Mead (Late)
+ * - Due Today          -> Aaj Ki Qist
+ * - Advance            -> Advance
+ * - Customer Ledger    -> Customer Khata
+ * - Receipt            -> Raseed
+ * - Reports            -> Reports
+ * - Settings           -> Settings
+ * - Business           -> Karobar
+ * - Guarantor          -> Zamin
+ * - CNIC               -> CNIC / Shanakhti Card
+ * - Backup             -> Backup
+ * - Restore            -> Bahal Karein
+ */
+
+export const LANGUAGE_OPTIONS: Array<{
+  code: Language;
+  shortLabel: string;
+  fullLabel: string;
+  dir: 'rtl' | 'ltr';
+}> = [
+  { code: 'ur', shortLabel: 'اردو', fullLabel: 'اردو (Urdu)', dir: 'rtl' },
+  { code: 'roman', shortLabel: 'Roman', fullLabel: 'Roman Urdu', dir: 'ltr' },
+  { code: 'en', shortLabel: 'EN', fullLabel: 'English', dir: 'ltr' },
+];
+
+export function getLanguageDir(lang: Language): 'rtl' | 'ltr' {
+  return lang === 'ur' ? 'rtl' : 'ltr';
+}
+
+export interface TranslationStrings {
+  appDefaultName: string;
+  logoAriaLabel: string;
+  loadingApp: string;
+  offlineBanner: string;
+  close: string;
+  cancel: string;
+  save: string;
+  saving: string;
+  pleaseWait: string;
+  back: string;
+  edit: string;
+  delete: string;
+  understood: string;
+  noneDash: string;
+  neverBackedUp: string;
+
+  months: [
+    string, string, string, string, string, string,
+    string, string, string, string, string, string
+  ];
+  paymentMethods: Record<PaymentMethod, string>;
+
+  nav: {
+    dashboard: string;
+    customers: string;
+    suppliers: string;
+    wallet: string;
+    calculator: string;
+    reports: string;
+    settings: string;
+  };
+
+  business: {
+    firstLaunchTitle: string;
+    firstLaunchSubtitle: string;
+    businessNameLabel: string;
+    businessNamePlaceholder: string;
+    startBtn: string;
+    errNameRequired: string;
+    switcherTitle: string;
+    addNewBusinessBtn: string;
+    addBusinessModalTitle: string;
+    editBusinessModalTitle: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    addressLabel: string;
+    addressPlaceholder: string;
+    activeDetailsHeading: string;
+    saveDetailsBtn: string;
+    customersCount: (n: number) => string;
+    activeBadge: string;
+    allBusinessesToggle: string;
+    allBusinessesTitle: string;
+    allBusinessesReceivable: string;
+    allBusinessesMonthCollection: string;
+    allBusinessesCount: (n: number) => string;
+    manageTitle: string;
+    manageDesc: string;
+    renameBtn: string;
+    deleteBtn: string;
+    deleteTitle: string;
+    deleteMessage: (name: string, customersCount: number) => string;
+    deleteConfirmBtn: string;
+    cannotDeleteLast: string;
+  };
+
+  pwa: {
+    installShort: string;
+    installFull: string;
+    alreadyInstalled: string;
+    guideTitle: string;
+    iosSteps: [string, string, string];
+    androidSteps: [string, string, string];
+    iosBannerTitle: string;
+    iosBannerBody: string;
+    iosBannerGuideBtn: string;
+    iosBannerDismissLabel: string;
+    iosOpenInSafariNote: string;
+    iosGuideHeading: string;
+    androidGuideHeading: string;
+    iosStep1Title: string;
+    iosStep1Desc: string;
+    iosStep2Title: string;
+    iosStep2Desc: string;
+    iosStep3Title: string;
+    iosStep3Desc: string;
+    shareIconLabel: string;
+    addToHomeLabel: string;
+    addConfirmLabel: string;
+    showGuideBtn: string;
+    hideGuideBtn: string;
+    updateReadyText: string;
+    refreshBtn: string;
+  };
+
+  pin: {
+    enterSubtitle: string;
+    wrongPin: string;
+    backspaceLabel: string;
+  };
+
+  dashboard: {
+    restoreFromGoogleBtn: string;
+    checkingDrive: string;
+    lastBackupLabel: string;
+    connectedAsLabel: string;
+    backupNow: string;
+    backupRunning: string;
+    savingBackup: string;
+    noBackupYetTitle: string;
+    daysSinceBackupTitle: (days: number) => string;
+    backupWarningBody: string;
+    entriesReminderTitle: (count: number) => string;
+    entriesReminderBody: string;
+    searchCustomersLabel: string;
+    addNewCustomer: string;
+    viewCustomersBtn: string;
+    kpiOutstanding: string;
+    customersWithBalance: (count: number) => string;
+    kpiMonthCollection: string;
+    paymentsCount: (count: number) => string;
+    kpiDueToday: string;
+    dueTodayCount: (count: number) => string;
+    kpiOverdue: string;
+    overdueCount: (count: number) => string;
+    emptyTitle: string;
+    emptyBody: string;
+    emptyAddCustomerBtn: string;
+    todayDueHeading: (count: number) => string;
+    noDueToday: string;
+    monthlyPlanLine: (monthly: string, total: string) => string;
+    gotBtn: string;
+    reminderBtn: string;
+    overdueHeading: (count: number) => string;
+    noOverdue: string;
+    daysLateLine: (days: number, dateStr: string) => string;
+    overdueMissedLine: (days: number, missed: number, dateStr: string) => string;
+    billCalculatorBtn: string;
+    suppliersBtn: string;
+    financialOverviewHeading: string;
+    selectedMonthLabel: string;
+    kpiMonthlyProfit: string;
+    kpiProfitExplain: string;
+    kpiSalesExplain: string;
+    salesWithoutCostNote: (count: number) => string;
+    costNotEnteredForSales: (count: number) => string;
+    noCostSalesYet: string;
+    kpiMarkupProfitSub: (markup: string) => string;
+    kpiNetMarginSub: string;
+    kpiMonthSales: string;
+    kpiAllTimeSalesSub: (amt: string) => string;
+    kpiMonthPurchases: string;
+    kpiAllTimePurchasesSub: (amt: string) => string;
+    kpiTotalPayables: string;
+    suppliersWithBalance: (count: number) => string;
+    kpiMonthlyDue: string;
+  };
+
+  customers: {
+    title: string;
+    totalReceivableLabel: string;
+    exportListPdfBtn: string;
+    exportingPdf: string;
+    addNewBtn: string;
+    searchPlaceholder: string;
+    clearSearchLabel: string;
+    foundCount: (shown: number, total: number) => string;
+    filterAll: string;
+    filterOwing: string;
+    filterOverdue: string;
+    sortLabel: string;
+    sortRecent: string;
+    sortName: string;
+    sortHighest: string;
+    emptyNone: string;
+    emptyNoMatch: string;
+    addFromSearchBtn: (query: string) => string;
+    settledLabel: string;
+    creditLabel: string;
+    lastActivityPrefix: string;
+    noActivityYet: string;
+    overdueTag: (days: number) => string;
+    overdueMissedTag: (days: number, missed: number) => string;
+    dueTodayTag: string;
+    monthlyShort: (amt: string) => string;
+    nextDueShort: (date: string) => string;
+    calculatorShortcutBtn: string;
+    modalAddTitle: string;
+    modalEditTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    cnicLabel: string;
+    cnicPlaceholder: string;
+    addressLabel: string;
+    addressPlaceholder: string;
+    guarantorNameLabel: string;
+    guarantorNamePlaceholder: string;
+    guarantorPhoneLabel: string;
+    guarantorPhonePlaceholder: string;
+    errNameRequired: string;
+    pickFromContactsBtn: string;
+    pdfListTitle: string;
+    pdfColCustomer: string;
+    pdfColPhone: string;
+    pdfColNextDue: string;
+    pdfColBalance: string;
+    duplicateWarningMessage: (name: string) => string;
+    duplicateOpenBtn: string;
+    duplicateAddAnywayBtn: string;
+  };
+
+  ledger: {
+    totalBalanceLabel: string;
+    creditBalanceLabel: string;
+    settledBadge: string;
+    creditBadge: string;
+    youWillGet: string;
+    reportPdfBtn: string;
+    shareImageBtn: string;
+    preparingImage: string;
+    reminderBtn: string;
+    callBtn: string;
+    smsBtn: string;
+    editPlanLink: string;
+    setDueDateBtn: string;
+    monthlyPlanLabel: string;
+    nextDueDateLabel: string;
+    noPlanSet: string;
+    combinedPlanEven: (total: string, months: number, monthly: string) => string;
+    combinedPlanWithLast: (
+      total: string,
+      months: number,
+      monthly: string,
+      last: string
+    ) => string;
+    combinedPlanSingle: (total: string, amount: string) => string;
+    planModalTitle: string;
+    planMonthlyInputLabel: string;
+    planDueDateInputLabel: string;
+    planClearDueDate: string;
+    entriesHeading: (count: number) => string;
+    noEntries: string;
+    entryGaveInstallment: string;
+    entryGaveCash: string;
+    entryGot: string;
+    entryAdvance: string;
+    runningBalanceLabel: string;
+    iGaveBtn: string;
+    iGotBtn: string;
+    colDate: string;
+    colDetail: string;
+    colGave: string;
+    colGot: string;
+    colBalance: string;
+    totalDueNowLabel: string;
+    phonePrefix: string;
+    cnicPrefix: string;
+    addressPrefix: string;
+    guarantorPrefix: string;
+    deleteCustomerLabel: string;
+    deleteTitle: string;
+    deleteMessage: (name: string) => string;
+    deleteConfirmBtn: string;
+    deleteEntryTitle: string;
+    deleteEntryMessage: string;
+    editEntryTitle: string;
+    editEntryAmountLabel: string;
+    editEntryNoteLabel: string;
+    editEntryDateLabel: string;
+    editEntryConfirmTitle: string;
+    editEntryConfirmMessage: (amount: string, date: string) => string;
+    editEntryConfirmBtn: string;
+    editEntryErrAmount: string;
+    noPhoneForCall: string;
+    receiptAction: string;
+    feedbackShared: string;
+    feedbackDownloaded: string;
+    printSubtitle: string;
+    datePrefix: string;
+    costNotEnteredBadge: string;
+    overdueDetail: (days: number, missed: number) => string;
+  };
+
+  gaveSheet: {
+    title: string;
+    amountLabel: string;
+    amountPlaceholder: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    entryDatePrefix: string;
+    modeCash: string;
+    modeCashDesc: string;
+    modeInstallments: string;
+    modeInstallmentsDesc: string;
+    advanceLabel: string;
+    advancePlaceholder: string;
+    monthlyLabel: string;
+    monthlyPlaceholder: string;
+    liveSummaryEven: (remaining: string, months: number, regAmt: string) => string;
+    liveSummaryMulti: (
+      remaining: string,
+      months: number,
+      regCount: number,
+      regAmt: string,
+      lastAmt: string
+    ) => string;
+    liveSummarySingle: (remaining: string, amount: string) => string;
+    liveSummaryPaidFull: string;
+    longPlanWarning: (months: number, years: number, remMonths: number) => string;
+    previousBalanceNotice: (prev: string, added: string, total: string) => string;
+    firstDueDatePrefix: string;
+    changeDateLink: string;
+    hideDateLink: string;
+    saveCashBtn: string;
+    saveInstallmentBtn: string;
+    errAmountRequired: string;
+    errAdvanceTooHigh: string;
+    errMonthlyRequired: string;
+    costPriceLabel: string;
+    costPricePlaceholder: string;
+    profitPreview: (profit: string) => string;
+    headerLiveTitle: (amount: string, name: string) => string;
+    addNotePrompt: string;
+    clearAmountAria: string;
+    moreDetailsLabel: string;
+    noteRowLabel: string;
+    dateRowLabel: string;
+  };
+
+  gotSheet: {
+    title: string;
+    currentBalanceLabel: string;
+    amountLabel: string;
+    amountPlaceholder: string;
+    quickMonthlyBtn: (amt: string) => string;
+    quickFullBtn: (amt: string) => string;
+    noteLabel: string;
+    notePlaceholder: string;
+    methodLabel: string;
+    dateLabel: string;
+    changeDateLink: string;
+    nextDueAdvanceHint: (newDate: string) => string;
+    balanceAfterLabel: string;
+    creditAfterLabel: string;
+    overpayTitle: string;
+    overpayMessage: (creditAmt: string) => string;
+    overpayConfirmBtn: string;
+    saveBtn: string;
+    errAmountRequired: string;
+    headerLiveTitle: (amount: string, name: string) => string;
+    addNotePrompt: string;
+  };
+
+  billModal: {
+    titleSale: string;
+    titlePayment: string;
+    savedSuccess: string;
+    itemsLabel: string;
+    itemNoteLabel: string;
+    previousBalance: string;
+    thisSale: string;
+    paymentReceived: string;
+    totalDueNow: string;
+    customerCredit: string;
+    monthlyInstallmentLabel: string;
+    remainingMonthsLabel: string;
+    remainingMonthsCount: (months: number) => string;
+    remainingMonthsBreakdown: (
+      regularCount: number,
+      monthly: string,
+      totalMonths: number,
+      lastDifferent?: string
+    ) => string;
+    remainingMonthsValue: (
+      months: number,
+      monthly: string,
+      lastDifferent?: string
+    ) => string;
+    nextDueDateLabel: string;
+    cashSaleNoBalanceChange: string;
+    receiptLangLabel: string;
+    shareImageBtn: string;
+    shareImageShort: string;
+    sharePdfShort: string;
+    downloadImageBtn: string;
+    sendWhatsAppBtn: string;
+    sendWhatsAppShort: string;
+    preparingReceipt: string;
+    feedbackShared: string;
+    feedbackDownloaded: string;
+  };
+
+  itemsSheet: {
+    rowLabel: string;
+    rowEmptyHint: string;
+    rowSummary: (count: number, total: string) => string;
+    moreItemsSuffix: (extra: number) => string;
+    title: string;
+    itemNameLabel: string;
+    itemNamePlaceholder: string;
+    qtyLabel: string;
+    unitPriceLabel: string;
+    lineTotalLabel: string;
+    addAnotherBtn: string;
+    useTotalBtn: (total: string) => string;
+    saveItemsBtn: string;
+    grandTotalLabel: string;
+    removeItemAria: string;
+    errEmptyItems: string;
+  };
+
+  entryDetails: {
+    title: string;
+    typeLabel: string;
+    dateTimeLabel: string;
+    amountLabel: string;
+    advanceLabel: string;
+    monthlyLabel: string;
+    itemsLabel: string;
+    noteLabel: string;
+    costPriceLabel: string;
+    methodLabel: string;
+    receiptNoLabel: string;
+    balanceAfterLabel: string;
+    receiptBtn: string;
+    editBtn: string;
+    deleteBtn: string;
+    typeCashSale: string;
+    typeInstallmentSale: string;
+    typePayment: string;
+    typeAdvance: string;
+    typePurchase: string;
+    typeSupplierPayment: string;
+  };
+
+  privacy: {
+    cardTitle: string;
+    cardDesc: string;
+    openBtn: string;
+    pageTitle: string;
+    intro: string;
+    points: Array<{ title: string; body: string }>;
+  };
+
+  reports: {
+    title: string;
+    subtitle: string;
+    monthLabel: string;
+    yearLabel: string;
+    monthlyCollectionTitle: (monthLabel: string) => string;
+    collectedLabel: string;
+    expectedMonthLabel: string;
+    collectionRateLabel: string;
+    methodsHeading: string;
+    businessSummaryTitle: string;
+    totalGaveInstallmentsLabel: string;
+    totalGaveCashLabel: string;
+    totalCollectedAllTimeLabel: string;
+    totalReceivableLabel: string;
+    sixMonthsTitle: string;
+    defaultersHeading: (count: number) => string;
+    noDefaulters: string;
+    defaulterMeta: (daysLate: number, dueDate: string) => string;
+    defaulterMissedMeta: (daysLate: number, missed: number, dueDate: string) => string;
+    monthlyPrefix: string;
+    exportPdfBtn: string;
+    shareImageBtn: string;
+    shareWhatsAppBtn: string;
+    monthlyProfitTitle: string;
+    monthlyProfitLabel: string;
+    kpiProfitExplain: string;
+    kpiSalesExplain: string;
+    salesWithoutCostExcluded: (count: number) => string;
+    costNotEnteredForSales: (count: number) => string;
+    noCostSalesYet: string;
+    saleMarkupProfitLabel: string;
+    netSalesMinusPurchasesLabel: string;
+    monthSalesLabel: string;
+    monthPurchasesLabel: string;
+    monthSupplierPaidLabel: string;
+    totalSalesAllTimeLabel: string;
+    totalPurchasesAllTimeLabel: string;
+    totalPayableLabel: string;
+    monthlyDueOverdueLabel: string;
+    suppliersPayableHeading: (count: number) => string;
+    noSuppliersPayable: string;
+    printMonthlyTitle: (monthLabel: string) => string;
+    profitNoteMarkup: string;
+    profitNoteFallback: string;
+    feedbackShared: string;
+    feedbackDownloaded: string;
+  };
+
+  suppliers: {
+    title: string;
+    totalPayableLabel: string;
+    totalPurchasesAllTimeLabel: string;
+    totalPurchasesMonthLabel: string;
+    exportListPdfBtn: string;
+    addNewBtn: string;
+    searchPlaceholder: string;
+    filterAll: string;
+    filterPayable: string;
+    emptyNone: string;
+    emptyNoMatch: string;
+    addFromSearchBtn: (query: string) => string;
+    settledLabel: string;
+    advanceLabel: string;
+    youWillPay: string;
+    supplierAdvanceBadge: string;
+    modalAddTitle: string;
+    modalEditTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    addressLabel: string;
+    addressPlaceholder: string;
+    notesLabel: string;
+    notesPlaceholder: string;
+    errNameRequired: string;
+    totalPayableHeaderLabel: string;
+    totalPurchasedLabel: string;
+    totalPaidLabel: string;
+    recordPurchaseBtn: string;
+    paySupplierBtn: string;
+    purchaseSheetTitle: string;
+    paymentSheetTitle: string;
+    amountLabel: string;
+    amountPlaceholder: string;
+    notePurchaseLabel: string;
+    notePurchasePlaceholder: string;
+    notePaymentLabel: string;
+    notePaymentPlaceholder: string;
+    methodLabel: string;
+    dateLabel: string;
+    savePurchaseBtn: string;
+    savePaymentBtn: string;
+    errAmountRequired: string;
+    entryPurchase: string;
+    entryPayment: string;
+    colDate: string;
+    colDetail: string;
+    colPurchase: string;
+    colPaid: string;
+    colBalance: string;
+    entriesHeading: (count: number) => string;
+    noEntries: string;
+    deleteSupplierLabel: string;
+    deleteTitle: string;
+    deleteMessage: (name: string) => string;
+    deleteConfirmBtn: string;
+    deleteEntryTitle: string;
+    deleteEntryMessage: string;
+    editEntryTitle: string;
+    whatsappSummaryBtn: string;
+    printSubtitle: string;
+    pdfListTitle: string;
+    pdfColSupplier: string;
+    pdfColPhone: string;
+    pdfColPurchased: string;
+    pdfColPayable: string;
+    totalPayableNowLabel: string;
+    purchaseHeaderLiveTitle: (amount: string, name: string) => string;
+    paymentHeaderLiveTitle: (amount: string, name: string) => string;
+    addNotePrompt: string;
+  };
+
+  calculator: {
+    title: string;
+    subtitle: string;
+    customerLabel: string;
+    noCustomerOption: string;
+    itemNoteLabel: string;
+    itemNotePlaceholder: string;
+    itemAmountLabel: string;
+    itemAmountPlaceholder: string;
+    downPaymentLabel: string;
+    downPaymentPlaceholder: string;
+    markupModeLabel: string;
+    modeFixedPkr: string;
+    modePercent: string;
+    modeTotalFinanced: string;
+    markupPkrLabel: string;
+    markupPercentLabel: string;
+    totalFinancedLabel: string;
+    monthsLabel: string;
+    monthsPlaceholder: string;
+    firstDueDateLabel: string;
+    saleDateLabel: string;
+    monthlyInstallmentKpi: string;
+    totalPayableKpi: string;
+    totalMarkupKpi: string;
+    financedPrincipalKpi: string;
+    remainingAfterAdvanceLabel: string;
+    scheduleHeading: (months: number) => string;
+    colNo: string;
+    colDueDate: string;
+    colAmount: string;
+    colRemaining: string;
+    emptyScheduleHint: string;
+    saveToCustomerBtn: string;
+    selectCustomerToSaveHint: string;
+    printPdfBtn: string;
+    shareImageBtn: string;
+    shareWhatsAppBtn: string;
+    resetBtn: string;
+    errSelectCustomer: string;
+    errInvalidAmounts: string;
+    errAdvanceTooHigh: string;
+    errMonthsRequired: string;
+    printSubtitle: string;
+    feedbackShared: string;
+    feedbackDownloaded: string;
+    lastInstallmentNote: (lastAmt: string) => string;
+    customerBarLabel: string;
+    customerNone: string;
+    selectCustomerBtn: string;
+    changeCustomerBtn: string;
+    clearCustomerBtn: string;
+    selectCustomerModalTitle: string;
+    searchCustomerPlaceholder: string;
+    monthlyInstallmentBig: string;
+    totalBillShort: string;
+    remainingShort: string;
+    monthsShort: string;
+    myProfitShort: string;
+    costPriceRow: string;
+    profitRow: string;
+    finalPriceRow: string;
+    advanceRow: string;
+    monthlyRow: string;
+    monthsRow: string;
+    switchRs: string;
+    switchPercent: string;
+    switchFinalPrice: string;
+    calcByMonthsLink: string;
+    calcByMonthlyLink: string;
+    breakdownEven: (months: number, monthly: string) => string;
+    breakdownWithLast: (regularCount: number, monthly: string, last: string) => string;
+    paidInFullLabel: string;
+    noteCollapsedBtn: string;
+    noteModalTitle: string;
+    notePlaceholder: string;
+    sendQuoteWhatsAppBtn: string;
+    saveToLedgerBtn: string;
+    keyNext: string;
+    keyClear: string;
+    errCostOrTotal: string;
+    errMonthlyOrMonths: string;
+    rsPrefix: string;
+    formulaTotalBill: string;
+    formulaRemaining: string;
+    formulaMonths: string;
+    formulaMonthly: string;
+    formulaMyProfit: string;
+    hideKeypadBtn: string;
+    showKeypadBtn: string;
+  };
+
+  settings: {
+    title: string;
+    subtitle: string;
+    sectionBackup: string;
+    sectionSecurity: string;
+    sectionApp: string;
+    sectionDangerZone: string;
+    languageTitle: string;
+    languageDesc: string;
+    urduFontTitle: string;
+    urduFontDesc: string;
+    urduFontNastaliq: string;
+    urduFontSimple: string;
+    driveTitle: string;
+    signOutBtn: string;
+    switchAccountBtn: string;
+    connectedAccountLabel: string;
+    notConnectedAccount: string;
+    driveDesc: string;
+    clientIdMissingNote: string;
+    lastBackupLabel: string;
+    entriesSinceLabel: string;
+    persistentStorageLabel: string;
+    storageGranted: string;
+    storageStandard: string;
+    storageUnsupported: string;
+    iosStorageWarningTitle: string;
+    iosStorageWarningBody: string;
+    iosStandaloneDriveNote: string;
+    exportCsvShareHint: string;
+    backupNowBtn: string;
+    restoreDriveBtn: string;
+    remind20Label: string;
+    encryptionTitle: string;
+    encryptionWarning: string;
+    encryptionActive: string;
+    removePasswordBtn: string;
+    newPasswordPlaceholder: string;
+    confirmPasswordPlaceholder: string;
+    savePasswordBtn: string;
+    csvTitle: string;
+    csvDesc: string;
+    exportCsvBtn: string;
+    shareCsvBtn: string;
+    importCsvBtn: string;
+    pinTitle: string;
+    pinDesc: string;
+    pinActiveText: string;
+    disablePinBtn: string;
+    pinPlaceholder: string;
+    pinConfirmPlaceholder: string;
+    enablePinBtn: string;
+    pwaTitle: string;
+    pwaDesc: string;
+    resetTitle: string;
+    resetDesc: string;
+    resetBtn: string;
+    resetStep1Title: string;
+    resetStep1Body: (businesses: number, customers: number, suppliers: number) => string;
+    resetStep1ContinueBtn: string;
+    resetStep2Title: string;
+    resetStep2Body: string;
+    resetStep2TypePrompt: string;
+    resetStep2Placeholder: string;
+    resetStep2ConfirmBtn: string;
+    csvConfirmTitle: string;
+    csvConfirmBody: (businesses: number, custs: number, entries: number) => string;
+    csvConfirmBtn: string;
+  };
+
+  whatsappModal: {
+    title: string;
+    messageLangLabel: string;
+    messagePreviewLabel: string;
+    recipientLabel: string;
+    noPhonePickInWhatsApp: string;
+    openWhatsAppBtn: string;
+  };
+
+  whatsappTemplates: {
+    reminder: (p: {
+      customerName: string;
+      totalBalance: string;
+      monthlyInstallment?: string;
+      remainingMonthsCountText?: string;
+      remainingMonthsBreakdownText?: string;
+      nextDueDate?: string;
+      shopName: string;
+      shopPhone?: string;
+      isOverdue?: boolean;
+    }) => string;
+    bill: (p: {
+      customerName: string;
+      itemLines?: string[];
+      itemNote?: string;
+      date: string;
+      receiptNo?: string;
+      previousBalance?: string;
+      thisSale?: string;
+      paymentReceived?: string;
+      totalDueNow: string;
+      isCredit?: boolean;
+      isCashSale?: boolean;
+      monthlyInstallment?: string;
+      remainingMonthsCountText?: string;
+      remainingMonthsBreakdownText?: string;
+      nextDueDate?: string;
+      shopName: string;
+      shopPhone?: string;
+      shopAddress?: string;
+    }) => string;
+    supplierSummary: (p: {
+      supplierName: string;
+      date: string;
+      totalPurchased: string;
+      totalPaid: string;
+      payableNow: string;
+      isAdvance?: boolean;
+      lastEntryLine?: string;
+      itemLines?: string[];
+      shopName: string;
+      shopPhone?: string;
+    }) => string;
+    schedule: (p: {
+      customerName?: string;
+      itemNote?: string;
+      itemPrice: string;
+      advance: string;
+      markup: string;
+      totalPayable: string;
+      months: number;
+      monthlyInstallment: string;
+      lastInstallment?: string;
+      firstDueDate: string;
+      shopName: string;
+      shopPhone?: string;
+    }) => string;
+    monthlyReport: (p: {
+      monthLabel: string;
+      monthlyProfit: string;
+      monthSales: string;
+      monthPurchases: string;
+      monthCollection: string;
+      totalReceivable: string;
+      totalPayable: string;
+      overdueTotal: string;
+      shopName: string;
+      shopPhone?: string;
+    }) => string;
+    calculatorQuote: (p: {
+      customerName?: string;
+      itemNote?: string;
+      totalBill: string;
+      advance: string;
+      monthlyInstallment: string;
+      monthsText: string;
+      shopName: string;
+      shopPhone?: string;
+    }) => string;
+  };
+
+  canvasReceipt: {
+    subtitlePayment: (phone?: string) => string;
+    subtitleBill: (phone?: string) => string;
+    receiptNo: (no: string) => string;
+    date: (d: string) => string;
+    paidHeading: string;
+    saleHeading: string;
+    cashSaleHeading: string;
+    customerName: string;
+    phone: string;
+    items: string;
+    itemNote: string;
+    method: string;
+    previousBalance: string;
+    thisSale: string;
+    paymentReceived: string;
+    totalDueNow: string;
+    customerCredit: string;
+    monthlyInstallment: string;
+    remainingMonths: string;
+    installmentPlan: string;
+    nextDueDate: string;
+    footer: string;
+  };
+
+  canvasLedger: {
+    subtitle: string;
+    date: (d: string) => string;
+    phone: (p: string) => string;
+    monthlyPlan: (amt: string, due?: string) => string;
+    colDate: string;
+    colDetail: string;
+    colGave: string;
+    colGot: string;
+    colBalance: string;
+    totalDueNow: string;
+    noEntries: string;
+    moreEntriesNote: (count: number) => string;
+  };
+
+  modals: {
+    restoreTitle: string;
+    latestFound: string;
+    dateLabel: string;
+    sizeLabel: string;
+    availableBackups: (count: number) => string;
+    overwriteWarning: string;
+    confirmRestoreBtn: string;
+    restoringBtn: string;
+    decryptTitle: string;
+    decryptBody: string;
+    decryptPlaceholder: string;
+    decryptSubmitBtn: string;
+    decryptingBtn: string;
+    pruneTitle: string;
+    pruneBody: (count: number) => string;
+    pruneConfirmBtn: string;
+    pruneKeepBtn: string;
+    driveFallbackTitle: string;
+    driveFallbackSuggestion: string;
+    driveFallbackCsvBtn: string;
+    driveFallbackOpenSettingsBtn: string;
+    driveFallbackTryAgainBtn: string;
+    driveFallbackIosHint: string;
+  };
+
+  toasts: {
+    dbLoadError: string;
+    businessCreated: string;
+    businessUpdated: string;
+    businessDeleted: string;
+    businessSwitched: (name: string) => string;
+    customerAdded: string;
+    customerUpdated: string;
+    customerDeleted: string;
+    entrySaved: string;
+    entryUpdated: string;
+    entryDeleted: string;
+    planUpdated: string;
+    allDataReset: string;
+    driveAccountConnected: (account: string) => string;
+    backupEncryptedSuccess: string;
+    backupSuccess: string;
+    backupError: string;
+    prunedSuccess: (count: number) => string;
+    pruneError: string;
+    noBackupFound: string;
+    driveConnectError: string;
+    restoreSuccess: string;
+    restoreError: string;
+    wrongDecryptPassword: string;
+    csvRestored: string;
+    csvExported: string;
+    csvShared: string;
+    csvReadError: string;
+    pinMustBe4: string;
+    pinMismatch: string;
+    pinEnabled: string;
+    pinDisabled: string;
+    passMin4: string;
+    passMismatch: string;
+    passSaved: string;
+    passRemoved: string;
+    driveSignedOut: string;
+    languageSaved: string;
+    driveRedirectResume: string;
+    supplierAdded: string;
+    supplierUpdated: string;
+    supplierDeleted: string;
+    supplierEntrySaved: string;
+    supplierEntryUpdated: string;
+    supplierEntryDeleted: string;
+  };
+
+  driveErrors: {
+    offline: string;
+    clientIdMissing: string;
+    gisNotLoaded: string;
+    signInFailed: string;
+    popupClosed: string;
+    popupBlocked: string;
+    signInError: string;
+    redirectError: string;
+    sessionExpired: string;
+    listFailed: (status: number) => string;
+    uploadFailed: (status: number) => string;
+    downloadFailed: (status: number) => string;
+    invalidFormat: string;
+    wrongPassword: string;
+  };
+
+  csvErrors: {
+    emptyFile: string;
+    invalidFile: string;
+  };
+
+  wallet: {
+    title: string;
+    subtitle: string;
+    totalMoney: string;
+    accountsTitle: string;
+    addAccountBtn: string;
+    editAccountTitle: string;
+    addAccountTitle: string;
+    accountNameLabel: string;
+    accountNamePlaceholder: string;
+    accountTypeLabel: string;
+    openingBalanceLabel: string;
+    accountTypes: {
+      cash: string;
+      bank: string;
+      mobile: string;
+      other: string;
+    };
+    defaultCashAccount: string;
+    renameAccount: string;
+    deleteAccount: string;
+    deleteAccountTitle: string;
+    deleteAccountBody: (name: string) => string;
+    cannotDeleteAccountHasEntries: string;
+    cannotDeleteLastAccount: string;
+    accountNameRequired: string;
+    accountSaved: string;
+    accountDeleted: string;
+    moneyInBtn: string;
+    moneyOutBtn: string;
+    transferBtn: string;
+    incomeLabel: string;
+    expenseLabel: string;
+    savedLabel: string;
+    overspentLabel: string;
+    incomeBySource: string;
+    expenseByCategory: string;
+    noIncomeThisMonth: string;
+    noExpenseThisMonth: string;
+    manageCategoriesBtn: string;
+    manageCategoriesTitle: string;
+    inCategoriesTab: string;
+    outCategoriesTab: string;
+    newCategoryPlaceholder: string;
+    addCategoryBtn: string;
+    defaultBadge: string;
+    categoryNameRequired: string;
+    categorySaved: string;
+    categoryDeleted: string;
+    cannotDeleteCategoryHasEntries: string;
+    deleteCategoryTitle: string;
+    deleteCategoryBody: (name: string) => string;
+    entriesTitle: string;
+    filterAll: string;
+    filterIn: string;
+    filterOut: string;
+    noEntriesThisMonth: string;
+    transferTag: string;
+    transferArrow: (from: string, to: string) => string;
+    entryTitleIn: (amountStr: string) => string;
+    entryTitleOut: (amountStr: string) => string;
+    entryTitleTransfer: (amountStr: string) => string;
+    editEntryTitleIn: string;
+    editEntryTitleOut: string;
+    editEntryTitleTransfer: string;
+    amountLabel: string;
+    categoryLabel: string;
+    accountLabel: string;
+    fromAccountLabel: string;
+    toAccountLabel: string;
+    dateLabel: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    saveEntryBtn: string;
+    updateEntryBtn: string;
+    deleteEntryBtn: string;
+    deleteEntryTitle: string;
+    deleteEntryBody: string;
+    amountRequired: string;
+    categoryRequired: string;
+    accountRequired: string;
+    accountsMustDiffer: string;
+    needTwoAccountsForTransfer: string;
+    entrySaved: string;
+    entryUpdated: string;
+    entryDeleted: string;
+    prevMonthAria: string;
+    nextMonthAria: string;
+    saveFailed: string;
+    systemBadge: string;
+    businessBadge: string;
+    linkedEditHint: string;
+    sourceFilterAll: string;
+    sourceFilterPersonal: string;
+    sourceFilterBusiness: string;
+    businessLinkTitle: string;
+    linkBusinessToggle: string;
+    linkBusinessOffNote: string;
+    defaultBusinessAccountLabel: string;
+    addShopAccountBtn: string;
+    shopCashPlaceholder: string;
+    walletAccountRowLabel: string;
+    doNotAddToWallet: string;
+    defaultCategories: Record<string, string>;
+  };
+}
+
+export const TRANSLATIONS: Record<Language, TranslationStrings> = {
+  // =========================================================================
+  // 1. URDU (RTL)
+  // =========================================================================
+  ur: {
+    appDefaultName: 'قسط کھاتہ',
+    logoAriaLabel: 'قسط کھاتہ',
+    loadingApp: 'قسط کھاتہ لوڈ ہو رہا ہے...',
+    offlineBanner: 'آف لائن موڈ — آپ کا ڈیٹا فون میں محفوظ ہو رہا ہے',
+    close: 'بند کریں',
+    cancel: 'منسوخ',
+    save: 'محفوظ کریں',
+    saving: 'محفوظ ہو رہا ہے...',
+    pleaseWait: 'براہِ کرم انتظار کریں...',
+    back: 'واپس',
+    edit: 'ترمیم',
+    delete: 'حذف کریں',
+    understood: 'سمجھ گیا',
+    noneDash: '—',
+    neverBackedUp: 'ابھی تک کوئی بیک اپ نہیں',
+
+    months: [
+      'جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون',
+      'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر',
+    ],
+    paymentMethods: {
+      cash: 'نقد',
+      jazzcash: 'جاز کیش',
+      easypaisa: 'ایزی پیسہ',
+      bank: 'بینک',
+    },
+
+    nav: {
+      dashboard: 'ہوم',
+      customers: 'گاہک',
+      suppliers: 'سپلائرز',
+      wallet: 'والٹ',
+      calculator: 'کیلکولیٹر',
+      reports: 'رپورٹس',
+      settings: 'ترتیبات',
+    },
+
+    business: {
+      firstLaunchTitle: 'اپنے کاروبار کا نام درج کریں',
+      firstLaunchSubtitle:
+        'آپ کا تمام کھاتہ صرف آپ کے فون میں محفوظ رہتا ہے اور بغیر انٹرنیٹ کے کام کرتا ہے۔',
+      businessNameLabel: 'کاروبار / دکان کا نام',
+      businessNamePlaceholder: 'مثلاً: مدینہ کلاتھ اینڈ اقساط',
+      startBtn: 'کھاتہ شروع کریں',
+      errNameRequired: 'براہِ کرم کاروبار کا نام درج کریں۔',
+      switcherTitle: 'کاروبار منتخب کریں',
+      addNewBusinessBtn: 'نیا کاروبار شامل کریں',
+      addBusinessModalTitle: 'نیا کاروبار شامل کریں',
+      editBusinessModalTitle: 'کاروبار کی تفصیلات میں ترمیم',
+      phoneLabel: 'دکان کا فون نمبر (رسیدوں کے لیے، اختیاری)',
+      phonePlaceholder: '0300-1234567',
+      addressLabel: 'دکان کا پتہ (رسیدوں کے لیے، اختیاری)',
+      addressPlaceholder: 'مثلاً: مین بازار، فیصل آباد',
+      activeDetailsHeading: 'موجودہ دکان کی تفصیلات (بل اور رسید پر ظاہر ہوں گی)',
+      saveDetailsBtn: 'دکان کی تفصیلات محفوظ کریں',
+      customersCount: (n) => `${n} گاہک`,
+      activeBadge: 'فعال',
+      allBusinessesToggle: 'تمام کاروبار کا مجموعہ دیکھیں',
+      allBusinessesTitle: 'تمام کاروبار (مجموعی حساب)',
+      allBusinessesReceivable: 'کل لینا ہے (سب کاروبار)',
+      allBusinessesMonthCollection: 'اس ماہ کل وصولی',
+      allBusinessesCount: (n) => `${n} کاروبار`,
+      manageTitle: 'کاروبار کا انتظام',
+      manageDesc:
+        'ہر کاروبار کا الگ کھاتہ، گاہک اور رسید کا نام و فون ہوتا ہے۔ تمام کاروبار گوگل ڈرائیو اور CSV بیک اپ میں محفوظ ہوتے ہیں۔',
+      renameBtn: 'ترمیم',
+      deleteBtn: 'حذف',
+      deleteTitle: 'کاروبار حذف کریں؟',
+      deleteMessage: (name, count) =>
+        `کیا آپ واقعی "${name}" اور اس کے ${count} گاہکوں کا مکمل کھاتہ حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکے گا۔`,
+      deleteConfirmBtn: 'ہاں، حذف کریں',
+      cannotDeleteLast: 'کم از کم ایک کاروبار موجود رہنا ضروری ہے۔',
+    },
+
+    pwa: {
+      installShort: 'انسٹال',
+      installFull: 'فون پر انسٹال کریں (Add to Home Screen)',
+      alreadyInstalled: 'یہ ایپ آپ کے فون کی ہوم اسکرین پر انسٹال ہو چکی ہے۔',
+      guideTitle: 'ہوم اسکرین پر انسٹال کریں',
+      iosSteps: [
+        'سفاری براؤزر کے نیچے Share بٹن پر کلک کریں۔',
+        'نیچے اسکرول کر کے Add to Home Screen منتخب کریں۔',
+        'اوپر دائیں جانب Add دبائیں۔',
+      ],
+      androidSteps: [
+        'کروم براؤزر کے اوپر کونے میں تین نقطوں (⋮) پر کلک کریں۔',
+        'Install app یا Add to Home screen منتخب کریں۔',
+        'تصدیق کے بعد ایپ بغیر انٹرنیٹ کے بھی فون سے کھل سکے گی۔',
+      ],
+      iosBannerTitle: 'آئی فون ہوم اسکرین پر شامل کریں',
+      iosBannerBody:
+        'سفاری براؤزر میں کھلی رہنے پر چند دن بعد آئی فون مقامی ڈیٹا خود بخود مٹا سکتا ہے۔ ایپ کو ہوم اسکرین پر شامل کریں اور باقاعدگی سے بیک اپ لیں۔',
+      iosBannerGuideBtn: 'طریقہ دیکھیں',
+      iosBannerDismissLabel: 'بند کریں',
+      iosOpenInSafariNote:
+        'آئی فون پر ہوم اسکرین میں شامل کرنے کے لیے براہِ کرم یہ لنک Safari براؤزر میں کھولیں۔',
+      iosGuideHeading: 'آئی فون / آئی پیڈ (Safari)',
+      androidGuideHeading: 'اینڈرائیڈ (Chrome)',
+      iosStep1Title: '1. Share بٹن دبائیں',
+      iosStep1Desc: 'سفاری کے نیچے درمیان میں تیر والے مربع آئیکن (Share) پر ٹیپ کریں۔',
+      iosStep2Title: '2. Add to Home Screen چنیں',
+      iosStep2Desc: 'مینو کو اوپر اسکرول کریں اور "Add to Home Screen" پر ٹیپ کریں۔',
+      iosStep3Title: '3. اوپر Add دبائیں',
+      iosStep3Desc: 'تصدیق کے بعد ایپ آئیکن آپ کی ہوم اسکرین پر آ جائے گا۔',
+      shareIconLabel: 'Share',
+      addToHomeLabel: 'Add to Home Screen',
+      addConfirmLabel: 'Add',
+      showGuideBtn: 'انسٹال کرنے کا طریقہ دیکھیں',
+      hideGuideBtn: 'طریقہ چھپائیں',
+      updateReadyText: 'نیا ورژن تیار ہے',
+      refreshBtn: 'ریفریش کریں',
+    },
+
+    pin: {
+      enterSubtitle: 'ایپ کھولنے کے لیے 4 ہندسوں کا پن درج کریں',
+      wrongPin: 'غلط پن کوڈ — دوبارہ کوشش کریں',
+      backspaceLabel: 'مٹائیں',
+    },
+
+    dashboard: {
+      restoreFromGoogleBtn: 'گوگل سے سائن ان کر کے پرانا ڈیٹا واپس لائیں',
+      checkingDrive: 'گوگل ڈرائیو چیک ہو رہی ہے...',
+      lastBackupLabel: 'آخری بیک اپ:',
+      connectedAsLabel: 'گوگل اکاؤنٹ:',
+      backupNow: 'ابھی بیک اپ لیں',
+      backupRunning: 'بیک اپ جاری ہے...',
+      savingBackup: 'محفوظ ہو رہا ہے...',
+      noBackupYetTitle: 'ابھی تک کوئی گوگل ڈرائیو بیک اپ نہیں لیا گیا',
+      daysSinceBackupTitle: (days) => `آخری بیک اپ کو ${days} دن گزر چکے ہیں`,
+      backupWarningBody:
+        'فون خراب یا گم ہونے کی صورت میں اپنا کاروباری ڈیٹا محفوظ رکھنے کے لیے بیک اپ لیں۔',
+      entriesReminderTitle: (count) =>
+        `آخری بیک اپ کے بعد ${count} نئے اندراجات ہو چکے ہیں`,
+      entriesReminderBody:
+        'تازہ ڈیٹا کو گوگل ڈرائیو میں محفوظ کرنے کے لیے بیک اپ لے لیں۔',
+      searchCustomersLabel: 'گاہک تلاش کریں...',
+      addNewCustomer: 'نیا گاہک شامل کریں',
+      viewCustomersBtn: 'تمام گاہک دیکھیں',
+      kpiOutstanding: 'کل لینا ہے (بقایا)',
+      customersWithBalance: (count) => `${count} بقایا دار گاہک`,
+      kpiMonthCollection: 'اس ماہ کی وصولی',
+      paymentsCount: (count) => `${count} ادائیگیاں`,
+      kpiDueToday: 'آج کی قسط',
+      dueTodayCount: (count) => `${count} گاہک آج`,
+      kpiOverdue: 'زائد المیعاد',
+      overdueCount: (count) => `${count} گاہک باقی`,
+      emptyTitle: 'آپ کا کھاتہ بالکل نیا اور صاف ہے',
+      emptyBody: 'اپنا کاروباری حساب شروع کرنے کے لیے نیچے "+ نیا گاہک شامل کریں" پر ٹیپ کریں۔',
+      emptyAddCustomerBtn: '+ نیا گاہک شامل کریں',
+      todayDueHeading: (count) => `آج کی واجب الادا اقساط (${count})`,
+      noDueToday: 'آج کسی گاہک کی قسط واجب الادا نہیں ہے۔',
+      monthlyPlanLine: (monthly, total) => `ماہانہ قسط ${monthly} · کل بقایا ${total}`,
+      gotBtn: 'مجھے ملا',
+      reminderBtn: 'یاد دہانی',
+      overdueHeading: (count) => `زائد المیعاد گاہک (${count})`,
+      noOverdue: 'الحمدللہ! کوئی گاہک زائد المیعاد نہیں ہے۔',
+      daysLateLine: (days, dateStr) => `${days} دن تاخیر · تاریخ ${dateStr}`,
+      overdueMissedLine: (days, missed, dateStr) =>
+        `${days} دن زائد المیعاد · ${missed} قسط باقی · تاریخ ${dateStr}`,
+      billCalculatorBtn: 'بل اور قسط کیلکولیٹر',
+      suppliersBtn: 'سپلائرز اور خریداری',
+      financialOverviewHeading: 'ماہانہ منافع اور مالی خلاصہ',
+      selectedMonthLabel: 'مہینہ:',
+      kpiMonthlyProfit: 'ماہانہ منافع',
+      kpiProfitExplain: 'وصول شدہ رقم پر حاصل منافع',
+      kpiSalesExplain: 'اس ماہ کی کل فروخت',
+      salesWithoutCostNote: (count) => `${count} فروخت شامل نہیں (لاگت درج نہیں)`,
+      costNotEnteredForSales: (count) => `${count} فروخت کی لاگت درج نہیں`,
+      noCostSalesYet: 'اس ماہ کسی فروخت کی لاگت درج نہیں',
+      kpiMarkupProfitSub: (markup) => `وصول شدہ منافع: ${markup}`,
+      kpiNetMarginSub: 'فروخت منفی خریداری (خالص)',
+      kpiMonthSales: 'ماہانہ فروخت',
+      kpiAllTimeSalesSub: (amt) => `کل فروخت: ${amt}`,
+      kpiMonthPurchases: 'ماہانہ خریداری',
+      kpiAllTimePurchasesSub: (amt) => `کل خریداری: ${amt}`,
+      kpiTotalPayables: 'کل دینا ہے (سپلائرز)',
+      suppliersWithBalance: (count) => `${count} سپلائرز واجب الادا`,
+      kpiMonthlyDue: 'ماہانہ واجب / زائد المیعاد',
+    },
+
+    customers: {
+      title: 'گاہکوں کا کھاتہ',
+      totalReceivableLabel: 'کل لینا ہے (تمام گاہک)',
+      exportListPdfBtn: 'فہرست PDF',
+      exportingPdf: 'تیار ہو رہی ہے...',
+      addNewBtn: 'نیا گاہک',
+      searchPlaceholder: 'نام، فون، پتہ یا ضامن تلاش کریں...',
+      clearSearchLabel: 'تلاش صاف کریں',
+      foundCount: (shown, total) => `${total} میں سے ${shown}`,
+      filterAll: 'سب',
+      filterOwing: 'بقایا دار',
+      filterOverdue: 'زائد المیعاد',
+      sortLabel: 'ترتیب:',
+      sortRecent: 'تازہ سرگرمی',
+      sortName: 'نام الف تا ے',
+      sortHighest: 'سب سے زیادہ بقایا',
+      emptyNone: 'ابھی کوئی گاہک شامل نہیں کیا گیا۔ نیچے بٹن دبا کر پہلا گاہک شامل کریں۔',
+      emptyNoMatch: 'کوئی گاہک نہیں ملا',
+      addFromSearchBtn: (q) => `"${q}" کو نئے گاہک کے طور پر شامل کریں`,
+      settledLabel: 'حساب برابر',
+      creditLabel: 'کریڈٹ (جمع)',
+      lastActivityPrefix: 'آخری اندراج:',
+      noActivityYet: 'ابھی کوئی اندراج نہیں',
+      overdueTag: (days) => `${days} دن لیٹ`,
+      overdueMissedTag: (days, missed) => `${days} دن لیٹ · ${missed} قسط باقی`,
+      dueTodayTag: 'آج قسط',
+      monthlyShort: (amt) => `${amt}/ماہ`,
+      nextDueShort: (date) => `اگلی قسط ${date}`,
+      calculatorShortcutBtn: 'کیلکولیٹر',
+      modalAddTitle: 'نیا گاہک شامل کریں',
+      modalEditTitle: 'گاہک کی معلومات میں ترمیم',
+      nameLabel: 'گاہک کا نام',
+      namePlaceholder: 'مثلاً: محمد اسلم',
+      phoneLabel: 'فون / واٹس ایپ نمبر (اختیاری)',
+      phonePlaceholder: '0300-1234567',
+      cnicLabel: 'شناختی کارڈ نمبر (اختیاری)',
+      cnicPlaceholder: '35202-1234567-1',
+      addressLabel: 'پتہ / علاقہ / نوٹ (اختیاری)',
+      addressPlaceholder: 'محلہ، گلی نمبر، شہر',
+      guarantorNameLabel: 'ضامن کا نام (اختیاری)',
+      guarantorNamePlaceholder: 'ضامن کا نام',
+      guarantorPhoneLabel: 'ضامن کا فون نمبر (اختیاری)',
+      guarantorPhonePlaceholder: '0301-7654321',
+      errNameRequired: 'براہِ کرم گاہک کا نام درج کریں۔',
+      pickFromContactsBtn: 'فون کانٹیکٹس سے منتخب کریں',
+      pdfListTitle: 'گاہکوں کے بقایا جات کی فہرست',
+      pdfColCustomer: 'گاہک کا نام',
+      pdfColPhone: 'فون نمبر',
+      pdfColNextDue: 'اگلی قسط',
+      pdfColBalance: 'بقایا رقم',
+      duplicateWarningMessage: (name) => `"${name}" نام کا گاہک پہلے سے موجود ہے۔ کیا اسے کھولیں؟`,
+      duplicateOpenBtn: 'کھولیں',
+      duplicateAddAnywayBtn: 'پھر بھی شامل کریں',
+    },
+
+    ledger: {
+      totalBalanceLabel: 'کل بقایا (مجھے لینا ہے)',
+      creditBalanceLabel: 'گاہک کا کریڈٹ (ایڈوانس جمع)',
+      settledBadge: 'حساب برابر',
+      creditBadge: 'کریڈٹ',
+      youWillGet: 'مجھے لینا ہے',
+      reportPdfBtn: 'رپورٹ (PDF)',
+      shareImageBtn: 'تصویر شیئر',
+      preparingImage: 'تیار ہو رہی ہے...',
+      reminderBtn: 'یاد دہانی',
+      callBtn: 'کال',
+      smsBtn: 'SMS',
+      editPlanLink: 'ترمیم',
+      setDueDateBtn: 'تاریخ مقرر کریں',
+      monthlyPlanLabel: 'ماہانہ قسط',
+      nextDueDateLabel: 'اگلی قسط کی تاریخ',
+      noPlanSet: 'مقرر نہیں',
+      combinedPlanEven: (total, months, monthly) =>
+        `کل بقایا ${total} | ${months} ماہ (${months} × ${monthly})`,
+      combinedPlanWithLast: (total, months, monthly, last) =>
+        `کل بقایا ${total} | ${months} ماہ، ماہانہ ${monthly} | آخری قسط ${last}`,
+      combinedPlanSingle: (total, amount) =>
+        `کل بقایا ${total} | 1 قسط (${amount})`,
+      planModalTitle: 'ماہانہ قسط اور اگلی تاریخ',
+      planMonthlyInputLabel: 'ماہانہ قسط (PKR)',
+      planDueDateInputLabel: 'اگلی قسط کی تاریخ',
+      planClearDueDate: 'تاریخ ختم کریں',
+      entriesHeading: (count) => `کھاتہ اندراجات (${count})`,
+      noEntries: 'ابھی کوئی اندراج نہیں۔ نیچے "میں نے دیا" یا "مجھے ملا" دبائیں۔',
+      entryGaveInstallment: 'میں نے دیا (اقساط)',
+      entryGaveCash: 'نقد فروخت (بقایا میں شامل نہیں)',
+      entryGot: 'مجھے ملا',
+      entryAdvance: 'ایڈوانس وصولی',
+      runningBalanceLabel: 'بقایا',
+      iGaveBtn: 'میں نے دیا',
+      iGotBtn: 'مجھے ملا',
+      colDate: 'تاریخ',
+      colDetail: 'تفصیل',
+      colGave: 'میں نے دیا',
+      colGot: 'مجھے ملا',
+      colBalance: 'بقایا',
+      totalDueNowLabel: 'اب کل واجب الادا',
+      phonePrefix: 'فون:',
+      cnicPrefix: 'شناختی کارڈ:',
+      addressPrefix: 'پتہ:',
+      guarantorPrefix: 'ضامن:',
+      deleteCustomerLabel: 'گاہک حذف کریں',
+      deleteTitle: 'گاہک کا مکمل کھاتہ حذف کریں؟',
+      deleteMessage: (name) =>
+        `کیا آپ واقعی "${name}" اور اس کے تمام اندراجات حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکے گا۔`,
+      deleteConfirmBtn: 'ہاں، حذف کریں',
+      deleteEntryTitle: 'یہ اندراج حذف کریں؟',
+      deleteEntryMessage: 'یہ اندراج حذف کریں؟ بقایا رقم دوبارہ حساب ہو جائے گی۔',
+      editEntryTitle: 'اندراج میں ترمیم کریں',
+      editEntryAmountLabel: 'رقم (PKR)',
+      editEntryNoteLabel: 'تفصیل / نوٹ (اختیاری)',
+      editEntryDateLabel: 'تاریخ',
+      editEntryConfirmTitle: 'اندراج کی تبدیلیاں محفوظ کریں؟',
+      editEntryConfirmMessage: (amount, date) =>
+        `کیا آپ اس اندراج کو ${amount} (تاریخ ${date}) پر تبدیل کرنا چاہتے ہیں؟ گاہک کا بقایا اور قسطوں کا حساب خودکار دوبارہ ہو جائے گا۔`,
+      editEntryConfirmBtn: 'ہاں، محفوظ کریں',
+      editEntryErrAmount: 'براہِ کرم صفر سے زیادہ رقم درج کریں۔',
+      noPhoneForCall: 'کال کرنے کے لیے پہلے گاہک کا فون نمبر درج کریں۔',
+      receiptAction: 'رسید / بل',
+      feedbackShared: 'کھاتہ تصویر شیئر کے لیے تیار ہے',
+      feedbackDownloaded: 'کھاتہ تصویر ڈاؤن لوڈ ہو گئی',
+      printSubtitle: 'گاہک کا مکمل کھاتہ اسٹیٹمنٹ',
+      datePrefix: 'تاریخ:',
+      costNotEnteredBadge: 'لاگت درج نہیں',
+      overdueDetail: (days, missed) => `${days} دن زائد المیعاد · ${missed} قسط باقی`,
+    },
+
+    gaveSheet: {
+      title: 'میں نے دیا (سامان / فروخت)',
+      amountLabel: 'رقم (PKR)',
+      amountPlaceholder: 'مثلاً: 10,000',
+      noteLabel: 'سامان کی تفصیل / نوٹ (اختیاری)',
+      notePlaceholder: 'مثلاً: 3 لان سوٹ، سلائی مشین',
+      entryDatePrefix: 'تاریخ:',
+      modeCash: 'نقد (Cash)',
+      modeCashDesc: 'بقایا نہیں بدلے گا، ریکارڈ محفوظ رہے گا',
+      modeInstallments: 'اقساط پر',
+      modeInstallmentsDesc: 'بقایا کھاتے میں شامل ہو گا',
+      advanceLabel: 'ایڈوانس رقم (اختیاری)',
+      advancePlaceholder: '0',
+      monthlyLabel: 'ماہانہ قسط (PKR)',
+      monthlyPlaceholder: 'مثلاً: 500',
+      liveSummaryEven: (remaining, months, regAmt) =>
+        `بقایا ${remaining} | ${months} × ${regAmt}`,
+      liveSummaryMulti: (remaining, months, regCount, regAmt, lastAmt) =>
+        `بقایا ${remaining} | ${months} ماہ | ${regCount} × ${regAmt} + آخری ${lastAmt}`,
+      liveSummarySingle: (remaining, amount) =>
+        `بقایا ${remaining} | 1 × ${amount}`,
+      liveSummaryPaidFull: 'ایڈوانس مکمل رقم کے برابر ہے — بقایا صفر رہے گا',
+      longPlanWarning: (months, years, remMonths) =>
+        remMonths > 0
+          ? `اس میں ${months} ماہ (${years} سال ${remMonths} ماہ) لگیں گے۔ براہِ کرم رقم اور قسط چیک کر لیں۔`
+          : `اس میں ${months} ماہ (${years} سال) لگیں گے۔ براہِ کرم رقم اور قسط چیک کر لیں۔`,
+      previousBalanceNotice: (prev, added, total) =>
+        `پچھلا بقایا ${prev} + نیا بقایا ${added} = اب کل واجب الادا ${total}`,
+      firstDueDatePrefix: 'پہلی قسط کی تاریخ:',
+      changeDateLink: 'تاریخ بدلیں',
+      hideDateLink: 'ٹھیک ہے',
+      saveCashBtn: 'نقد فروخت محفوظ کریں',
+      saveInstallmentBtn: 'اقساط پر محفوظ کریں',
+      errAmountRequired: 'براہِ کرم صفر سے زیادہ رقم درج کریں۔',
+      errAdvanceTooHigh: 'ایڈوانس رقم کل رقم سے زیادہ نہیں ہو سکتی۔',
+      errMonthlyRequired: 'براہِ کرم ماہانہ قسط کی رقم درج کریں۔',
+      costPriceLabel: 'لاگت / خرید قیمت (منافع کے لیے، اختیاری)',
+      costPricePlaceholder: 'مثلاً: 7,500',
+      profitPreview: (profit) => `متوقع منافع / مارک اپ: ${profit}`,
+      headerLiveTitle: (amount, name) => `آپ نے ${name} کو Rs. ${amount} دیے`,
+      addNotePrompt: 'سامان کی تفصیل / نوٹ لکھیں (مثلاً: 3 لان سوٹ)',
+      clearAmountAria: 'رقم صاف کریں',
+      moreDetailsLabel: 'مزید تفصیلات',
+      noteRowLabel: 'نوٹ',
+      dateRowLabel: 'تاریخ',
+    },
+
+    gotSheet: {
+      title: 'مجھے ملا (وصولی)',
+      currentBalanceLabel: 'موجودہ بقایا:',
+      amountLabel: 'وصول شدہ رقم (PKR)',
+      amountPlaceholder: 'مثلاً: 2,000',
+      quickMonthlyBtn: (amt) => `ماہانہ قسط (${amt})`,
+      quickFullBtn: (amt) => `مکمل بقایا (${amt})`,
+      noteLabel: 'نوٹ (اختیاری)',
+      notePlaceholder: 'مثلاً: ماہانہ قسط وصول',
+      methodLabel: 'ادائیگی کا طریقہ',
+      dateLabel: 'تاریخ:',
+      changeDateLink: 'تاریخ بدلیں',
+      nextDueAdvanceHint: (newDate) => `اگلی قسط کی تاریخ خودکار ${newDate} ہو جائے گی`,
+      balanceAfterLabel: 'وصولی کے بعد کل بقایا:',
+      creditAfterLabel: 'وصولی کے بعد گاہک کا کریڈٹ:',
+      overpayTitle: 'بقایا سے زیادہ رقم',
+      overpayMessage: (creditAmt) =>
+        `یہ رقم بقایا سے زیادہ ہے۔ پھر بھی محفوظ کریں؟ گاہک کے کھاتے میں ${creditAmt} کریڈٹ (جمع) ہو جائے گا۔`,
+      overpayConfirmBtn: 'ہاں، محفوظ کریں',
+      saveBtn: 'وصولی محفوظ کریں',
+      errAmountRequired: 'براہِ کرم صفر سے زیادہ رقم درج کریں۔',
+      headerLiveTitle: (amount, name) => `آپ کو ${name} سے Rs. ${amount} ملے`,
+      addNotePrompt: 'نوٹ شامل کریں (اختیاری)',
+    },
+
+    billModal: {
+      titleSale: 'فروخت کا بل',
+      titlePayment: 'وصولی کی رسید',
+      savedSuccess: 'اندراج کامیابی سے محفوظ ہو گیا',
+      itemsLabel: 'آئٹمز / سامان',
+      itemNoteLabel: 'تفصیل / سامان',
+      previousBalance: 'پچھلا بقایا',
+      thisSale: 'یہ فروخت',
+      paymentReceived: 'وصول شدہ رقم',
+      totalDueNow: 'اب کل واجب الادا',
+      customerCredit: 'گاہک کا کریڈٹ (جمع)',
+      monthlyInstallmentLabel: 'ماہانہ قسط',
+      remainingMonthsLabel: 'باقی مہینے',
+      remainingMonthsCount: (months) => `${months} ماہ`,
+      remainingMonthsBreakdown: (regCount, monthly, totalMonths, lastDifferent) =>
+        lastDifferent
+          ? `${monthly} × ${regCount} + ${lastDifferent}`
+          : `${monthly} × ${totalMonths}`,
+      remainingMonthsValue: (months, monthly, lastDifferent) =>
+        lastDifferent
+          ? `${months} ماہ (${monthly} × ${Math.max(1, months - 1)} + ${lastDifferent})`
+          : `${months} ماہ (${monthly} × ${months})`,
+      nextDueDateLabel: 'اگلی قسط کی تاریخ',
+      cashSaleNoBalanceChange: 'نقد فروخت — بقایا رقم میں کوئی تبدیلی نہیں',
+      receiptLangLabel: 'رسید اور واٹس ایپ کی زبان:',
+      shareImageBtn: 'تصویر شیئر کریں',
+      shareImageShort: 'تصویر',
+      sharePdfShort: 'PDF',
+      downloadImageBtn: 'محفوظ کریں',
+      sendWhatsAppBtn: 'واٹس ایپ پر بھیجیں',
+      sendWhatsAppShort: 'واٹس ایپ',
+      preparingReceipt: 'رسید تیار ہو رہی ہے...',
+      feedbackShared: 'رسید شیئر کے لیے تیار ہے',
+      feedbackDownloaded: 'رسید فون میں محفوظ ہو گئی',
+    },
+
+    itemsSheet: {
+      rowLabel: 'آئٹمز شامل کریں',
+      rowEmptyHint: 'اختیاری',
+      rowSummary: (count, total) => `${count} آئٹمز · ${total}`,
+      moreItemsSuffix: (extra) => `+${extra} مزید`,
+      title: 'آئٹمز شامل کریں',
+      itemNameLabel: 'آئٹم کا نام',
+      itemNamePlaceholder: 'مثلاً: لان سوٹ',
+      qtyLabel: 'تعداد',
+      unitPriceLabel: 'فی قیمت',
+      lineTotalLabel: 'کل',
+      addAnotherBtn: '+ ایک اور آئٹم شامل کریں',
+      useTotalBtn: (total) => `کل رقم بطور بل استعمال کریں (${total})`,
+      saveItemsBtn: 'محفوظ کریں',
+      grandTotalLabel: 'آئٹمز کا کل',
+      removeItemAria: 'آئٹم ہٹائیں',
+      errEmptyItems: 'کم از کم ایک آئٹم کا نام، تعداد اور قیمت درج کریں۔',
+    },
+
+    entryDetails: {
+      title: 'اندراج کی تفصیل',
+      typeLabel: 'قسم',
+      dateTimeLabel: 'تاریخ اور وقت',
+      amountLabel: 'رقم',
+      advanceLabel: 'ایڈوانس',
+      monthlyLabel: 'ماہانہ قسط',
+      itemsLabel: 'آئٹمز',
+      noteLabel: 'نوٹ',
+      costPriceLabel: 'لاگت قیمت',
+      methodLabel: 'ادائیگی کا طریقہ',
+      receiptNoLabel: 'رسید نمبر',
+      balanceAfterLabel: 'اس اندراج کے بعد بقایا',
+      receiptBtn: 'رسید / بل',
+      editBtn: 'ترمیم',
+      deleteBtn: 'حذف',
+      typeCashSale: 'نقد فروخت',
+      typeInstallmentSale: 'اقساط فروخت',
+      typePayment: 'وصولی',
+      typeAdvance: 'ایڈوانس وصولی',
+      typePurchase: 'مال خریداری',
+      typeSupplierPayment: 'سپلائر کو ادائیگی',
+    },
+
+    privacy: {
+      cardTitle: 'پرائیویسی (رازداری)',
+      cardDesc: 'آپ کا ڈیٹا کیسے محفوظ رہتا ہے — کوئی سرور نہیں، کوئی اشتہار نہیں۔',
+      openBtn: 'پرائیویسی دیکھیں',
+      pageTitle: 'پرائیویسی',
+      intro: 'قسط کھاتہ آپ کی مکمل رازداری کو مدنظر رکھ کر بنایا گیا ہے۔',
+      points: [
+        {
+          title: 'ڈیٹا صرف آپ کے فون میں رہتا ہے',
+          body: 'آپ کے تمام کاروبار، گاہکوں، سپلائرز اور کھاتے کا ریکارڈ صرف آپ کے اپنے فون کی اسٹوریج میں محفوظ رہتا ہے۔',
+        },
+        {
+          title: 'بیک اپ صرف آپ کی اپنی گوگل ڈرائیو میں',
+          body: 'اگر آپ بیک اپ لیں تو وہ صرف آپ کے اپنے گوگل ڈرائیو کے خفیہ ایپ فولڈر میں محفوظ ہوتا ہے۔',
+        },
+        {
+          title: 'کوئی سرور نہیں',
+          body: 'اس ایپ کا کوئی مرکزی سرور نہیں ہے جہاں آپ کا ڈیٹا بھیجا یا محفوظ کیا جائے۔',
+        },
+        {
+          title: 'کوئی اشتہارات نہیں',
+          body: 'اس ایپ میں کوئی اشتہار یا ٹریکنگ نہیں ہے۔',
+        },
+        {
+          title: 'ڈویلپر آپ کا ڈیٹا نہیں دیکھ سکتا',
+          body: 'ڈویلپر یا کسی تیسرے فریق کو آپ کے کھاتوں، گاہکوں یا بیک اپ تک کوئی رسائی نہیں۔',
+        },
+      ],
+    },
+
+    reports: {
+      title: 'کاروباری رپورٹس',
+      subtitle: 'ماہانہ وصولی، کھاتہ خلاصہ اور زائد المیعاد بقایا دار',
+      monthLabel: 'مہینہ:',
+      yearLabel: 'سال:',
+      monthlyCollectionTitle: (monthLabel) => `ماہانہ وصولی (${monthLabel})`,
+      collectedLabel: 'وصول شدہ رقم',
+      expectedMonthLabel: 'متوقع ماہانہ اقساط',
+      collectionRateLabel: 'وصولی کی شرح',
+      methodsHeading: 'ادائیگی کے طریقے',
+      businessSummaryTitle: 'کاروبار کا خلاصہ',
+      totalGaveInstallmentsLabel: 'کل اقساط فروخت (میں نے دیا)',
+      totalGaveCashLabel: 'کل نقد فروخت',
+      totalCollectedAllTimeLabel: 'کل وصول شدہ رقم (اب تک)',
+      totalReceivableLabel: 'موجودہ کل بقایا',
+      sixMonthsTitle: 'گزشتہ 6 ماہ کی وصولی',
+      defaultersHeading: (count) => `زائد المیعاد بقایا دار (${count})`,
+      noDefaulters: 'اس وقت کوئی بھی گاہک زائد المیعاد نہیں ہے۔',
+      defaulterMeta: (daysLate, dueDate) => `${daysLate} دن تاخیر · تاریخ ${dueDate}`,
+      defaulterMissedMeta: (daysLate, missed, dueDate) =>
+        `${daysLate} دن زائد المیعاد · ${missed} قسط باقی · تاریخ ${dueDate}`,
+      monthlyPrefix: 'ماہانہ:',
+      exportPdfBtn: 'رپورٹ PDF',
+      shareImageBtn: 'تصویر شیئر',
+      shareWhatsAppBtn: 'واٹس ایپ خلاصہ',
+      monthlyProfitTitle: 'ماہانہ منافع اور خرید و فروخت',
+      monthlyProfitLabel: 'ماہانہ منافع',
+      kpiProfitExplain: 'وصول شدہ رقم پر حاصل منافع',
+      kpiSalesExplain: 'اس ماہ کی کل فروخت',
+      salesWithoutCostExcluded: (count) =>
+        `${count} فروخت میں لاگت درج نہیں، اس لیے منافع میں شامل نہیں`,
+      costNotEnteredForSales: (count) => `${count} فروخت کی لاگت درج نہیں`,
+      noCostSalesYet: 'اس ماہ کسی فروخت کی لاگت درج نہیں',
+      saleMarkupProfitLabel: 'وصول شدہ رقم پر منافع',
+      netSalesMinusPurchasesLabel: 'فروخت منفی خریداری (منافع نہیں)',
+      monthSalesLabel: 'اس ماہ کی فروخت',
+      monthPurchasesLabel: 'اس ماہ کی خریداری',
+      monthSupplierPaidLabel: 'سپلائرز کو ادائیگی (اس ماہ)',
+      totalSalesAllTimeLabel: 'کل فروخت (اب تک)',
+      totalPurchasesAllTimeLabel: 'کل خریداری (اب تک)',
+      totalPayableLabel: 'سپلائرز کو دینا ہے (واجب الادا)',
+      monthlyDueOverdueLabel: 'ماہانہ واجب / زائد المیعاد',
+      suppliersPayableHeading: (count) => `واجب الادا سپلائرز (${count})`,
+      noSuppliersPayable: 'کسی سپلائر کا کوئی بقایا واجب الادا نہیں۔',
+      printMonthlyTitle: (monthLabel) => `ماہانہ مالی رپورٹ — ${monthLabel}`,
+      profitNoteMarkup:
+        'صرف ان فروخت سے وصول شدہ رقم پر منافع جن میں لاگت درج ہے؛ بغیر لاگت فروخت شامل نہیں۔',
+      profitNoteFallback:
+        'لاگت درج نہ ہونے والی فروخت منافع میں شامل نہیں ہوتیں۔',
+      feedbackShared: 'ماہانہ رپورٹ تصویر شیئر کے لیے تیار ہے',
+      feedbackDownloaded: 'ماہانہ رپورٹ تصویر محفوظ ہو گئی',
+    },
+
+    suppliers: {
+      title: 'سپلائرز اور خریداری',
+      totalPayableLabel: 'کل دینا ہے (سپلائرز)',
+      totalPurchasesAllTimeLabel: 'کل خریداری (اب تک)',
+      totalPurchasesMonthLabel: 'اس ماہ خریداری',
+      exportListPdfBtn: 'فہرست PDF',
+      addNewBtn: 'نیا سپلائر',
+      searchPlaceholder: 'سپلائر کا نام، فون یا پتہ تلاش کریں...',
+      filterAll: 'سب',
+      filterPayable: 'واجب الادا',
+      emptyNone: 'ابھی کوئی سپلائر شامل نہیں کیا گیا۔ مال کی خریداری اور ادائیگیوں کے لیے پہلا سپلائر شامل کریں۔',
+      emptyNoMatch: 'کوئی سپلائر نہیں ملا',
+      addFromSearchBtn: (q) => `"${q}" کو نئے سپلائر کے طور پر شامل کریں`,
+      settledLabel: 'حساب برابر',
+      advanceLabel: 'ایڈوانس جمع',
+      youWillPay: 'دینا ہے',
+      supplierAdvanceBadge: 'ایڈوانس',
+      modalAddTitle: 'نیا سپلائر شامل کریں',
+      modalEditTitle: 'سپلائر کی تفصیلات میں ترمیم',
+      nameLabel: 'سپلائر / ہول سیلر کا نام',
+      namePlaceholder: 'مثلاً: فیصل آباد کلاتھ ہول سیل',
+      phoneLabel: 'فون / واٹس ایپ نمبر (اختیاری)',
+      phonePlaceholder: '0300-1234567',
+      addressLabel: 'مارکیٹ / پتہ (اختیاری)',
+      addressPlaceholder: 'مثلاً: اعظم کلاتھ مارکیٹ، لاہور',
+      notesLabel: 'نوٹ (اختیاری)',
+      notesPlaceholder: 'مثلاً: لان اور کھدر کے سوٹ',
+      errNameRequired: 'براہِ کرم سپلائر کا نام درج کریں۔',
+      totalPayableHeaderLabel: 'کل واجب الادا (دینا ہے)',
+      totalPurchasedLabel: 'کل خریداری',
+      totalPaidLabel: 'کل ادائیگی',
+      recordPurchaseBtn: 'مال خریدا (بل)',
+      paySupplierBtn: 'ادائیگی کی',
+      purchaseSheetTitle: 'مال کی خریداری درج کریں',
+      paymentSheetTitle: 'سپلائر کو ادائیگی درج کریں',
+      amountLabel: 'رقم (PKR)',
+      amountPlaceholder: 'مثلاً: 50,000',
+      notePurchaseLabel: 'سامان / بل کی تفصیل (اختیاری)',
+      notePurchasePlaceholder: 'مثلاً: 40 سوٹ لان بنڈل، بل نمبر 102',
+      notePaymentLabel: 'نوٹ / حوالہ (اختیاری)',
+      notePaymentPlaceholder: 'مثلاً: بینک ٹرانسفر / نقد ادائیگی',
+      methodLabel: 'ادائیگی کا طریقہ',
+      dateLabel: 'تاریخ',
+      savePurchaseBtn: 'خریداری محفوظ کریں',
+      savePaymentBtn: 'ادائیگی محفوظ کریں',
+      errAmountRequired: 'براہِ کرم صفر سے زیادہ رقم درج کریں۔',
+      entryPurchase: 'مال خریدا (Purchase)',
+      entryPayment: 'سپلائر کو ادائیگی',
+      colDate: 'تاریخ',
+      colDetail: 'تفصیل',
+      colPurchase: 'خریداری',
+      colPaid: 'ادائیگی',
+      colBalance: 'واجب الادا',
+      entriesHeading: (count) => `سپلائر کھاتہ اندراجات (${count})`,
+      noEntries: 'ابھی کوئی اندراج نہیں۔ نیچے "مال خریدا" یا "ادائیگی کی" دبائیں۔',
+      deleteSupplierLabel: 'سپلائر حذف کریں',
+      deleteTitle: 'سپلائر کا مکمل کھاتہ حذف کریں؟',
+      deleteMessage: (name) =>
+        `کیا آپ واقعی "${name}" اور اس کے تمام خریداری/ادائیگی اندراجات حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکے گا۔`,
+      deleteConfirmBtn: 'ہاں، حذف کریں',
+      deleteEntryTitle: 'یہ اندراج حذف کریں؟',
+      deleteEntryMessage: 'یہ اندراج حذف کریں؟ بقایا رقم دوبارہ حساب ہو جائے گی۔',
+      editEntryTitle: 'اندراج میں ترمیم کریں',
+      whatsappSummaryBtn: 'واٹس ایپ خلاصہ',
+      printSubtitle: 'سپلائر کھاتہ اسٹیٹمنٹ',
+      pdfListTitle: 'سپلائرز کے واجب الادا بقایا جات',
+      pdfColSupplier: 'سپلائر',
+      pdfColPhone: 'فون نمبر',
+      pdfColPurchased: 'کل خریداری',
+      pdfColPayable: 'واجب الادا',
+      totalPayableNowLabel: 'اب کل واجب الادا (دینا ہے)',
+      purchaseHeaderLiveTitle: (amount, name) => `${name} سے Rs. ${amount} کی خریداری`,
+      paymentHeaderLiveTitle: (amount, name) => `آپ نے ${name} کو Rs. ${amount} ادا کیے`,
+      addNotePrompt: 'تفصیل / بل نوٹ شامل کریں (اختیاری)',
+    },
+
+    calculator: {
+      title: 'بل اور قسط کیلکولیٹر',
+      subtitle: 'ایک ہی اسکرین پر ایڈوانس، منافع، ماہانہ قسط اور مکمل شیڈول حساب کریں',
+      customerLabel: 'گاہک منتخب کریں (کھاتے میں محفوظ کرنے کے لیے)',
+      noCustomerOption: 'صرف حساب کریں (بغیر گاہک)',
+      itemNoteLabel: 'سامان / بل کی تفصیل',
+      itemNotePlaceholder: 'مثلاً: 5 لان سوٹ + سلائی مشین',
+      itemAmountLabel: 'اصل بل / نقد قیمت (PKR)',
+      itemAmountPlaceholder: 'مثلاً: 30,000',
+      downPaymentLabel: 'ایڈوانس / ڈاؤن پیمنٹ (PKR)',
+      downPaymentPlaceholder: 'مثلاً: 6,000',
+      markupModeLabel: 'منافع / مارک اپ کا طریقہ',
+      modeFixedPkr: 'مقررہ رقم (PKR)',
+      modePercent: 'فیصد (%)',
+      modeTotalFinanced: 'کل اقساط قیمت',
+      markupPkrLabel: 'منافع / مارک اپ (PKR)',
+      markupPercentLabel: 'منافع فیصد (%)',
+      totalFinancedLabel: 'کل اقساط بل (ایڈوانس سمیت)',
+      monthsLabel: 'ماہانہ اقساط کی تعداد (مہینے)',
+      monthsPlaceholder: 'مثلاً: 6',
+      firstDueDateLabel: 'پہلی قسط کی تاریخ',
+      saleDateLabel: 'فروخت کی تاریخ',
+      monthlyInstallmentKpi: 'ماہانہ قسط',
+      totalPayableKpi: 'کل واجب الادا بل',
+      totalMarkupKpi: 'کل منافع / مارک اپ',
+      financedPrincipalKpi: 'بقایا اقساط رقم',
+      remainingAfterAdvanceLabel: 'ایڈوانس کے بعد باقی',
+      scheduleHeading: (months) => `ماہانہ اقساط شیڈول (${months} ماہ)`,
+      colNo: 'قسط',
+      colDueDate: 'تاریخ',
+      colAmount: 'رقم',
+      colRemaining: 'باقی بقایا',
+      emptyScheduleHint: 'ماہانہ قسط اور مکمل شیڈول دیکھنے کے لیے بل کی رقم اور مہینے درج کریں۔',
+      saveToCustomerBtn: 'گاہک کے کھاتے میں محفوظ کریں',
+      selectCustomerToSaveHint: 'کھاتے میں محفوظ کرنے کے لیے اوپر گاہک منتخب کریں۔',
+      printPdfBtn: 'شیڈول PDF',
+      shareImageBtn: 'تصویر شیئر',
+      shareWhatsAppBtn: 'واٹس ایپ شیڈول',
+      resetBtn: 'صاف کریں',
+      errSelectCustomer: 'کھاتے میں محفوظ کرنے کے لیے براہِ کرم گاہک منتخب کریں۔',
+      errInvalidAmounts: 'براہِ کرم درست بل رقم درج کریں۔',
+      errAdvanceTooHigh: 'ایڈوانس کل بل سے زیادہ نہیں ہو سکتا۔',
+      errMonthsRequired: 'براہِ کرم اقساط کے مہینوں کی تعداد درج کریں۔',
+      printSubtitle: 'اقساط بل اور ماہانہ شیڈول',
+      feedbackShared: 'شیڈول تصویر شیئر کے لیے تیار ہے',
+      feedbackDownloaded: 'شیڈول تصویر محفوظ ہو گئی',
+      lastInstallmentNote: (lastAmt) => `آخری قسط: ${lastAmt}`,
+      customerBarLabel: 'گاہک:',
+      customerNone: 'کوئی گاہک منتخب نہیں',
+      selectCustomerBtn: 'منتخب کریں',
+      changeCustomerBtn: 'تبدیل',
+      clearCustomerBtn: 'ہٹائیں',
+      selectCustomerModalTitle: 'گاہک منتخب کریں',
+      searchCustomerPlaceholder: 'نام یا فون تلاش کریں...',
+      monthlyInstallmentBig: 'ماہانہ قسط',
+      totalBillShort: 'کل بل',
+      remainingShort: 'ایڈوانس کے بعد باقی',
+      monthsShort: 'مہینے',
+      myProfitShort: 'میرا منافع',
+      costPriceRow: 'سامان کی لاگت (PKR)',
+      profitRow: 'منافع',
+      finalPriceRow: 'حتمی قیمت (PKR)',
+      advanceRow: 'ایڈوانس (اختیاری)',
+      monthlyRow: 'ماہانہ قسط (PKR)',
+      monthsRow: 'مہینوں کی تعداد',
+      switchRs: 'Rs.',
+      switchPercent: '%',
+      switchFinalPrice: 'حتمی قیمت',
+      calcByMonthsLink: 'مہینوں سے حساب کریں',
+      calcByMonthlyLink: 'ماہانہ قسط سے حساب کریں',
+      breakdownEven: (months, monthly) => `${months} × ${monthly}`,
+      breakdownWithLast: (reg, monthly, last) => `${reg} × ${monthly} + آخری ${last}`,
+      paidInFullLabel: 'مکمل ادا',
+      noteCollapsedBtn: 'نوٹ (اختیاری)',
+      noteModalTitle: 'سامان / نوٹ (اختیاری)',
+      notePlaceholder: 'مثلاً: 3 لان سوٹ',
+      sendQuoteWhatsAppBtn: 'واٹس ایپ کوٹ',
+      saveToLedgerBtn: 'کھاتے میں محفوظ',
+      keyNext: 'اگلا',
+      keyClear: 'C',
+      errCostOrTotal: 'پہلے لاگت یا حتمی قیمت درج کریں۔',
+      errMonthlyOrMonths: 'ماہانہ قسط درج کریں۔',
+      rsPrefix: 'Rs.',
+      formulaTotalBill: 'کل = لاگت + منافع',
+      formulaRemaining: 'باقی = کل − ایڈوانس',
+      formulaMonths: 'مہینے = باقی ÷ ماہانہ',
+      formulaMonthly: 'ماہانہ = باقی ÷ مہینے',
+      formulaMyProfit: 'میرا منافع = کل − لاگت',
+      hideKeypadBtn: 'کی پیڈ چھپائیں',
+      showKeypadBtn: 'کی پیڈ دکھائیں',
+    },
+
+    settings: {
+      title: 'ترتیبات اور بیک اپ',
+      subtitle: 'کاروبار، زبان، گوگل ڈرائیو بیک اپ، ایکسل (CSV) اور پن لاک',
+      sectionBackup: 'بیک اپ',
+      sectionSecurity: 'سیکیورٹی',
+      sectionApp: 'ایپ',
+      sectionDangerZone: 'خطرے کا حصہ',
+      languageTitle: 'زبان منتخب کریں (Language)',
+      languageDesc:
+        'ایپ کی زبان منتخب کریں۔ اردو کے لیے دائیں سے بائیں (RTL) اور رومن اردو یا انگریزی کے لیے بائیں سے دائیں (LTR) ترتیب خودکار تبدیل ہو جائے گی۔',
+      urduFontTitle: 'اردو فونٹ (Urdu Font)',
+      urduFontDesc:
+        'اردو تحریر کے لیے نستعلیق یا سادہ فونٹ منتخب کریں۔ انگریزی حروف اور اعداد ہمیشہ سادہ فونٹ میں رہتے ہیں۔',
+      urduFontNastaliq: 'نستعلیق',
+      urduFontSimple: 'سادہ',
+      driveTitle: 'گوگل ڈرائیو بیک اپ',
+      signOutBtn: 'اکاؤنٹ منقطع کریں',
+      switchAccountBtn: 'گوگل اکاؤنٹ بدلیں',
+      connectedAccountLabel: 'منسلک گوگل اکاؤنٹ:',
+      notConnectedAccount: 'ابھی کوئی گوگل اکاؤنٹ منسلک نہیں',
+      driveDesc:
+        'آپ کے تمام کاروبار کا ڈیٹا صرف آپ کے ذاتی گوگل ڈرائیو کے خفیہ ایپ فولڈر (drive.appdata) میں محفوظ ہوتا ہے (تازہ ترین 5 بیک اپ)۔ ہر صارف اپنے ذاتی گوگل اکاؤنٹ سے سائن ان کر سکتا ہے۔',
+      clientIdMissingNote:
+        'اس ورژن میں گوگل ڈرائیو بیک اپ ابھی دستیاب نہیں ہے۔ براہِ کرم CSV بیک اپ استعمال کریں۔',
+      lastBackupLabel: 'آخری بیک اپ:',
+      entriesSinceLabel: 'آخری بیک اپ کے بعد نئے اندراجات:',
+      persistentStorageLabel: 'فون کی مستقل اسٹوریج:',
+      storageGranted: 'محفوظ (فعال)',
+      storageStandard: 'معیاری',
+      storageUnsupported: 'براؤزر کے زیرِ انتظام',
+      iosStorageWarningTitle: 'آئی فون براؤزر ڈیٹا انتباہ',
+      iosStorageWarningBody:
+        'یہ ایپ ابھی سفاری براؤزر میں چل رہی ہے (ہوم اسکرین پر شامل نہیں)۔ اگر چند دن استعمال نہ ہو تو iOS براؤزر ڈیٹا مٹا سکتا ہے۔ ایپ کو ہوم اسکرین پر شامل کریں اور اکثر بیک اپ لیں۔',
+      iosStandaloneDriveNote:
+        'آئی فون ہوم اسکرین موڈ میں گوگل سائن ان مکمل صفحے پر کھل کر خود واپس آتا ہے۔ اگر مسئلہ آئے تو نیچے ایکسل (CSV) بیک اپ استعمال کریں۔',
+      exportCsvShareHint:
+        'ایکسپورٹ آپ کے آلے پر CSV فائل ڈاؤن لوڈ کرتا ہے، اور "CSV شیئر کریں" (صرف فون پر) فائل شیئر کرتا ہے۔',
+      backupNowBtn: 'ابھی بیک اپ لیں',
+      restoreDriveBtn: 'ڈرائیو سے بحال کریں',
+      remind20Label: 'ہر 20 نئے اندراجات کے بعد بیک اپ کی یاد دہانی دکھائیں',
+      encryptionTitle: 'بیک اپ پاس ورڈ (AES-GCM انکرپشن)',
+      encryptionWarning:
+        'اہم انتباہ: اگر آپ بیک اپ پاس ورڈ سیٹ کریں اور بعد میں بھول جائیں تو انکرپٹڈ بیک اپ کو کسی صورت واپس نہیں کھولا جا سکے گا۔ پاس ورڈ محفوظ جگہ لکھ لیں۔',
+      encryptionActive: 'بیک اپ انکرپشن فعال ہے (AES-256-GCM + PBKDF2)',
+      removePasswordBtn: 'بیک اپ پاس ورڈ ختم کریں',
+      newPasswordPlaceholder: 'نیا بیک اپ پاس ورڈ (کم از کم 4 حروف)',
+      confirmPasswordPlaceholder: 'پاس ورڈ دوبارہ درج کریں',
+      savePasswordBtn: 'بیک اپ پاس ورڈ محفوظ کریں',
+      csvTitle: 'ایکسل (CSV) بیک اپ — بغیر گوگل',
+      csvDesc:
+        'تمام کاروبار، گاہکوں اور کھاتہ اندراجات کو ایکسل (CSV) فائل میں محفوظ کریں یا پہلے سے محفوظ CSV واپس لوڈ کریں۔',
+      exportCsvBtn: 'ایکسل (CSV) بیک اپ',
+      shareCsvBtn: 'CSV شیئر کریں',
+      importCsvBtn: 'CSV سے بحال کریں',
+      pinTitle: '4 ہندسوں کا ایپ پن لاک',
+      pinDesc: 'ایپ کھولتے وقت 4 ہندسوں کا پن کوڈ مانگنے کے لیے لاک فعال کریں۔',
+      pinActiveText: 'پن لاک اس وقت فعال ہے۔',
+      disablePinBtn: 'پن لاک بند کریں',
+      pinPlaceholder: '4 ہندسوں کا پن',
+      pinConfirmPlaceholder: 'دوبارہ پن',
+      enablePinBtn: 'پن لاک فعال کریں',
+      pwaTitle: 'فون پر انسٹالیشن (PWA)',
+      pwaDesc:
+        'یہ ایپ گوگل پلے اسٹور کے بغیر براہِ راست آپ کے فون کی ہوم اسکرین پر انسٹال ہو جاتی ہے اور مکمل طور پر آف لائن چلتی ہے۔',
+      resetTitle: 'نئے سرے سے شروع کریں / تمام ڈیٹا صاف کریں',
+      resetDesc:
+        'اگر آپ آزمائشی ڈیٹا مٹا کر نیا کاروباری کھاتہ شروع کرنا چاہتے ہیں تو اس فون سے تمام کاروبار، گاہک، سپلائرز اور اندراجات صاف کر دیں۔ آپ کا گوگل ڈرائیو بیک اپ محفوظ رہے گا۔',
+      resetBtn: 'نئے سرے سے شروع کریں (تمام ڈیٹا مٹائیں)',
+      resetStep1Title: 'تمام مقامی ڈیٹا مٹائیں؟ (مرحلہ 1 از 2)',
+      resetStep1Body: (businesses, customers, suppliers) =>
+        `اس فون سے ${businesses} کاروبار، ${customers} گاہک، ${suppliers} سپلائرز اور تمام کھاتہ اندراجات مستقل طور پر حذف ہو جائیں گے۔ اگر آپ کو یہ ڈیٹا بعد میں چاہیے تو پہلے گوگل ڈرائیو یا CSV بیک اپ لے لیں۔`,
+      resetStep1ContinueBtn: 'آگے بڑھیں',
+      resetStep2Title: 'آخری تصدیق (مرحلہ 2 از 2)',
+      resetStep2Body:
+        'کیا آپ واقعی تمام مقامی ڈیٹا مکمل طور پر صاف کر کے بالکل نیا کھاتہ (0 گاہک، 0 روپے بقایا) شروع کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکتا۔',
+      resetStep2TypePrompt: 'تمام ڈیٹا مستقل حذف کرنے کی تصدیق کے لیے نیچے بالکل RESET لکھیں:',
+      resetStep2Placeholder: 'RESET لکھیں',
+      resetStep2ConfirmBtn: 'ہاں، تمام ڈیٹا صاف کریں',
+      csvConfirmTitle: 'CSV سے ڈیٹا بحال کریں؟',
+      csvConfirmBody: (businesses, custs, entries) =>
+        `اس فائل میں ${businesses} کاروبار، ${custs} گاہک اور ${entries} کھاتہ اندراجات موجود ہیں۔ موجودہ ڈیٹا تبدیل ہو کر یہ ڈیٹا لوڈ ہو جائے گا۔`,
+      csvConfirmBtn: 'ہاں، بحال کریں',
+    },
+
+    whatsappModal: {
+      title: 'واٹس ایپ پیغام بھیجیں',
+      messageLangLabel: 'پیغام کی زبان منتخب کریں:',
+      messagePreviewLabel: 'پیغام (بھیجنے سے پہلے تبدیل کر سکتے ہیں):',
+      recipientLabel: 'وصول کنندہ:',
+      noPhonePickInWhatsApp: 'نمبر درج نہیں — واٹس ایپ میں رابطہ خود منتخب کریں',
+      openWhatsAppBtn: 'واٹس ایپ میں کھولیں',
+    },
+
+    whatsappTemplates: {
+      reminder: (p) => {
+        const lines = [
+          'السلام علیکم',
+          p.customerName,
+          '',
+          p.isOverdue
+            ? 'آپ کے کھاتے میں قسط کی ادائیگی واجب الادا ہے'
+            : 'آپ کے کھاتے کی یاد دہانی',
+          '',
+          'اب کل واجب الادا:',
+          p.totalBalance,
+        ];
+        if (p.monthlyInstallment) {
+          lines.push('ماہانہ قسط:');
+          lines.push(p.monthlyInstallment);
+        }
+        if (p.remainingMonthsCountText) {
+          lines.push('باقی مہینے:');
+          lines.push(p.remainingMonthsCountText);
+          if (p.remainingMonthsBreakdownText) {
+            lines.push(p.remainingMonthsBreakdownText);
+          }
+        }
+        if (p.nextDueDate) {
+          lines.push('اگلی قسط کی تاریخ:');
+          lines.push(p.nextDueDate);
+        }
+        lines.push('');
+        lines.push('براہِ کرم وقت پر ادائیگی فرما دیں۔ شکریہ');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      bill: (p) => {
+        const lines = [
+          'السلام علیکم',
+          p.customerName,
+          '',
+          p.isCashSale
+            ? 'نقد فروخت کی تفصیل'
+            : p.thisSale
+              ? 'فروخت / کھاتہ بل'
+              : 'وصولی کی رسید',
+          p.date,
+        ];
+        if (p.receiptNo) {
+          lines.push('رسید نمبر:');
+          lines.push(p.receiptNo);
+        }
+        if (p.itemLines && p.itemLines.length > 0) {
+          lines.push('آئٹمز:');
+          for (const itemLine of p.itemLines) {
+            lines.push(itemLine);
+          }
+        }
+        if (p.itemNote) {
+          lines.push('تفصیل / سامان:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        if (p.previousBalance !== undefined) {
+          lines.push('پچھلا بقایا:');
+          lines.push(p.previousBalance);
+        }
+        if (p.thisSale !== undefined) {
+          lines.push('یہ فروخت:');
+          lines.push(p.thisSale);
+        }
+        if (p.paymentReceived !== undefined) {
+          lines.push('وصول شدہ رقم:');
+          lines.push(p.paymentReceived);
+        }
+        lines.push(p.isCredit ? 'گاہک کا کریڈٹ (جمع):' : 'اب کل واجب الادا:');
+        lines.push(p.totalDueNow);
+        if (
+          p.monthlyInstallment ||
+          p.remainingMonthsCountText ||
+          p.nextDueDate
+        ) {
+          lines.push('');
+        }
+        if (p.monthlyInstallment) {
+          lines.push('ماہانہ قسط:');
+          lines.push(p.monthlyInstallment);
+        }
+        if (p.remainingMonthsCountText) {
+          lines.push('باقی مہینے:');
+          lines.push(p.remainingMonthsCountText);
+          if (p.remainingMonthsBreakdownText) {
+            lines.push(p.remainingMonthsBreakdownText);
+          }
+        }
+        if (p.nextDueDate) {
+          lines.push('اگلی قسط کی تاریخ:');
+          lines.push(p.nextDueDate);
+        }
+        lines.push('');
+        lines.push('شکریہ');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        if (p.shopAddress) lines.push(p.shopAddress);
+        return lines.join('\n');
+      },
+      supplierSummary: (p) => {
+        const lines = [
+          'السلام علیکم',
+          p.supplierName,
+          '',
+          'سپلائر کھاتہ خلاصہ',
+          p.date,
+          '',
+          'کل خریداری:',
+          p.totalPurchased,
+          'کل ادائیگی:',
+          p.totalPaid,
+          p.isAdvance ? 'ایڈوانس جمع:' : 'اب کل واجب الادا:',
+          p.payableNow,
+        ];
+        if (p.lastEntryLine) {
+          lines.push('');
+          lines.push(p.lastEntryLine);
+        }
+        if (p.itemLines && p.itemLines.length > 0) {
+          lines.push('آئٹمز:');
+          for (const itemLine of p.itemLines) {
+            lines.push(itemLine);
+          }
+        }
+        lines.push('');
+        lines.push('شکریہ');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      schedule: (p) => {
+        const lines = ['السلام علیکم'];
+        if (p.customerName) lines.push(p.customerName);
+        lines.push('');
+        lines.push('اقساط بل اور ماہانہ شیڈول');
+        if (p.itemNote) {
+          lines.push('تفصیل / سامان:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        lines.push('کل بل:');
+        lines.push(p.totalPayable);
+        lines.push('ایڈوانس:');
+        lines.push(p.advance);
+        lines.push('ماہانہ قسط:');
+        lines.push(p.monthlyInstallment);
+        lines.push('کل مہینے:');
+        lines.push(String(p.months));
+        if (p.lastInstallment) {
+          lines.push('آخری قسط:');
+          lines.push(p.lastInstallment);
+        }
+        lines.push('پہلی قسط کی تاریخ:');
+        lines.push(p.firstDueDate);
+        lines.push('');
+        lines.push('شکریہ');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      monthlyReport: (p) => {
+        const lines = [
+          p.shopName,
+          '',
+          'ماہانہ مالی خلاصہ',
+          p.monthLabel,
+          '',
+          'ماہانہ منافع:',
+          p.monthlyProfit,
+          'اس ماہ کی فروخت:',
+          p.monthSales,
+          'اس ماہ کی خریداری:',
+          p.monthPurchases,
+          'اس ماہ کی وصولی:',
+          p.monthCollection,
+          '',
+          'کل لینا ہے (گاہک):',
+          p.totalReceivable,
+          'کل دینا ہے (سپلائرز):',
+          p.totalPayable,
+          'زائد المیعاد اقساط:',
+          p.overdueTotal,
+        ];
+        if (p.shopPhone) {
+          lines.push('');
+          lines.push(p.shopPhone);
+        }
+        return lines.join('\n');
+      },
+      calculatorQuote: (p) => {
+        const lines = ['السلام علیکم'];
+        if (p.customerName) lines.push(p.customerName);
+        lines.push('');
+        lines.push('اقساط کوٹیشن');
+        if (p.itemNote) {
+          lines.push('تفصیل / سامان:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        lines.push('کل بل:');
+        lines.push(p.totalBill);
+        lines.push('ایڈوانس:');
+        lines.push(p.advance);
+        lines.push('ماہانہ قسط:');
+        lines.push(p.monthlyInstallment);
+        lines.push('مہینے:');
+        lines.push(p.monthsText);
+        lines.push('');
+        lines.push('شکریہ');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+    },
+
+    canvasReceipt: {
+      subtitlePayment: (phone) => (phone ? `وصولی کی رسید  ·  ${phone}` : 'وصولی کی رسمی رسید'),
+      subtitleBill: (phone) => (phone ? `کھاتہ بل  ·  ${phone}` : 'فروخت اور کھاتہ بل'),
+      receiptNo: (no) => `رسید نمبر: ${no}`,
+      date: (d) => `تاریخ: ${d}`,
+      paidHeading: 'وصول شدہ رقم',
+      saleHeading: 'فروخت (میں نے دیا)',
+      cashSaleHeading: 'نقد فروخت',
+      customerName: 'گاہک کا نام',
+      phone: 'فون نمبر',
+      items: 'آئٹمز',
+      itemNote: 'تفصیل / سامان',
+      method: 'ادائیگی کا طریقہ',
+      previousBalance: 'پچھلا بقایا',
+      thisSale: 'یہ فروخت',
+      paymentReceived: 'وصول شدہ رقم',
+      totalDueNow: 'اب کل واجب الادا',
+      customerCredit: 'گاہک کا کریڈٹ (جمع)',
+      monthlyInstallment: 'ماہانہ قسط',
+      remainingMonths: 'باقی مہینے',
+      installmentPlan: 'قسط کی تفصیل',
+      nextDueDate: 'اگلی قسط کی تاریخ',
+      footer: 'آپ کے اعتماد کا شکریہ — کمپیوٹرائزڈ کھاتہ رسید',
+    },
+
+    canvasLedger: {
+      subtitle: 'گاہک کا مکمل کھاتہ',
+      date: (d) => `تاریخ: ${d}`,
+      phone: (p) => `فون: ${p}`,
+      monthlyPlan: (amt, due) =>
+        due ? `ماہانہ قسط: ${amt}  ·  اگلی تاریخ: ${due}` : `ماہانہ قسط: ${amt}`,
+      colDate: 'تاریخ',
+      colDetail: 'تفصیل',
+      colGave: 'دیا',
+      colGot: 'ملا',
+      colBalance: 'بقایا',
+      totalDueNow: 'اب کل واجب الادا',
+      noEntries: 'ابھی کوئی اندراج نہیں۔',
+      moreEntriesNote: (count) => `مزید ${count} پرانے اندراجات PDF رپورٹ میں دیکھیں`,
+    },
+
+    modals: {
+      restoreTitle: 'کیا یہ بیک اپ بحال کریں؟',
+      latestFound: 'تازہ ترین بیک اپ مل گیا:',
+      dateLabel: 'تاریخ:',
+      sizeLabel: 'سائز:',
+      availableBackups: (count) => `دستیاب بیک اپ (${count}):`,
+      overwriteWarning: 'بحال کرنے سے فون میں موجود پرانا ڈیٹا اس بیک اپ سے تبدیل ہو جائے گا۔',
+      confirmRestoreBtn: 'ہاں، بحال کریں',
+      restoringBtn: 'بحال ہو رہا ہے...',
+      decryptTitle: 'بیک اپ پاس ورڈ درج کریں',
+      decryptBody:
+        'یہ بیک اپ فائل AES-GCM سے محفوظ (Encrypted) ہے۔ ڈیٹا بحال کرنے کے لیے اپنا بیک اپ پاس ورڈ درج کریں۔',
+      decryptPlaceholder: 'بیک اپ پاس ورڈ',
+      decryptSubmitBtn: 'ان لاک اور بحال کریں',
+      decryptingBtn: 'کھول رہا ہے...',
+      pruneTitle: 'پرانے بیک اپ حذف کریں؟',
+      pruneBody: (count) =>
+        `گوگل ڈرائیو میں تازہ ترین 5 بیک اپ محفوظ ہیں۔ کیا ${count} پرانی بیک اپ فائلیں حذف کر دی جائیں؟`,
+      pruneConfirmBtn: 'ہاں، پرانے حذف کریں',
+      pruneKeepBtn: 'رہنے دیں',
+      driveFallbackTitle: 'گوگل سائن ان مکمل نہیں ہو سکا',
+      driveFallbackSuggestion:
+        'پریشان نہ ہوں — آپ گوگل کے بغیر بھی نیچے موجود بٹن سے اپنا مکمل ڈیٹا ایکسل (CSV) فائل میں محفوظ کر سکتے ہیں۔',
+      driveFallbackCsvBtn: 'ابھی ایکسل (CSV) بیک اپ لیں',
+      driveFallbackOpenSettingsBtn: 'بیک اپ ترتیبات کھولیں',
+      driveFallbackTryAgainBtn: 'دوبارہ گوگل آزمائیں',
+      driveFallbackIosHint:
+        'آئی فون صارفین کے لیے مشورہ: اگر ہوم اسکرین موڈ میں گوگل سائن ان نہ کھلے تو CSV بیک اپ سے Files یا iCloud میں محفوظ کر لیں۔',
+    },
+
+    toasts: {
+      dbLoadError: 'ڈیٹا بیس لوڈ کرنے میں خرابی پیش آئی۔',
+      businessCreated: 'نیا کاروبار شامل ہو گیا',
+      businessUpdated: 'کاروبار کی تفصیلات محفوظ ہو گئیں',
+      businessDeleted: 'کاروبار حذف کر دیا گیا',
+      businessSwitched: (name) => `کاروبار تبدیل ہو گیا: ${name}`,
+      customerAdded: 'نیا گاہک شامل ہو گیا',
+      customerUpdated: 'گاہک کی معلومات اپڈیٹ ہو گئیں',
+      customerDeleted: 'گاہک اور اس کا کھاتہ حذف کر دیا گیا',
+      entrySaved: 'کھاتہ اندراج محفوظ ہو گیا',
+      entryUpdated: 'اندراج اپڈیٹ ہو گیا',
+      entryDeleted: 'اندراج حذف کر دیا گیا',
+      planUpdated: 'ماہانہ قسط اور تاریخ محفوظ ہو گئی',
+      allDataReset: 'تمام مقامی ڈیٹا صاف ہو گیا — نیا کھاتہ شروع کریں',
+      driveAccountConnected: (account) => `گوگل اکاؤنٹ منسلک ہو گیا: ${account}`,
+      backupEncryptedSuccess: 'انکرپٹڈ بیک اپ گوگل ڈرائیو میں محفوظ ہو گیا!',
+      backupSuccess: 'بیک اپ گوگل ڈرائیو میں کامیابی سے محفوظ ہو گیا!',
+      backupError: 'بیک اپ کے دوران خرابی پیش آئی۔',
+      prunedSuccess: (count) => `${count} پرانے بیک اپ حذف کر دیے گئے (تازہ ترین 5 محفوظ ہیں)`,
+      pruneError: 'پرانے بیک اپ حذف کرنے میں خرابی آئی۔',
+      noBackupFound: 'گوگل ڈرائیو میں کوئی پرانا بیک اپ نہیں ملا — آپ نیا کاروبار شروع کر سکتے ہیں۔',
+      driveConnectError: 'گوگل ڈرائیو سے رابطہ نہیں ہو سکا۔',
+      restoreSuccess: 'بیک اپ کامیابی سے بحال ہو گیا!',
+      restoreError: 'بیک اپ بحال کرنے میں خرابی پیش آئی۔',
+      wrongDecryptPassword: 'غلط پاس ورڈ',
+      csvRestored: 'CSV سے تمام ڈیٹا کامیابی سے بحال ہو گیا!',
+      csvExported: 'فائل ڈاؤن لوڈ ہو گئی۔ اپنا Downloads فولڈر چیک کریں۔',
+      csvShared: 'ایکسل (CSV) بیک اپ شیئر / محفوظ کرنے کے لیے تیار ہے',
+      csvReadError: 'CSV فائل پڑھنے میں خرابی آئی۔',
+      pinMustBe4: 'براہِ کرم صرف 4 ہندسوں (0-9) کا پن درج کریں۔',
+      pinMismatch: 'دونوں پن کوڈ آپس میں نہیں ملتے۔',
+      pinEnabled: '4 ہندسوں کا پن لاک فعال ہو گیا',
+      pinDisabled: 'پن لاک ختم کر دیا گیا',
+      passMin4: 'بیک اپ پاس ورڈ کم از کم 4 حروف کا ہونا چاہیے۔',
+      passMismatch: 'دونوں پاس ورڈ آپس میں نہیں ملتے۔',
+      passSaved: 'بیک اپ انکرپشن پاس ورڈ محفوظ ہو گیا (AES-GCM)',
+      passRemoved: 'بیک اپ پاس ورڈ ہٹا دیا گیا — آئندہ بیک اپ عام JSON میں ہوں گے',
+      driveSignedOut: 'گوگل ڈرائیو سیشن بند کر دیا گیا',
+      languageSaved: 'زبان تبدیل ہو گئی',
+      driveRedirectResume: 'گوگل سائن ان مکمل — کارروائی جاری ہے...',
+      supplierAdded: 'نیا سپلائر شامل ہو گیا',
+      supplierUpdated: 'سپلائر کی تفصیلات محفوظ ہو گئیں',
+      supplierDeleted: 'سپلائر اور اس کا کھاتہ حذف کر دیا گیا',
+      supplierEntrySaved: 'سپلائر اندراج محفوظ ہو گیا',
+      supplierEntryUpdated: 'سپلائر اندراج اپڈیٹ ہو گیا',
+      supplierEntryDeleted: 'سپلائر اندراج حذف کر دیا گیا',
+    },
+
+    driveErrors: {
+      offline: 'انٹرنیٹ کنکشن دستیاب نہیں ہے۔ گوگل ڈرائیو بیک اپ کے لیے آن لائن ہونا ضروری ہے۔',
+      clientIdMissing:
+        'اس ورژن میں گوگل ڈرائیو بیک اپ ابھی دستیاب نہیں ہے۔ براہِ کرم CSV بیک اپ استعمال کریں۔',
+      gisNotLoaded:
+        'گوگل سائن ان اسکرپٹ لوڈ نہیں ہو سکی۔ براہِ کرم انٹرنیٹ چیک کریں یا ایکسل (CSV) بیک اپ استعمال کریں۔',
+      signInFailed: 'گوگل سائن ان مکمل نہیں ہو سکا۔ دوبارہ کوشش کریں یا CSV بیک اپ استعمال کریں۔',
+      popupClosed: 'گوگل سائن ان ونڈو بند کر دی گئی۔',
+      popupBlocked:
+        'اس براؤزر میں گوگل سائن ان پاپ اپ بلاک ہو گیا۔ براہِ کرم CSV بیک اپ استعمال کریں یا سفاری میں کھول کر آزمائیں۔',
+      signInError: 'گوگل سائن ان کے دوران خرابی آئی۔ براہِ کرم CSV بیک اپ استعمال کریں۔',
+      redirectError: 'گوگل سائن ان واپس آنے میں مسئلہ پیش آیا۔ دوبارہ کوشش کریں یا CSV بیک اپ لیں۔',
+      sessionExpired: 'گوگل سیشن ختم ہو گیا ہے۔ براہِ کرم دوبارہ سائن ان کریں۔',
+      listFailed: (status) => `بیک اپ فہرست حاصل کرنے میں ناکامی (${status})`,
+      uploadFailed: (status) => `بیک اپ اپلوڈ ناکام (${status})`,
+      downloadFailed: (status) => `بیک اپ ڈاؤن لوڈ ناکام (${status})`,
+      invalidFormat: 'یہ درست قسط کھاتہ بیک اپ فائل نہیں ہے۔',
+      wrongPassword: 'غلط بیک اپ پاس ورڈ — ڈیٹا ان لاک نہیں ہو سکا۔',
+    },
+
+    csvErrors: {
+      emptyFile: 'CSV فائل خالی ہے یا درست نہیں ہے۔',
+      invalidFile: 'یہ قسط کھاتہ کی درست CSV بیک اپ فائل نہیں ہے۔',
+    },
+
+    wallet: {
+      title: 'والٹ',
+      subtitle: 'ذاتی آمدن اور اخراجات',
+      totalMoney: 'کل رقم',
+      accountsTitle: 'اکاؤنٹس',
+      addAccountBtn: '+ اکاؤنٹ',
+      editAccountTitle: 'اکاؤنٹ میں ترمیم',
+      addAccountTitle: 'نیا اکاؤنٹ شامل کریں',
+      accountNameLabel: 'اکاؤنٹ کا نام',
+      accountNamePlaceholder: 'مثلاً جاز کیش، میزان بینک',
+      accountTypeLabel: 'اکاؤنٹ کی قسم',
+      openingBalanceLabel: 'ابتدائی بیلنس (اختیاری)',
+      accountTypes: {
+        cash: 'نقد',
+        bank: 'بینک',
+        mobile: 'موبائل والٹ',
+        other: 'دیگر',
+      },
+      defaultCashAccount: 'نقد رقم (ہاتھ میں)',
+      renameAccount: 'ترمیم',
+      deleteAccount: 'حذف',
+      deleteAccountTitle: 'اکاؤنٹ حذف کریں؟',
+      deleteAccountBody: (name) => `کیا آپ واقعی "${name}" اکاؤنٹ حذف کرنا چاہتے ہیں؟`,
+      cannotDeleteAccountHasEntries:
+        'اس اکاؤنٹ میں اندراجات موجود ہیں، اسے حذف نہیں کیا جا سکتا۔',
+      cannotDeleteLastAccount: 'کم از کم ایک اکاؤنٹ رہنا ضروری ہے۔',
+      accountNameRequired: 'اکاؤنٹ کا نام درج کریں۔',
+      accountSaved: 'اکاؤنٹ محفوظ ہو گیا',
+      accountDeleted: 'اکاؤنٹ حذف ہو گیا',
+      moneyInBtn: '+ رقم آئی',
+      moneyOutBtn: '- رقم گئی',
+      transferBtn: 'ٹرانسفر',
+      incomeLabel: 'آمدن',
+      expenseLabel: 'اخراجات',
+      savedLabel: 'خالص نقد تبدیلی',
+      overspentLabel: 'زیادہ خرچ',
+      incomeBySource: 'ذرائع کے مطابق آمدن',
+      expenseByCategory: 'کیٹیگری کے مطابق اخراجات',
+      noIncomeThisMonth: 'اس مہینے کوئی آمدن درج نہیں۔',
+      noExpenseThisMonth: 'اس مہینے کوئی خرچ درج نہیں۔',
+      manageCategoriesBtn: 'کیٹیگریز',
+      manageCategoriesTitle: 'کیٹیگریز کا انتظام',
+      inCategoriesTab: 'آمدن',
+      outCategoriesTab: 'اخراجات',
+      newCategoryPlaceholder: 'نئی کیٹیگری کا نام...',
+      addCategoryBtn: 'شامل کریں',
+      defaultBadge: 'بنیادی',
+      categoryNameRequired: 'کیٹیگری کا نام درج کریں۔',
+      categorySaved: 'کیٹیگری محفوظ ہو گئی',
+      categoryDeleted: 'کیٹیگری حذف ہو گئی',
+      cannotDeleteCategoryHasEntries:
+        'اس کیٹیگری میں اندراجات موجود ہیں، اسے حذف نہیں کیا جا سکتا۔',
+      deleteCategoryTitle: 'کیٹیگری حذف کریں؟',
+      deleteCategoryBody: (name) => `کیا آپ واقعی "${name}" کیٹیگری حذف کرنا چاہتے ہیں؟`,
+      entriesTitle: 'ماہانہ اندراجات',
+      filterAll: 'سب',
+      filterIn: 'آئی',
+      filterOut: 'گئی',
+      noEntriesThisMonth: 'اس مہینے کوئی اندراج نہیں۔ اوپر دیے گئے بٹنوں سے رقم درج کریں۔',
+      transferTag: 'ٹرانسفر',
+      transferArrow: (from, to) => `${from} ← ${to}`,
+      entryTitleIn: (amountStr) => `رقم آئی Rs. ${amountStr}`,
+      entryTitleOut: (amountStr) => `رقم گئی Rs. ${amountStr}`,
+      entryTitleTransfer: (amountStr) => `ٹرانسفر Rs. ${amountStr}`,
+      editEntryTitleIn: 'آمدن میں ترمیم',
+      editEntryTitleOut: 'خرچ میں ترمیم',
+      editEntryTitleTransfer: 'ٹرانسفر میں ترمیم',
+      amountLabel: 'رقم',
+      categoryLabel: 'کیٹیگری',
+      accountLabel: 'اکاؤنٹ',
+      fromAccountLabel: 'کس اکاؤنٹ سے',
+      toAccountLabel: 'کس اکاؤنٹ میں',
+      dateLabel: 'تاریخ',
+      noteLabel: 'نوٹ (اختیاری)',
+      notePlaceholder: 'تفصیل لکھیں...',
+      saveEntryBtn: 'محفوظ کریں',
+      updateEntryBtn: 'اپ ڈیٹ کریں',
+      deleteEntryBtn: 'اندراج حذف کریں',
+      deleteEntryTitle: 'اندراج حذف کریں؟',
+      deleteEntryBody: 'کیا آپ واقعی یہ والٹ اندراج حذف کرنا چاہتے ہیں؟',
+      amountRequired: 'براہِ کرم صفر سے بڑی رقم درج کریں۔',
+      categoryRequired: 'براہِ کرم کیٹیگری منتخب کریں۔',
+      accountRequired: 'براہِ کرم اکاؤنٹ منتخب کریں۔',
+      accountsMustDiffer: 'دونوں اکاؤنٹس مختلف ہونے چاہئیں۔',
+      needTwoAccountsForTransfer:
+        'ٹرانسفر کے لیے کم از کم 2 اکاؤنٹس درکار ہیں۔ پہلے ایک نیا اکاؤنٹ شامل کریں۔',
+      entrySaved: 'والٹ اندراج محفوظ ہو گیا',
+      entryUpdated: 'والٹ اندراج اپ ڈیٹ ہو گیا',
+      entryDeleted: 'والٹ اندراج حذف ہو گیا',
+      prevMonthAria: 'پچھلا مہینہ',
+      nextMonthAria: 'اگلا مہینہ',
+      saveFailed: 'محفوظ کرنے میں خرابی پیش آئی۔ دوبارہ کوشش کریں۔',
+      systemBadge: 'سسٹم',
+      businessBadge: 'کاروبار',
+      linkedEditHint: 'اس میں تبدیلی گاہک یا سپلائر کے کھاتے سے کریں',
+      sourceFilterAll: 'سب',
+      sourceFilterPersonal: 'ذاتی',
+      sourceFilterBusiness: 'کاروبار',
+      businessLinkTitle: 'کاروباری رقم کا والٹ لنک',
+      linkBusinessToggle: 'کاروباری رقم کو والٹ سے جوڑیں',
+      linkBusinessOffNote: 'بند — نئی فروخت اور ادائیگیاں والٹ میں شامل نہیں ہوں گی',
+      defaultBusinessAccountLabel: 'کاروباری رقم کا بنیادی اکاؤنٹ',
+      addShopAccountBtn: '+ نیا اکاؤنٹ',
+      shopCashPlaceholder: 'مثلاً دکان کیش',
+      walletAccountRowLabel: 'والٹ اکاؤنٹ',
+      doNotAddToWallet: 'والٹ میں شامل نہ کریں',
+      defaultCategories: {
+        wcat_in_salary: 'تنخواہ',
+        wcat_in_gift: 'تحفہ',
+        wcat_in_prize: 'انعام / ریوارڈ',
+        wcat_in_business_withdrawal: 'کاروبار سے نکلوایا',
+        wcat_in_other: 'دیگر',
+        wcat_sys_biz_collection: 'کاروباری وصولی',
+        wcat_out_food: 'کھانا پینا',
+        wcat_out_household: 'گھریلو اخراجات',
+        wcat_out_bills: 'بل',
+        wcat_out_fuel: 'ایندھن / کرایہ',
+        wcat_out_education: 'تعلیم',
+        wcat_out_charity: 'صدقہ / خیرات',
+        wcat_out_medical: 'علاج / میڈیکل',
+        wcat_out_other: 'دیگر',
+        wcat_sys_biz_payment: 'کاروباری خریداری / سپلائر ادائیگی',
+      },
+    },
+  },
+
+  // =========================================================================
+  // 2. ROMAN URDU (LTR)
+  // =========================================================================
+  roman: {
+    appDefaultName: 'Qist Khata',
+    logoAriaLabel: 'Qist Khata',
+    loadingApp: 'Qist Khata load ho raha hai...',
+    offlineBanner: 'Offline mode — aap ka data phone mein mehfooz ho raha hai',
+    close: 'Band Karein',
+    cancel: 'Cancel',
+    save: 'Mehfooz Karein',
+    saving: 'Save ho raha hai...',
+    pleaseWait: 'Barah-e-karam intezar karein...',
+    back: 'Wapas',
+    edit: 'Edit',
+    delete: 'Delete',
+    understood: 'Samajh Gaya',
+    noneDash: '—',
+    neverBackedUp: 'Abhi tak koi backup nahi',
+
+    months: [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ],
+    paymentMethods: {
+      cash: 'Cash',
+      jazzcash: 'JazzCash',
+      easypaisa: 'EasyPaisa',
+      bank: 'Bank',
+    },
+
+    nav: {
+      dashboard: 'Home',
+      customers: 'Customers',
+      suppliers: 'Suppliers',
+      wallet: 'Wallet',
+      calculator: 'Calculator',
+      reports: 'Reports',
+      settings: 'Settings',
+    },
+
+    business: {
+      firstLaunchTitle: 'Apne Karobar Ka Naam Likhein',
+      firstLaunchSubtitle:
+        'Aap ka sara khata sirf aap ke phone mein mehfooz rehta hai aur bina internet ke chalta hai.',
+      businessNameLabel: 'Karobar / Dukaan ka naam',
+      businessNamePlaceholder: 'Maslan: Madina Cloth & Iqsat',
+      startBtn: 'Khata Shuru Karein',
+      errNameRequired: 'Barah-e-karam karobar ka naam darj karein.',
+      switcherTitle: 'Karobar Chunein',
+      addNewBusinessBtn: 'Naya Karobar Shamil Karein',
+      addBusinessModalTitle: 'Naya Karobar Shamil Karein',
+      editBusinessModalTitle: 'Karobar Ki Tafseel Edit Karein',
+      phoneLabel: 'Dukaan ka phone number (raseed ke liye, optional)',
+      phonePlaceholder: '0300-1234567',
+      addressLabel: 'Dukaan ka pata / address (raseed ke liye, optional)',
+      addressPlaceholder: 'Maslan: Main Bazaar, Faisalabad',
+      activeDetailsHeading: 'Maujooda Dukaan Ki Tafseel (Bill aur Raseed par nazar aayegi)',
+      saveDetailsBtn: 'Dukaan Ki Tafseel Save Karein',
+      customersCount: (n) => `${n} customers`,
+      activeBadge: 'Active',
+      allBusinessesToggle: 'Sab karobar ka total dekhein',
+      allBusinessesTitle: 'Tamam Karobar (Combined Total)',
+      allBusinessesReceivable: 'Kul Lena Hai (Sab Karobar)',
+      allBusinessesMonthCollection: 'Is Mah Kul Wasooli',
+      allBusinessesCount: (n) => `${n} karobar`,
+      manageTitle: 'Karobar (Businesses)',
+      manageDesc:
+        'Har karobar ka alag khata, customers aur raseed ka naam/phone hota hai. Google Drive aur CSV backup mein tamam karobar shamil hote hain.',
+      renameBtn: 'Edit',
+      deleteBtn: 'Delete',
+      deleteTitle: 'Karobar Delete Karein?',
+      deleteMessage: (name, count) =>
+        `Kya aap waqai "${name}" aur us ke ${count} customers ka poora khata delete karna chahte hain? Yeh wapas nahi ho sakta.`,
+      deleteConfirmBtn: 'Haan, Delete Karein',
+      cannotDeleteLast: 'Kam az kam ek karobar hona zaroori hai.',
+    },
+
+    pwa: {
+      installShort: 'Install',
+      installFull: 'Phone par Install karein (Add to Home Screen)',
+      alreadyInstalled: 'Yeh app aap ke phone ki Home Screen par install ho chuki hai.',
+      guideTitle: 'Home Screen par Install Karein',
+      iosSteps: [
+        'Safari browser ke neeche Share button par tap karein.',
+        'Neeche scroll kar ke Add to Home Screen chunein.',
+        'Upar right side par Add dabayein.',
+      ],
+      androidSteps: [
+        'Chrome browser ke upar kone mein 3 dots (⋮) par tap karein.',
+        'Install app ya Add to Home screen chunein.',
+        'Confirm karne ke baad app offline bhi phone se chal sakegi.',
+      ],
+      iosBannerTitle: 'iPhone Home Screen par Add Karein',
+      iosBannerBody:
+        'Safari mein khuli rehne par kuch din baad iPhone local data khud delete kar sakta hai. App ko Home Screen par add karein aur aksar backup lein.',
+      iosBannerGuideBtn: 'Tariqa Dekhein',
+      iosBannerDismissLabel: 'Band karein',
+      iosOpenInSafariNote:
+        'iPhone par Home Screen mein add karne ke liye barah-e-karam yeh link Safari browser mein kholein.',
+      iosGuideHeading: 'iPhone / iPad (Safari)',
+      androidGuideHeading: 'Android (Chrome)',
+      iosStep1Title: '1. Share button dabayein',
+      iosStep1Desc: 'Safari ke neeche beech mein teer wale box icon (Share) par tap karein.',
+      iosStep2Title: '2. Add to Home Screen chunein',
+      iosStep2Desc: 'Menu ko upar scroll karein aur "Add to Home Screen" par tap karein.',
+      iosStep3Title: '3. Upar Add dabayein',
+      iosStep3Desc: 'Confirm karte hi app ka icon aap ki Home Screen par aa jayega.',
+      shareIconLabel: 'Share',
+      addToHomeLabel: 'Add to Home Screen',
+      addConfirmLabel: 'Add',
+      showGuideBtn: 'Install karne ka tariqa dekhein',
+      hideGuideBtn: 'Tariqa chhupayein',
+      updateReadyText: 'Naya version tayyar hai',
+      refreshBtn: 'Refresh',
+    },
+
+    pin: {
+      enterSubtitle: 'App kholne ke liye 4 digit ka PIN darj karein',
+      wrongPin: 'Galat PIN code — dobara koshish karein',
+      backspaceLabel: 'Mitayein',
+    },
+
+    dashboard: {
+      restoreFromGoogleBtn: 'Google se Sign in kar ke data bahal karein',
+      checkingDrive: 'Google Drive check ho rahi hai...',
+      lastBackupLabel: 'Aakhri Backup:',
+      connectedAsLabel: 'Google Account:',
+      backupNow: 'Abhi Backup Lein',
+      backupRunning: 'Backup jaari hai...',
+      savingBackup: 'Save ho raha hai...',
+      noBackupYetTitle: 'Abhi tak koi Google Drive backup nahi liya gaya',
+      daysSinceBackupTitle: (days) => `Aakhri backup ko ${days} din guzar chuke hain`,
+      backupWarningBody:
+        'Phone kharab ya gum hone ki soorat mein apna data bachane ke liye backup lein.',
+      entriesReminderTitle: (count) =>
+        `Aakhri backup ke baad ${count} naye indraj ho chuke hain`,
+      entriesReminderBody: 'Taaza data Google Drive mein mehfooz karne ke liye backup lein.',
+      searchCustomersLabel: 'Customer talash karein...',
+      addNewCustomer: 'Naya Customer Shamil Karein',
+      viewCustomersBtn: 'Sab Customers Dekhein',
+      kpiOutstanding: 'Kul Baqaya Raqam',
+      customersWithBalance: (count) => `${count} baqaya daar`,
+      kpiMonthCollection: 'Is Mah Ki Wasooli',
+      paymentsCount: (count) => `${count} wasooliyan`,
+      kpiDueToday: 'Aaj Ki Qist',
+      dueTodayCount: (count) => `${count} customers aaj`,
+      kpiOverdue: 'Zaaid-ul-Mead',
+      overdueCount: (count) => `${count} customers late`,
+      emptyTitle: 'Aap ka khata bilkul naya aur saaf hai',
+      emptyBody: 'Apna karobari hisab shuru karne ke liye neeche "+ Naya Customer Shamil Karein" par tap karein.',
+      emptyAddCustomerBtn: '+ Naya Customer Shamil Karein',
+      todayDueHeading: (count) => `Aaj Ki Qist (${count})`,
+      noDueToday: 'Aaj kisi customer ki qist nahi hai.',
+      monthlyPlanLine: (monthly, total) => `Mahana Qist ${monthly} · Kul Baqaya ${total}`,
+      gotBtn: 'Mujhe Mila',
+      reminderBtn: 'Yaad Dehani',
+      overdueHeading: (count) => `Zaaid-ul-Mead Customers (${count})`,
+      noOverdue: 'Alhamdulillah! Koi customer late nahi hai.',
+      daysLateLine: (days, dateStr) => `${days} din late · Tarikh ${dateStr}`,
+      overdueMissedLine: (days, missed, dateStr) =>
+        `${days} din late · ${missed} qist baqi · Tarikh ${dateStr}`,
+      billCalculatorBtn: 'Bill & Qist Calculator',
+      suppliersBtn: 'Suppliers & Kharidari',
+      financialOverviewHeading: 'Mahana Munafa aur Mali Khulasa',
+      selectedMonthLabel: 'Mahina:',
+      kpiMonthlyProfit: 'Mahana Munafa',
+      kpiProfitExplain: 'Wasool shuda raqam par hasil munafa',
+      kpiSalesExplain: 'Is mah ki kul farokht',
+      salesWithoutCostNote: (count) => `${count} farokht shamil nahi (laagat darj nahi)`,
+      costNotEnteredForSales: (count) => `${count} farokht ki laagat darj nahi`,
+      noCostSalesYet: 'Is mah kisi farokht ki laagat darj nahi',
+      kpiMarkupProfitSub: (markup) => `Wasool shuda munafa: ${markup}`,
+      kpiNetMarginSub: 'Farokht manfi kharidari (Net)',
+      kpiMonthSales: 'Mahana Farokht',
+      kpiAllTimeSalesSub: (amt) => `Kul farokht: ${amt}`,
+      kpiMonthPurchases: 'Mahana Kharidari',
+      kpiAllTimePurchasesSub: (amt) => `Kul kharidari: ${amt}`,
+      kpiTotalPayables: 'Kul Dena Hai (Suppliers)',
+      suppliersWithBalance: (count) => `${count} suppliers baqaya`,
+      kpiMonthlyDue: 'Mahana Wajib / Late',
+    },
+
+    customers: {
+      title: 'Customers Khata',
+      totalReceivableLabel: 'Kul Lena Hai (Sab Customers)',
+      exportListPdfBtn: 'List PDF',
+      exportingPdf: 'Tayyar ho rahi hai...',
+      addNewBtn: 'Naya Customer',
+      searchPlaceholder: 'Naam, phone, area ya zamin talash karein...',
+      clearSearchLabel: 'Search saaf karein',
+      foundCount: (shown, total) => `${total} mein se ${shown}`,
+      filterAll: 'Sab',
+      filterOwing: 'Baqaya Daar',
+      filterOverdue: 'Late',
+      sortLabel: 'Tarteeb:',
+      sortRecent: 'Taaza Sargarmi',
+      sortName: 'Naam A-Z',
+      sortHighest: 'Zyada Baqaya',
+      emptyNone: 'Abhi koi customer shamil nahi hai. Neeche button daba kar naya customer add karein.',
+      emptyNoMatch: 'Koi customer nahi mila',
+      addFromSearchBtn: (q) => `"${q}" ko naye customer ke taur par add karein`,
+      settledLabel: 'Hisab Barabar',
+      creditLabel: 'Credit (Jama)',
+      lastActivityPrefix: 'Aakhri entry:',
+      noActivityYet: 'Abhi koi entry nahi',
+      overdueTag: (days) => `${days} din late`,
+      overdueMissedTag: (days, missed) => `${days}d late · ${missed} qist baqi`,
+      dueTodayTag: 'Aaj Qist',
+      monthlyShort: (amt) => `${amt}/mah`,
+      nextDueShort: (date) => `Due ${date}`,
+      calculatorShortcutBtn: 'Calculator',
+      modalAddTitle: 'Naya Customer Shamil Karein',
+      modalEditTitle: 'Customer Ki Maloomat Edit Karein',
+      nameLabel: 'Customer ka naam',
+      namePlaceholder: 'Maslan: Muhammad Aslam',
+      phoneLabel: 'Phone / WhatsApp Number (optional)',
+      phonePlaceholder: '0300-1234567',
+      cnicLabel: 'CNIC Number (optional)',
+      cnicPlaceholder: '35202-1234567-1',
+      addressLabel: 'Pata / Area / Note (optional)',
+      addressPlaceholder: 'Mohalla, Gali Number, Shehr',
+      guarantorNameLabel: 'Zamin ka naam (optional)',
+      guarantorNamePlaceholder: 'Zamin ka naam',
+      guarantorPhoneLabel: 'Zamin ka phone (optional)',
+      guarantorPhonePlaceholder: '0301-7654321',
+      errNameRequired: 'Customer ka naam darj karna zaroori hai.',
+      pickFromContactsBtn: 'Phone Contacts se Chunein',
+      pdfListTitle: 'Customers Baqaya List',
+      pdfColCustomer: 'Customer',
+      pdfColPhone: 'Phone',
+      pdfColNextDue: 'Agli Qist',
+      pdfColBalance: 'Baqaya Raqam',
+      duplicateWarningMessage: (name) => `"${name}" naam ka customer pehle se maujood hai. Kya ise kholein?`,
+      duplicateOpenBtn: 'Kholein',
+      duplicateAddAnywayBtn: 'Phir bhi add karein',
+    },
+
+    ledger: {
+      totalBalanceLabel: 'Kul Baqaya (Mujhe Lena Hai)',
+      creditBalanceLabel: 'Customer Credit (Advance Jama)',
+      settledBadge: 'Hisab Barabar',
+      creditBadge: 'Credit',
+      youWillGet: 'Lena Hai',
+      reportPdfBtn: 'Report (PDF)',
+      shareImageBtn: 'Image Share',
+      preparingImage: 'Tayyar ho rahi hai...',
+      reminderBtn: 'Reminder',
+      callBtn: 'Call',
+      smsBtn: 'SMS',
+      editPlanLink: 'Edit',
+      setDueDateBtn: 'Tarikh Set Karein',
+      monthlyPlanLabel: 'Mahana Qist',
+      nextDueDateLabel: 'Agli Qist Ki Tarikh',
+      noPlanSet: 'Set nahi',
+      combinedPlanEven: (total, months, monthly) =>
+        `Kul baqaya ${total} | ${months} mahine (${months} × ${monthly})`,
+      combinedPlanWithLast: (total, months, monthly, last) =>
+        `Kul baqaya ${total} | ${months} mahine, mahana ${monthly} | aakhri qist ${last}`,
+      combinedPlanSingle: (total, amount) =>
+        `Kul baqaya ${total} | 1 qist (${amount})`,
+      planModalTitle: 'Mahana Qist aur Agli Tarikh',
+      planMonthlyInputLabel: 'Mahana Qist (PKR)',
+      planDueDateInputLabel: 'Agli Qist Ki Tarikh',
+      planClearDueDate: 'Tarikh hatayein',
+      entriesHeading: (count) => `Khata Entries (${count})`,
+      noEntries: 'Abhi koi entry nahi. Neeche "Maine Diya" ya "Mujhe Mila" dabayein.',
+      entryGaveInstallment: 'Maine Diya (Iqsat)',
+      entryGaveCash: 'Cash Farokht (Baqaya nahi badla)',
+      entryGot: 'Mujhe Mila',
+      entryAdvance: 'Advance Wasooli',
+      runningBalanceLabel: 'Baqaya',
+      iGaveBtn: 'Maine Diya',
+      iGotBtn: 'Mujhe Mila',
+      colDate: 'Tarikh',
+      colDetail: 'Tafseel',
+      colGave: 'Maine Diya',
+      colGot: 'Mujhe Mila',
+      colBalance: 'Baqaya',
+      totalDueNowLabel: 'Ab Kul Baqaya',
+      phonePrefix: 'Phone:',
+      cnicPrefix: 'CNIC:',
+      addressPrefix: 'Pata:',
+      guarantorPrefix: 'Zamin:',
+      deleteCustomerLabel: 'Customer Delete Karein',
+      deleteTitle: 'Customer ka poora khata delete karein?',
+      deleteMessage: (name) =>
+        `Kya aap waqai "${name}" aur us ki tamam entries delete karna chahte hain? Yeh wapas nahi ho sakta.`,
+      deleteConfirmBtn: 'Haan, Delete Karein',
+      deleteEntryTitle: 'Yeh entry delete karein?',
+      deleteEntryMessage: 'Yeh entry delete karein? Baqaya dobara calculate ho jayega.',
+      editEntryTitle: 'Entry Edit Karein',
+      editEntryAmountLabel: 'Raqam (PKR)',
+      editEntryNoteLabel: 'Tafseel / Note (optional)',
+      editEntryDateLabel: 'Tarikh',
+      editEntryConfirmTitle: 'Entry ki tabdeeli save karein?',
+      editEntryConfirmMessage: (amount, date) =>
+        `Kya aap is entry ko ${amount} (tarikh ${date}) par tabdeel karna chahte hain? Baqaya aur qist plan khud dobara calculate ho jayega.`,
+      editEntryConfirmBtn: 'Haan, Save Karein',
+      editEntryErrAmount: 'Barah-e-karam zero se zyada raqam darj karein.',
+      noPhoneForCall: 'Call karne ke liye pehle customer ka phone number add karein.',
+      receiptAction: 'Raseed / Bill',
+      feedbackShared: 'Khata image share ke liye tayyar hai',
+      feedbackDownloaded: 'Khata image download ho gayi',
+      printSubtitle: 'Customer Khata Statement',
+      datePrefix: 'Tarikh:',
+      costNotEnteredBadge: 'Laagat darj nahi',
+      overdueDetail: (days, missed) => `${days} din late · ${missed} qist baqi`,
+    },
+
+    gaveSheet: {
+      title: 'Maine Diya (Samaan / Farokht)',
+      amountLabel: 'Raqam (PKR)',
+      amountPlaceholder: 'Maslan: 10,000',
+      noteLabel: 'Samaan / Note (optional)',
+      notePlaceholder: 'Maslan: 3 Lawn Suit, Silai Machine',
+      entryDatePrefix: 'Tarikh:',
+      modeCash: 'Cash (Naqd)',
+      modeCashDesc: 'Baqaya nahi badlega, history mein rahega',
+      modeInstallments: 'Iqsat (Installments)',
+      modeInstallmentsDesc: 'Baqaya khate mein shamil hoga',
+      advanceLabel: 'Advance (optional)',
+      advancePlaceholder: '0',
+      monthlyLabel: 'Mahana Qist (PKR)',
+      monthlyPlaceholder: 'Maslan: 500',
+      liveSummaryEven: (remaining, months, regAmt) =>
+        `Baqaya ${remaining} | ${months} × ${regAmt}`,
+      liveSummaryMulti: (remaining, months, regCount, regAmt, lastAmt) =>
+        `Baqaya ${remaining} | ${months} mahine | ${regCount} × ${regAmt} + aakhri ${lastAmt}`,
+      liveSummarySingle: (remaining, amount) =>
+        `Baqaya ${remaining} | 1 × ${amount}`,
+      liveSummaryPaidFull: 'Advance poori raqam ke barabar hai — baqaya zero rahega',
+      longPlanWarning: (months, years, remMonths) =>
+        remMonths > 0
+          ? `Is mein ${months} mahine (${years} saal ${remMonths} mahine) lagenge. Barah-e-karam raqam aur qist check kar lein.`
+          : `Is mein ${months} mahine (${years} saal) lagenge. Barah-e-karam raqam aur qist check kar lein.`,
+      previousBalanceNotice: (prev, added, total) =>
+        `Pichla Baqaya ${prev} + Naya Baqaya ${added} = Ab Kul Baqaya ${total}`,
+      firstDueDatePrefix: 'Pehli qist ki tarikh:',
+      changeDateLink: 'Tarikh badlein',
+      hideDateLink: 'Theek hai',
+      saveCashBtn: 'Cash Farokht Save Karein',
+      saveInstallmentBtn: 'Iqsat Par Save Karein',
+      errAmountRequired: 'Barah-e-karam zero se zyada raqam darj karein.',
+      errAdvanceTooHigh: 'Advance raqam kul raqam se zyada nahi ho sakti.',
+      errMonthlyRequired: 'Barah-e-karam mahana qist darj karein.',
+      costPriceLabel: 'Kharid Qeemat / Cost (munafa ke liye, optional)',
+      costPricePlaceholder: 'Maslan: 7,500',
+      profitPreview: (profit) => `Munafa / Markup: ${profit}`,
+      headerLiveTitle: (amount, name) => `Aap ne ${name} ko Rs. ${amount} diye`,
+      addNotePrompt: 'Samaan / note likhein (maslan: 3 Lawn Suit)',
+      clearAmountAria: 'Raqam saaf karein',
+      moreDetailsLabel: 'Mazeed tafseelat',
+      noteRowLabel: 'Note',
+      dateRowLabel: 'Tarikh',
+    },
+
+    gotSheet: {
+      title: 'Mujhe Mila (Wasooli)',
+      currentBalanceLabel: 'Maujooda Baqaya:',
+      amountLabel: 'Wasooli Raqam (PKR)',
+      amountPlaceholder: 'Maslan: 2,000',
+      quickMonthlyBtn: (amt) => `Mahana Qist (${amt})`,
+      quickFullBtn: (amt) => `Poora Baqaya (${amt})`,
+      noteLabel: 'Note (optional)',
+      notePlaceholder: 'Maslan: Mahana qist wasool',
+      methodLabel: 'Adaigi ka tariqa',
+      dateLabel: 'Tarikh:',
+      changeDateLink: 'Tarikh badlein',
+      nextDueAdvanceHint: (newDate) => `Agli qist ki tarikh khud ${newDate} ho jayegi`,
+      balanceAfterLabel: 'Wasooli ke baad kul baqaya:',
+      creditAfterLabel: 'Wasooli ke baad customer credit:',
+      overpayTitle: 'Baqaya Se Zyada Raqam',
+      overpayMessage: (creditAmt) =>
+        `Yeh raqam baqaya se zyada hai. Phir bhi save karein? Customer ke khate mein ${creditAmt} credit (jama) ho jayega.`,
+      overpayConfirmBtn: 'Haan, Save Karein',
+      saveBtn: 'Wasooli Save Karein',
+      errAmountRequired: 'Barah-e-karam zero se zyada raqam darj karein.',
+      headerLiveTitle: (amount, name) => `Aap ko ${name} se Rs. ${amount} mile`,
+      addNotePrompt: 'Note shamil karein (optional)',
+    },
+
+    billModal: {
+      titleSale: 'Farokht Bill',
+      titlePayment: 'Wasooli Raseed',
+      savedSuccess: 'Entry kamyabi se save ho gayi',
+      itemsLabel: 'Items / Samaan',
+      itemNoteLabel: 'Tafseel / Samaan',
+      previousBalance: 'Pichla Baqaya',
+      thisSale: 'Yeh Farokht',
+      paymentReceived: 'Wasooli',
+      totalDueNow: 'Ab Kul Baqaya',
+      customerCredit: 'Customer Credit (Jama)',
+      monthlyInstallmentLabel: 'Mahana Qist',
+      remainingMonthsLabel: 'Baqi Mahine',
+      remainingMonthsCount: (months) => `${months} mahine`,
+      remainingMonthsBreakdown: (regCount, monthly, totalMonths, lastDifferent) =>
+        lastDifferent
+          ? `${monthly} x ${regCount} + ${lastDifferent}`
+          : `${monthly} x ${totalMonths}`,
+      remainingMonthsValue: (months, monthly, lastDifferent) =>
+        lastDifferent
+          ? `${months} mahine (${monthly} x ${Math.max(1, months - 1)} + ${lastDifferent})`
+          : `${months} mahine (${monthly} x ${months})`,
+      nextDueDateLabel: 'Agli Qist Ki Tarikh',
+      cashSaleNoBalanceChange: 'Cash farokht — baqaya raqam mein koi tabdeeli nahi',
+      receiptLangLabel: 'Raseed aur WhatsApp ki zaban:',
+      shareImageBtn: 'Image Share Karein',
+      shareImageShort: 'Image',
+      sharePdfShort: 'PDF',
+      downloadImageBtn: 'Save Karein',
+      sendWhatsAppBtn: 'WhatsApp par Bhejein',
+      sendWhatsAppShort: 'WhatsApp',
+      preparingReceipt: 'Raseed tayyar ho rahi hai...',
+      feedbackShared: 'Raseed share ke liye tayyar hai',
+      feedbackDownloaded: 'Raseed phone mein save ho gayi',
+    },
+
+    itemsSheet: {
+      rowLabel: 'Items Shamil Karein',
+      rowEmptyHint: 'Optional',
+      rowSummary: (count, total) => `${count} items · ${total}`,
+      moreItemsSuffix: (extra) => `+${extra} mazeed`,
+      title: 'Items Shamil Karein',
+      itemNameLabel: 'Item ka naam',
+      itemNamePlaceholder: 'Maslan: Lawn Suit',
+      qtyLabel: 'Tadaad',
+      unitPriceLabel: 'Fi qeemat',
+      lineTotalLabel: 'Kul',
+      addAnotherBtn: '+ Ek aur item shamil karein',
+      useTotalBtn: (total) => `Kul raqam istemal karein (${total})`,
+      saveItemsBtn: 'Save',
+      grandTotalLabel: 'Items ka kul',
+      removeItemAria: 'Item hatayein',
+      errEmptyItems: 'Kam az kam ek item ka naam, tadaad aur qeemat darj karein.',
+    },
+
+    entryDetails: {
+      title: 'Indraj Ki Tafseel',
+      typeLabel: 'Qism',
+      dateTimeLabel: 'Tarikh aur waqt',
+      amountLabel: 'Raqam',
+      advanceLabel: 'Advance',
+      monthlyLabel: 'Mahana qist',
+      itemsLabel: 'Items',
+      noteLabel: 'Note',
+      costPriceLabel: 'Laagat qeemat',
+      methodLabel: 'Adaigi ka tariqa',
+      receiptNoLabel: 'Raseed No',
+      balanceAfterLabel: 'Is indraj ke baad baqaya',
+      receiptBtn: 'Raseed / Bill',
+      editBtn: 'Edit',
+      deleteBtn: 'Delete',
+      typeCashSale: 'Cash Farokht',
+      typeInstallmentSale: 'Iqsat Farokht',
+      typePayment: 'Wasooli',
+      typeAdvance: 'Advance Wasooli',
+      typePurchase: 'Kharidari',
+      typeSupplierPayment: 'Supplier Ko Adaigi',
+    },
+
+    privacy: {
+      cardTitle: 'Privacy',
+      cardDesc: 'Aap ka data kaise mehfooz rehta hai — koi server nahi, koi ads nahi.',
+      openBtn: 'Privacy Dekhein',
+      pageTitle: 'Privacy',
+      intro: 'Qist Khata aap ki mukammal privacy ke liye banaya gaya hai.',
+      points: [
+        {
+          title: 'Data sirf aap ke phone par rehta hai',
+          body: 'Aap ke tamam karobar, customers, suppliers aur khata records sirf aap ke phone ki local storage mein save hote hain.',
+        },
+        {
+          title: 'Backup sirf aap ke apne Google Drive mein',
+          body: 'Jab aap backup lete hain to woh sirf aap ke apne Google Drive ke hidden app folder mein save hota hai.',
+        },
+        {
+          title: 'Koi server nahi',
+          body: 'Is app ka koi server nahi hai jahan aap ka data bheja ya store kiya jaye.',
+        },
+        {
+          title: 'Koi ads nahi',
+          body: 'App mein koi advertisements ya user tracking nahi hai.',
+        },
+        {
+          title: 'Developer aap ka data nahi dekh sakta',
+          body: 'Developer ya kisi bhi doosre shakhs ko aap ke khata data ya backups tak koi access nahi hai.',
+        },
+      ],
+    },
+
+    reports: {
+      title: 'Karobari Reports',
+      subtitle: 'Mahana Wasooli, Khata Khulasa aur Late Customers',
+      monthLabel: 'Mahina:',
+      yearLabel: 'Saal:',
+      monthlyCollectionTitle: (monthLabel) => `Mahana Wasooli (${monthLabel})`,
+      collectedLabel: 'Wasool Shuda Raqam',
+      expectedMonthLabel: 'Mutawaqqa Mahana Iqsat',
+      collectionRateLabel: 'Wasooli Ki Sharah',
+      methodsHeading: 'Adaigi Ke Tariqe',
+      businessSummaryTitle: 'Karobar Ka Khulasa',
+      totalGaveInstallmentsLabel: 'Kul Iqsat Farokht (Maine Diya)',
+      totalGaveCashLabel: 'Kul Cash Farokht',
+      totalCollectedAllTimeLabel: 'Kul Wasooli (Ab Tak)',
+      totalReceivableLabel: 'Maujooda Kul Baqaya',
+      sixMonthsTitle: 'Pichle 6 Mahine Ki Wasooli',
+      defaultersHeading: (count) => `Zaaid-ul-Mead / Late Customers (${count})`,
+      noDefaulters: 'Is waqt koi customer late nahi hai.',
+      defaulterMeta: (daysLate, dueDate) => `${daysLate} din late · Tarikh ${dueDate}`,
+      defaulterMissedMeta: (daysLate, missed, dueDate) =>
+        `${daysLate} din late · ${missed} qist baqi · Tarikh ${dueDate}`,
+      monthlyPrefix: 'Mahana:',
+      exportPdfBtn: 'Report PDF',
+      shareImageBtn: 'Image Share',
+      shareWhatsAppBtn: 'WhatsApp Khulasa',
+      monthlyProfitTitle: 'Mahana Munafa aur Kharid-o-Farokht',
+      monthlyProfitLabel: 'Mahana Munafa',
+      kpiProfitExplain: 'Wasool shuda raqam par hasil munafa',
+      kpiSalesExplain: 'Is mah ki kul farokht',
+      salesWithoutCostExcluded: (count) =>
+        `${count} farokht mein laagat darj nahi, is liye munafa mein shamil nahi`,
+      costNotEnteredForSales: (count) => `${count} farokht ki laagat darj nahi`,
+      noCostSalesYet: 'Is mah kisi farokht ki laagat darj nahi',
+      saleMarkupProfitLabel: 'Wasool Shuda Raqam Par Munafa',
+      netSalesMinusPurchasesLabel: 'Farokht manfi kharidari (munafa nahi)',
+      monthSalesLabel: 'Is Mah Ki Farokht',
+      monthPurchasesLabel: 'Is Mah Ki Kharidari',
+      monthSupplierPaidLabel: 'Suppliers Ko Adaigi (Is Mah)',
+      totalSalesAllTimeLabel: 'Kul Farokht (Ab Tak)',
+      totalPurchasesAllTimeLabel: 'Kul Kharidari (Ab Tak)',
+      totalPayableLabel: 'Suppliers Ko Dena Hai (Payable)',
+      monthlyDueOverdueLabel: 'Mahana Wajib / Late',
+      suppliersPayableHeading: (count) => `Wajib-ul-Ada Suppliers (${count})`,
+      noSuppliersPayable: 'Kisi supplier ka koi baqaya nahi hai.',
+      printMonthlyTitle: (monthLabel) => `Mahana Mali Report — ${monthLabel}`,
+      profitNoteMarkup:
+        'Sirf un farokht se wasool shuda raqam par munafa jin mein laagat darj hai; bina laagat farokht shamil nahi.',
+      profitNoteFallback:
+        'Bina laagat wali farokht munafa mein shamil nahi hoti.',
+      feedbackShared: 'Mahana report image share ke liye tayyar hai',
+      feedbackDownloaded: 'Mahana report image save ho gayi',
+    },
+
+    suppliers: {
+      title: 'Suppliers aur Kharidari',
+      totalPayableLabel: 'Kul Dena Hai (Suppliers)',
+      totalPurchasesAllTimeLabel: 'Kul Kharidari (Ab Tak)',
+      totalPurchasesMonthLabel: 'Is Mah Kharidari',
+      exportListPdfBtn: 'List PDF',
+      addNewBtn: 'Naya Supplier',
+      searchPlaceholder: 'Supplier ka naam, phone ya pata talash karein...',
+      filterAll: 'Sab',
+      filterPayable: 'Dena Hai',
+      emptyNone: 'Abhi koi supplier shamil nahi kiya gaya. Maal ki kharidari aur adaigi ke liye pehla supplier shamil karein.',
+      emptyNoMatch: 'Koi supplier nahi mila',
+      addFromSearchBtn: (q) => `"${q}" ko naye supplier ke tor par shamil karein`,
+      settledLabel: 'Hisab Barabar',
+      advanceLabel: 'Advance Jama',
+      youWillPay: 'Dena Hai',
+      supplierAdvanceBadge: 'Advance',
+      modalAddTitle: 'Naya Supplier Shamil Karein',
+      modalEditTitle: 'Supplier Ki Tafseel Edit Karein',
+      nameLabel: 'Supplier / Wholesaler ka naam',
+      namePlaceholder: 'Maslan: Faisalabad Cloth Wholesale',
+      phoneLabel: 'Phone / WhatsApp number (optional)',
+      phonePlaceholder: '0300-1234567',
+      addressLabel: 'Market / Pata (optional)',
+      addressPlaceholder: 'Maslan: Azam Cloth Market, Lahore',
+      notesLabel: 'Note (optional)',
+      notesPlaceholder: 'Maslan: Lawn aur Khaddar suits',
+      errNameRequired: 'Barah-e-karam supplier ka naam darj karein.',
+      totalPayableHeaderLabel: 'Kul Wajib-ul-Ada (Dena Hai)',
+      totalPurchasedLabel: 'Kul Kharidari',
+      totalPaidLabel: 'Kul Adaigi',
+      recordPurchaseBtn: 'Maal Kharida',
+      paySupplierBtn: 'Adaigi Ki',
+      purchaseSheetTitle: 'Maal Ki Kharidari Darj Karein',
+      paymentSheetTitle: 'Supplier Ko Adaigi Darj Karein',
+      amountLabel: 'Raqam (PKR)',
+      amountPlaceholder: 'Maslan: 50,000',
+      notePurchaseLabel: 'Samaan / Bill Tafseel (optional)',
+      notePurchasePlaceholder: 'Maslan: 40 Lawn Suits Bundle, Bill #102',
+      notePaymentLabel: 'Note / Reference (optional)',
+      notePaymentPlaceholder: 'Maslan: Bank transfer / Cash adaigi',
+      methodLabel: 'Adaigi ka tariqa',
+      dateLabel: 'Tarikh',
+      savePurchaseBtn: 'Kharidari Save Karein',
+      savePaymentBtn: 'Adaigi Save Karein',
+      errAmountRequired: 'Barah-e-karam zero se zyada raqam darj karein.',
+      entryPurchase: 'Maal Kharida (Purchase)',
+      entryPayment: 'Supplier Ko Adaigi',
+      colDate: 'Tarikh',
+      colDetail: 'Tafseel',
+      colPurchase: 'Kharidari',
+      colPaid: 'Adaigi',
+      colBalance: 'Baqaya',
+      entriesHeading: (count) => `Supplier Khata Entries (${count})`,
+      noEntries: 'Abhi koi entry nahi. Neeche "Maal Kharida" ya "Adaigi Ki" dabayein.',
+      deleteSupplierLabel: 'Supplier Delete Karein',
+      deleteTitle: 'Supplier Ka Poora Khata Delete Karein?',
+      deleteMessage: (name) =>
+        `Kya aap waqai "${name}" aur us ki tamam kharidari/adaigi entries delete karna chahte hain? Yeh wapas nahi ho sakta.`,
+      deleteConfirmBtn: 'Haan, Delete Karein',
+      deleteEntryTitle: 'Yeh Entry Delete Karein?',
+      deleteEntryMessage: 'Yeh entry delete karein? Baqaya raqam dobara hisab ho jayegi.',
+      editEntryTitle: 'Entry Edit Karein',
+      whatsappSummaryBtn: 'WhatsApp Khulasa',
+      printSubtitle: 'Supplier Khata Statement',
+      pdfListTitle: 'Suppliers Payable List',
+      pdfColSupplier: 'Supplier',
+      pdfColPhone: 'Phone',
+      pdfColPurchased: 'Kul Kharidari',
+      pdfColPayable: 'Dena Hai',
+      totalPayableNowLabel: 'Ab Kul Wajib-ul-Ada (Dena Hai)',
+      purchaseHeaderLiveTitle: (amount, name) => `${name} se Rs. ${amount} ki kharidari`,
+      paymentHeaderLiveTitle: (amount, name) => `Aap ne ${name} ko Rs. ${amount} ada kiye`,
+      addNotePrompt: 'Samaan / bill note likhein (optional)',
+    },
+
+    calculator: {
+      title: 'Bill aur Qist Calculator',
+      subtitle: 'Ek hi screen par advance, munafa, mahana qist aur mukammal schedule banayein',
+      customerLabel: 'Customer Chunein (Khate mein save karne ke liye)',
+      noCustomerOption: 'Sirf Hisab Karein (Bina Customer)',
+      itemNoteLabel: 'Samaan / Bill Tafseel',
+      itemNotePlaceholder: 'Maslan: 5 Lawn Suits + Silai Machine',
+      itemAmountLabel: 'Asal Bill / Cash Qeemat (PKR)',
+      itemAmountPlaceholder: 'Maslan: 30,000',
+      downPaymentLabel: 'Advance / Down Payment (PKR)',
+      downPaymentPlaceholder: 'Maslan: 6,000',
+      markupModeLabel: 'Munafa / Markup Ka Tariqa',
+      modeFixedPkr: 'Fixed Raqam (PKR)',
+      modePercent: 'Feesad (%)',
+      modeTotalFinanced: 'Kul Iqsat Bill',
+      markupPkrLabel: 'Munafa / Markup (PKR)',
+      markupPercentLabel: 'Munafa Feesad (%)',
+      totalFinancedLabel: 'Kul Iqsat Bill (Advance Samait)',
+      monthsLabel: 'Mahana Iqsat Ki Tadaad (Mahine)',
+      monthsPlaceholder: 'Maslan: 6',
+      firstDueDateLabel: 'Pehli Qist Ki Tarikh',
+      saleDateLabel: 'Farokht Ki Tarikh',
+      monthlyInstallmentKpi: 'Mahana Qist',
+      totalPayableKpi: 'Kul Wajib-ul-Ada Bill',
+      totalMarkupKpi: 'Kul Munafa / Markup',
+      financedPrincipalKpi: 'Baqaya Iqsat Raqam',
+      remainingAfterAdvanceLabel: 'Advance ke baad baqi',
+      scheduleHeading: (months) => `Mahana Iqsat Schedule (${months} mahine)`,
+      colNo: 'Qist',
+      colDueDate: 'Tarikh',
+      colAmount: 'Raqam',
+      colRemaining: 'Baqaya',
+      emptyScheduleHint: 'Mahana qist aur mukammal schedule dekhne ke liye bill ki raqam aur mahine darj karein.',
+      saveToCustomerBtn: 'Customer Khate Mein Save Karein',
+      selectCustomerToSaveHint: 'Save karne ke liye upar customer chunein.',
+      printPdfBtn: 'Schedule PDF',
+      shareImageBtn: 'Image Share',
+      shareWhatsAppBtn: 'WhatsApp Schedule',
+      resetBtn: 'Reset',
+      errSelectCustomer: 'Save karne ke liye barah-e-karam customer chunein.',
+      errInvalidAmounts: 'Barah-e-karam durust bill raqam darj karein.',
+      errAdvanceTooHigh: 'Advance kul bill se zyada nahi ho sakta.',
+      errMonthsRequired: 'Barah-e-karam iqsat ke mahine darj karein.',
+      printSubtitle: 'Iqsat Bill aur Mahana Schedule',
+      feedbackShared: 'Schedule image share ke liye tayyar hai',
+      feedbackDownloaded: 'Schedule image save ho gayi',
+      lastInstallmentNote: (lastAmt) => `Aakhri qist: ${lastAmt}`,
+      customerBarLabel: 'Customer:',
+      customerNone: 'Koi customer muntakhib nahi',
+      selectCustomerBtn: 'Chunein',
+      changeCustomerBtn: 'Badlein',
+      clearCustomerBtn: 'Hatayein',
+      selectCustomerModalTitle: 'Customer Chunein',
+      searchCustomerPlaceholder: 'Naam ya phone talash karein...',
+      monthlyInstallmentBig: 'Mahana Qist',
+      totalBillShort: 'Kul Bill',
+      remainingShort: 'Advance ke baad baqi',
+      monthsShort: 'Mahine',
+      myProfitShort: 'Mera Munafa',
+      costPriceRow: 'Samaan ki Laagat (PKR)',
+      profitRow: 'Munafa',
+      finalPriceRow: 'Final Qeemat (PKR)',
+      advanceRow: 'Advance (optional)',
+      monthlyRow: 'Mahana Qist (PKR)',
+      monthsRow: 'Mahino ki Tadaad',
+      switchRs: 'Rs.',
+      switchPercent: '%',
+      switchFinalPrice: 'Final',
+      calcByMonthsLink: 'Mahino se hisab karein',
+      calcByMonthlyLink: 'Mahana qist se hisab karein',
+      breakdownEven: (months, monthly) => `${months} × ${monthly}`,
+      breakdownWithLast: (reg, monthly, last) => `${reg} × ${monthly} + aakhri ${last}`,
+      paidInFullLabel: 'Poora Ada',
+      noteCollapsedBtn: 'Note (optional)',
+      noteModalTitle: 'Samaan / Note (optional)',
+      notePlaceholder: 'Maslan: 3 Lawn Suits',
+      sendQuoteWhatsAppBtn: 'WhatsApp Quote',
+      saveToLedgerBtn: 'Khate Mein Save',
+      keyNext: 'Next',
+      keyClear: 'C',
+      errCostOrTotal: 'Pehle laagat ya final qeemat darj karein.',
+      errMonthlyOrMonths: 'Mahana qist darj karein.',
+      rsPrefix: 'Rs.',
+      formulaTotalBill: 'Kul = Laagat + Munafa',
+      formulaRemaining: 'Baqi = Kul − Advance',
+      formulaMonths: 'Mahine = Baqi ÷ Mahana',
+      formulaMonthly: 'Mahana = Baqi ÷ Mahine',
+      formulaMyProfit: 'Mera Munafa = Kul − Laagat',
+      hideKeypadBtn: 'Keypad Chhupayein',
+      showKeypadBtn: 'Keypad Dikhayein',
+    },
+
+    settings: {
+      title: 'Settings aur Backup',
+      subtitle: 'Karobar, Zaban, Google Drive Backup, Excel (CSV) aur PIN Lock',
+      sectionBackup: 'Backup',
+      sectionSecurity: 'Security',
+      sectionApp: 'App',
+      sectionDangerZone: 'Danger Zone',
+      languageTitle: 'Zaban Chunein (Language)',
+      languageDesc:
+        'App ki zaban chunein. Urdu ke liye RTL aur Roman Urdu ya English ke liye LTR layout khud tabdeel ho jayega.',
+      urduFontTitle: 'Urdu Font',
+      urduFontDesc:
+        'Urdu likhai ke liye Nastaliq ya Simple font chunein. English huroof aur numbers hamesha simple font mein rehte hain.',
+      urduFontNastaliq: 'Nastaliq',
+      urduFontSimple: 'Simple',
+      driveTitle: 'Google Drive Backup',
+      signOutBtn: 'Disconnect',
+      switchAccountBtn: 'Google Account Badlein',
+      connectedAccountLabel: 'Connected Google Account:',
+      notConnectedAccount: 'Abhi koi Google account connected nahi',
+      driveDesc:
+        'Tamam karobar ka data sirf aap ke zati Google Drive ke hidden app folder (drive.appdata) mein mehfooz hota hai (latest 5 backups). Har user apna personal Google account use kar sakta hai.',
+      clientIdMissingNote:
+        'Is version mein Google Drive backup abhi dastiyab nahi hai. Barahe karam CSV backup istemal karein.',
+      lastBackupLabel: 'Aakhri Backup:',
+      entriesSinceLabel: 'Aakhri backup ke baad naye indraj:',
+      persistentStorageLabel: 'Phone Persistent Storage:',
+      storageGranted: 'Mehfooz (Active)',
+      storageStandard: 'Standard',
+      storageUnsupported: 'Browser managed',
+      iosStorageWarningTitle: 'iPhone Browser Data Warning',
+      iosStorageWarningBody:
+        'Yeh app abhi Safari tab mein chal rahi hai (Home Screen par add nahi). Kuch din istemal na hone par iOS data delete kar sakta hai. Home Screen par add karein aur aksar backup lein.',
+      iosStandaloneDriveNote:
+        'iPhone Home Screen mode mein Google Sign-In poore page par khul kar khud wapas aata hai. Koi masla aaye to neeche Excel (CSV) backup istemal karein.',
+      exportCsvShareHint:
+        'Export aap ke device par CSV file download karta hai, aur "CSV Share Karein" (sirf phone par) file share karta hai.',
+      backupNowBtn: 'Abhi Backup Lein',
+      restoreDriveBtn: 'Drive se Bahal Karein',
+      remind20Label: 'Har 20 naye indraj ke baad backup ki yaad dehani dikhayein',
+      encryptionTitle: 'Backup Password (AES-GCM Encryption)',
+      encryptionWarning:
+        'Aham Intibah: Agar aap backup password set kar ke bhool jayein to encrypted backup kisi soorat wapas nahi khul sakega. Password mehfooz jagah likh lein.',
+      encryptionActive: 'Backup Encryption Active hai (AES-256-GCM + PBKDF2)',
+      removePasswordBtn: 'Backup Password Hatayein',
+      newPasswordPlaceholder: 'Naya backup password (kam az kam 4 characters)',
+      confirmPasswordPlaceholder: 'Password dobara likhein',
+      savePasswordBtn: 'Backup Password Save Karein',
+      csvTitle: 'Excel (CSV) Backup — Bina Google',
+      csvDesc:
+        'Tamam karobar, customers aur khata entries ko Excel (CSV) mein save karein ya pehle se mehfooz CSV wapas load karein.',
+      exportCsvBtn: 'Excel (CSV) Backup',
+      shareCsvBtn: 'CSV Share Karein',
+      importCsvBtn: 'CSV se Bahal Karein',
+      pinTitle: '4-Digit App PIN Lock',
+      pinDesc: 'App kholte waqt 4 digit ka PIN maangne ke liye lock on karein.',
+      pinActiveText: 'PIN Lock is waqt active hai.',
+      disablePinBtn: 'PIN Lock Band Karein',
+      pinPlaceholder: '4 digit PIN',
+      pinConfirmPlaceholder: 'Dobara PIN',
+      enablePinBtn: 'PIN Lock On Karein',
+      pwaTitle: 'Phone par Installation (PWA)',
+      pwaDesc:
+        'Yeh app Google Play Store ke baghair seedha aap ke phone ki Home Screen par install ho jati hai aur mukammal offline chalti hai.',
+      resetTitle: 'Start Fresh / Tamam Data Saaf Karein',
+      resetDesc:
+        'Test data mita kar naya karobari khata shuru karne ke liye is phone se tamam karobar, customers, suppliers aur entries delete karein. Google Drive backups mehfooz rahenge.',
+      resetBtn: 'Start Fresh / Tamam Data Reset Karein',
+      resetStep1Title: 'Tamam Local Data Delete Karein? (Step 1 of 2)',
+      resetStep1Body: (businesses, customers, suppliers) =>
+        `Is phone se ${businesses} karobar, ${customers} customers, ${suppliers} suppliers aur sab khata entries hamesha ke liye delete ho jayengi. Zaroorat ho to pehle Google Drive ya CSV backup le lein.`,
+      resetStep1ContinueBtn: 'Aage Barhein',
+      resetStep2Title: 'Aakhri Tasdeeq (Step 2 of 2)',
+      resetStep2Body:
+        'Kya aap waqai sab local data saaf kar ke bilkul naya khata (0 customers, Rs. 0 balance) shuru karna chahte hain? Yeh amal wapas nahi ho sakta.',
+      resetStep2TypePrompt:
+        'Sab data hamesha ke liye delete karne ki tasdeeq ke liye neechay bilkul RESET likhen:',
+      resetStep2Placeholder: 'RESET likhen',
+      resetStep2ConfirmBtn: 'Haan, Sab Data Saaf Karein',
+      csvConfirmTitle: 'CSV se Data Bahal Karein?',
+      csvConfirmBody: (businesses, custs, entries) =>
+        `Is file mein ${businesses} karobar, ${custs} customers aur ${entries} khata entries hain. Maujooda data tabdeel ho kar yeh data load ho jayega.`,
+      csvConfirmBtn: 'Haan, Bahal Karein',
+    },
+
+    whatsappModal: {
+      title: 'WhatsApp Paigham Bhejein',
+      messageLangLabel: 'Paigham ki zaban chunein:',
+      messagePreviewLabel: 'Paigham (bhejne se pehle edit kar sakte hain):',
+      recipientLabel: 'Customer:',
+      noPhonePickInWhatsApp: 'Number darj nahi — WhatsApp mein contact khud chunein',
+      openWhatsAppBtn: 'WhatsApp mein Kholein',
+    },
+
+    whatsappTemplates: {
+      reminder: (p) => {
+        const lines = [
+          'Assalam-o-Alaikum',
+          p.customerName,
+          '',
+          p.isOverdue
+            ? 'Aap ke khate mein qist ki adaigi late ho chuki hai'
+            : 'Aap ke khate ki yaad dehani',
+          '',
+          'Ab Kul Baqaya:',
+          p.totalBalance,
+        ];
+        if (p.monthlyInstallment) {
+          lines.push('Mahana Qist:');
+          lines.push(p.monthlyInstallment);
+        }
+        if (p.remainingMonthsCountText) {
+          lines.push('Baqi Mahine:');
+          lines.push(p.remainingMonthsCountText);
+          if (p.remainingMonthsBreakdownText) {
+            lines.push(p.remainingMonthsBreakdownText);
+          }
+        }
+        if (p.nextDueDate) {
+          lines.push('Agli Qist Ki Tarikh:');
+          lines.push(p.nextDueDate);
+        }
+        lines.push('');
+        lines.push('Barah-e-karam waqt par adaigi farma dein. Shukriya');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      bill: (p) => {
+        const lines = [
+          'Assalam-o-Alaikum',
+          p.customerName,
+          '',
+          p.isCashSale
+            ? 'Cash Farokht ki tafseel'
+            : p.thisSale
+              ? 'Farokht / Khata Bill'
+              : 'Wasooli ki Raseed',
+          p.date,
+        ];
+        if (p.receiptNo) {
+          lines.push('Raseed No:');
+          lines.push(p.receiptNo);
+        }
+        if (p.itemLines && p.itemLines.length > 0) {
+          lines.push('Items:');
+          for (const itemLine of p.itemLines) {
+            lines.push(itemLine);
+          }
+        }
+        if (p.itemNote) {
+          lines.push('Tafseel / Samaan:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        if (p.previousBalance !== undefined) {
+          lines.push('Pichla Baqaya:');
+          lines.push(p.previousBalance);
+        }
+        if (p.thisSale !== undefined) {
+          lines.push('Yeh Farokht:');
+          lines.push(p.thisSale);
+        }
+        if (p.paymentReceived !== undefined) {
+          lines.push('Wasooli:');
+          lines.push(p.paymentReceived);
+        }
+        lines.push(p.isCredit ? 'Customer Credit (Jama):' : 'Ab Kul Baqaya:');
+        lines.push(p.totalDueNow);
+        if (
+          p.monthlyInstallment ||
+          p.remainingMonthsCountText ||
+          p.nextDueDate
+        ) {
+          lines.push('');
+        }
+        if (p.monthlyInstallment) {
+          lines.push('Mahana Qist:');
+          lines.push(p.monthlyInstallment);
+        }
+        if (p.remainingMonthsCountText) {
+          lines.push('Baqi Mahine:');
+          lines.push(p.remainingMonthsCountText);
+          if (p.remainingMonthsBreakdownText) {
+            lines.push(p.remainingMonthsBreakdownText);
+          }
+        }
+        if (p.nextDueDate) {
+          lines.push('Agli Qist Ki Tarikh:');
+          lines.push(p.nextDueDate);
+        }
+        lines.push('');
+        lines.push('Shukriya');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        if (p.shopAddress) lines.push(p.shopAddress);
+        return lines.join('\n');
+      },
+      supplierSummary: (p) => {
+        const lines = [
+          'Assalam-o-Alaikum',
+          p.supplierName,
+          '',
+          'Supplier Khata Khulasa',
+          p.date,
+          '',
+          'Kul Kharidari:',
+          p.totalPurchased,
+          'Kul Adaigi:',
+          p.totalPaid,
+          p.isAdvance ? 'Advance Jama:' : 'Ab Kul Dena Hai:',
+          p.payableNow,
+        ];
+        if (p.lastEntryLine) {
+          lines.push('');
+          lines.push(p.lastEntryLine);
+        }
+        if (p.itemLines && p.itemLines.length > 0) {
+          lines.push('Items:');
+          for (const itemLine of p.itemLines) {
+            lines.push(itemLine);
+          }
+        }
+        lines.push('');
+        lines.push('Shukriya');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      schedule: (p) => {
+        const lines = ['Assalam-o-Alaikum'];
+        if (p.customerName) lines.push(p.customerName);
+        lines.push('');
+        lines.push('Iqsat Bill aur Mahana Schedule');
+        if (p.itemNote) {
+          lines.push('Tafseel / Samaan:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        lines.push('Kul Bill:');
+        lines.push(p.totalPayable);
+        lines.push('Advance:');
+        lines.push(p.advance);
+        lines.push('Mahana Qist:');
+        lines.push(p.monthlyInstallment);
+        lines.push('Kul Mahine:');
+        lines.push(String(p.months));
+        if (p.lastInstallment) {
+          lines.push('Aakhri Qist:');
+          lines.push(p.lastInstallment);
+        }
+        lines.push('Pehli Qist Ki Tarikh:');
+        lines.push(p.firstDueDate);
+        lines.push('');
+        lines.push('Shukriya');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      monthlyReport: (p) => {
+        const lines = [
+          p.shopName,
+          '',
+          'Mahana Mali Khulasa',
+          p.monthLabel,
+          '',
+          'Mahana Munafa:',
+          p.monthlyProfit,
+          'Is Mah Ki Farokht:',
+          p.monthSales,
+          'Is Mah Ki Kharidari:',
+          p.monthPurchases,
+          'Is Mah Ki Wasooli:',
+          p.monthCollection,
+          '',
+          'Kul Lena Hai (Customers):',
+          p.totalReceivable,
+          'Kul Dena Hai (Suppliers):',
+          p.totalPayable,
+          'Zaaid-ul-Mead (Late):',
+          p.overdueTotal,
+        ];
+        if (p.shopPhone) {
+          lines.push('');
+          lines.push(p.shopPhone);
+        }
+        return lines.join('\n');
+      },
+      calculatorQuote: (p) => {
+        const lines = ['Assalam-o-Alaikum'];
+        if (p.customerName) lines.push(p.customerName);
+        lines.push('');
+        lines.push('Qist Quotation');
+        if (p.itemNote) {
+          lines.push('Samaan / Note:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        lines.push('Kul Bill:');
+        lines.push(p.totalBill);
+        lines.push('Advance:');
+        lines.push(p.advance);
+        lines.push('Mahana Qist:');
+        lines.push(p.monthlyInstallment);
+        lines.push('Mahine:');
+        lines.push(p.monthsText);
+        lines.push('');
+        lines.push('Shukriya');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+    },
+
+    canvasReceipt: {
+      subtitlePayment: (phone) => (phone ? `Wasooli Raseed  ·  ${phone}` : 'Official Wasooli Raseed'),
+      subtitleBill: (phone) => (phone ? `Khata Bill  ·  ${phone}` : 'Farokht aur Khata Bill'),
+      receiptNo: (no) => `Raseed No: ${no}`,
+      date: (d) => `Tarikh: ${d}`,
+      paidHeading: 'Wasooli Raqam',
+      saleHeading: 'Maine Diya (Farokht)',
+      cashSaleHeading: 'Cash Farokht',
+      customerName: 'Customer',
+      phone: 'Phone',
+      items: 'Items',
+      itemNote: 'Tafseel / Samaan',
+      method: 'Tariqa',
+      previousBalance: 'Pichla Baqaya',
+      thisSale: 'Yeh Farokht',
+      paymentReceived: 'Wasooli',
+      totalDueNow: 'Ab Kul Baqaya',
+      customerCredit: 'Customer Credit (Jama)',
+      monthlyInstallment: 'Mahana Qist',
+      remainingMonths: 'Baqi Mahine',
+      installmentPlan: 'Qist ki tafseel',
+      nextDueDate: 'Agli Qist Ki Tarikh',
+      footer: 'Aap ke aitmad ka shukriya — Computerized Khata Raseed',
+    },
+
+    canvasLedger: {
+      subtitle: 'Customer Khata Statement',
+      date: (d) => `Tarikh: ${d}`,
+      phone: (p) => `Phone: ${p}`,
+      monthlyPlan: (amt, due) =>
+        due ? `Mahana Qist: ${amt}  ·  Agli Tarikh: ${due}` : `Mahana Qist: ${amt}`,
+      colDate: 'Tarikh',
+      colDetail: 'Tafseel',
+      colGave: 'Diya',
+      colGot: 'Mila',
+      colBalance: 'Baqaya',
+      totalDueNow: 'Ab Kul Baqaya',
+      noEntries: 'Abhi koi entry nahi.',
+      moreEntriesNote: (count) => `Mazeed ${count} purani entries PDF Report mein dekhein`,
+    },
+
+    modals: {
+      restoreTitle: 'Kya Yeh Backup Bahal Karein?',
+      latestFound: 'Taaza tareen backup mil gaya:',
+      dateLabel: 'Tarikh:',
+      sizeLabel: 'Size:',
+      availableBackups: (count) => `Maujood Backups (${count}):`,
+      overwriteWarning:
+        'Bahal karne se phone mein maujood purana data is backup se tabdeel ho jayega.',
+      confirmRestoreBtn: 'Haan, Bahal Karein',
+      restoringBtn: 'Bahal ho raha hai...',
+      decryptTitle: 'Backup Password Darj Karein',
+      decryptBody:
+        'Yeh backup file AES-GCM se encrypted hai. Data bahal karne ke liye apna backup password darj karein.',
+      decryptPlaceholder: 'Backup password',
+      decryptSubmitBtn: 'Unlock aur Bahal Karein',
+      decryptingBtn: 'Unlock ho raha hai...',
+      pruneTitle: 'Purane Backups Delete Karein?',
+      pruneBody: (count) =>
+        `Google Drive mein taaza 5 backups mehfooz hain. Kya ${count} purani backup files delete kar di jayein?`,
+      pruneConfirmBtn: 'Haan, Purane Delete Karein',
+      pruneKeepBtn: 'Rehne Dein',
+      driveFallbackTitle: 'Google Sign-In Mukammal Nahi Ho Saka',
+      driveFallbackSuggestion:
+        'Pareshan na hon — aap Google ke baghair bhi neeche button se apna poora data Excel (CSV) file mein save kar sakte hain.',
+      driveFallbackCsvBtn: 'Abhi Excel (CSV) Backup Lein',
+      driveFallbackOpenSettingsBtn: 'Backup Settings Kholein',
+      driveFallbackTryAgainBtn: 'Dobara Google Try Karein',
+      driveFallbackIosHint:
+        'iPhone tip: Agar Home Screen mode mein Google Sign-In na khule to CSV backup le kar Files ya iCloud mein save kar lein.',
+    },
+
+    toasts: {
+      dbLoadError: 'Database load karne mein kharabi aayi.',
+      businessCreated: 'Naya karobar shamil ho gaya',
+      businessUpdated: 'Karobar ki tafseel save ho gayi',
+      businessDeleted: 'Karobar delete kar diya gaya',
+      businessSwitched: (name) => `Karobar tabdeel ho gaya: ${name}`,
+      customerAdded: 'Naya customer shamil ho gaya',
+      customerUpdated: 'Customer ki maloomat update ho gayin',
+      customerDeleted: 'Customer aur us ka khata delete kar diya gaya',
+      entrySaved: 'Khata entry save ho gayi',
+      entryUpdated: 'Entry update ho gayi',
+      entryDeleted: 'Entry delete kar di gayi',
+      planUpdated: 'Mahana qist aur tarikh save ho gayi',
+      allDataReset: 'Tamam local data saaf ho gaya — naya khata shuru karein',
+      driveAccountConnected: (account) => `Google account connect ho gaya: ${account}`,
+      backupEncryptedSuccess: 'Encrypted backup Google Drive mein save ho gaya!',
+      backupSuccess: 'Backup Google Drive mein kamyabi se save ho gaya!',
+      backupError: 'Backup ke dauran kharabi aayi.',
+      prunedSuccess: (count) => `${count} purane backups delete ho gaye (latest 5 mehfooz hain)`,
+      pruneError: 'Purane backups delete karne mein kharabi aayi.',
+      noBackupFound: 'Google Drive mein koi purana backup nahi mila — aap naya shuru kar sakte hain.',
+      driveConnectError: 'Google Drive se rabta nahi ho saka.',
+      restoreSuccess: 'Backup kamyabi se bahal ho gaya!',
+      restoreError: 'Backup bahal karne mein kharabi aayi.',
+      wrongDecryptPassword: 'Galat password',
+      csvRestored: 'CSV se tamam data kamyabi se bahal ho gaya!',
+      csvExported: 'File download ho gayi. Apna Downloads folder check karein.',
+      csvShared: 'Excel (CSV) backup share / save ke liye tayyar hai',
+      csvReadError: 'CSV file parhne mein kharabi aayi.',
+      pinMustBe4: 'Barah-e-karam sirf 4 digits (0-9) ka PIN darj karein.',
+      pinMismatch: 'Dono PIN codes aapas mein nahi milte.',
+      pinEnabled: '4-digit PIN lock active ho gaya',
+      pinDisabled: 'PIN lock khatam kar diya gaya',
+      passMin4: 'Backup password kam az kam 4 characters ka hona chahiye.',
+      passMismatch: 'Dono passwords aapas mein nahi milte.',
+      passSaved: 'Backup encryption password save ho gaya (AES-GCM)',
+      passRemoved: 'Backup password hata diya gaya — aainda backup aam JSON mein honge',
+      driveSignedOut: 'Google Drive session band kar diya gaya',
+      languageSaved: 'Zaban tabdeel ho gayi',
+      driveRedirectResume: 'Google Sign-In mukammal — karwai jaari hai...',
+      supplierAdded: 'Naya supplier shamil ho gaya',
+      supplierUpdated: 'Supplier ki tafseel update ho gayi',
+      supplierDeleted: 'Supplier aur us ka khata delete kar diya gaya',
+      supplierEntrySaved: 'Supplier entry save ho gayi',
+      supplierEntryUpdated: 'Supplier entry update ho gayi',
+      supplierEntryDeleted: 'Supplier entry delete kar di gayi',
+    },
+
+    driveErrors: {
+      offline: 'Internet connection nahi hai. Google Drive backup ke liye online hona zaroori hai.',
+      clientIdMissing:
+        'Is version mein Google Drive backup abhi dastiyab nahi hai. Barahe karam CSV backup istemal karein.',
+      gisNotLoaded:
+        'Google Sign-In script load nahi ho saki. Internet check karein ya Excel (CSV) backup istemal karein.',
+      signInFailed: 'Google Sign-In mukammal nahi ho saka. Dobara koshish karein ya CSV backup lein.',
+      popupClosed: 'Google Sign-In window band kar di gayi.',
+      popupBlocked:
+        'Is browser mein Google Sign-In popup block ho gaya. CSV backup istemal karein ya Safari mein kholein.',
+      signInError: 'Google Sign-In ke dauran error aaya. Barah-e-karam CSV backup istemal karein.',
+      redirectError: 'Google Sign-In wapas aane mein masla aaya. Dobara try karein ya CSV backup lein.',
+      sessionExpired: 'Google session khatam ho gaya hai. Dobara Sign In karein.',
+      listFailed: (status) => `Backups ki list nahi mil saki (${status})`,
+      uploadFailed: (status) => `Backup upload nakam (${status})`,
+      downloadFailed: (status) => `Backup download nakam (${status})`,
+      invalidFormat: 'Yeh durust Qist Khata backup file nahi hai.',
+      wrongPassword: 'Galat backup password — data unlock nahi ho saka.',
+    },
+
+    csvErrors: {
+      emptyFile: 'CSV file khali hai ya durust nahi hai.',
+      invalidFile: 'Yeh Qist Khata ki durust CSV backup file nahi hai.',
+    },
+
+    wallet: {
+      title: 'Wallet',
+      subtitle: 'Zaati Aamdani aur Akhrajaat',
+      totalMoney: 'Kul Raqam',
+      accountsTitle: 'Accounts',
+      addAccountBtn: '+ Account',
+      editAccountTitle: 'Account Edit Karein',
+      addAccountTitle: 'Naya Account Add Karein',
+      accountNameLabel: 'Account ka Naam',
+      accountNamePlaceholder: 'Maslan JazzCash, Meezan Bank',
+      accountTypeLabel: 'Account ki Qisam',
+      openingBalanceLabel: 'Ibtidai Balance (Ikhtiyari)',
+      accountTypes: {
+        cash: 'Cash',
+        bank: 'Bank',
+        mobile: 'Mobile Wallet',
+        other: 'Deegar',
+      },
+      defaultCashAccount: 'Cash in hand',
+      renameAccount: 'Edit',
+      deleteAccount: 'Delete',
+      deleteAccountTitle: 'Account Delete Karein?',
+      deleteAccountBody: (name) => `Kya aap waqai "${name}" account delete karna chahte hain?`,
+      cannotDeleteAccountHasEntries:
+        'Is account mein entries maujood hain, ise delete nahi kiya ja sakta.',
+      cannotDeleteLastAccount: 'Kam az kam aik account rehna zaroori hai.',
+      accountNameRequired: 'Account ka naam likhein.',
+      accountSaved: 'Account save ho gaya',
+      accountDeleted: 'Account delete ho gaya',
+      moneyInBtn: '+ Money In',
+      moneyOutBtn: '- Money Out',
+      transferBtn: 'Transfer',
+      incomeLabel: 'Aamdani',
+      expenseLabel: 'Akhrajaat',
+      savedLabel: 'Khalis Cash Tabdeeli',
+      overspentLabel: 'Zyada Kharch',
+      incomeBySource: 'Zariye ke Mutabiq Aamdani',
+      expenseByCategory: 'Category ke Mutabiq Kharch',
+      noIncomeThisMonth: 'Is maheene koi aamdani darj nahi.',
+      noExpenseThisMonth: 'Is maheene koi kharch darj nahi.',
+      manageCategoriesBtn: 'Categories',
+      manageCategoriesTitle: 'Categories Manage Karein',
+      inCategoriesTab: 'Money In',
+      outCategoriesTab: 'Money Out',
+      newCategoryPlaceholder: 'Nayi category ka naam...',
+      addCategoryBtn: 'Add Karein',
+      defaultBadge: 'Default',
+      categoryNameRequired: 'Category ka naam likhein.',
+      categorySaved: 'Category save ho gayi',
+      categoryDeleted: 'Category delete ho gayi',
+      cannotDeleteCategoryHasEntries:
+        'Is category mein entries maujood hain, ise delete nahi kiya ja sakta.',
+      deleteCategoryTitle: 'Category Delete Karein?',
+      deleteCategoryBody: (name) => `Kya aap waqai "${name}" category delete karna chahte hain?`,
+      entriesTitle: 'Mahana Entries',
+      filterAll: 'Sab',
+      filterIn: 'In',
+      filterOut: 'Out',
+      noEntriesThisMonth: 'Is maheene koi entry nahi. Upar diye gaye buttons se entry karein.',
+      transferTag: 'Transfer',
+      transferArrow: (from, to) => `${from} → ${to}`,
+      entryTitleIn: (amountStr) => `Money In Rs. ${amountStr}`,
+      entryTitleOut: (amountStr) => `Money Out Rs. ${amountStr}`,
+      entryTitleTransfer: (amountStr) => `Transfer Rs. ${amountStr}`,
+      editEntryTitleIn: 'Money In Edit Karein',
+      editEntryTitleOut: 'Money Out Edit Karein',
+      editEntryTitleTransfer: 'Transfer Edit Karein',
+      amountLabel: 'Raqam',
+      categoryLabel: 'Category',
+      accountLabel: 'Account',
+      fromAccountLabel: 'Kis Account Se',
+      toAccountLabel: 'Kis Account Mein',
+      dateLabel: 'Tareekh',
+      noteLabel: 'Note (Ikhtiyari)',
+      notePlaceholder: 'Tafseel likhein...',
+      saveEntryBtn: 'Save Karein',
+      updateEntryBtn: 'Update Karein',
+      deleteEntryBtn: 'Entry Delete Karein',
+      deleteEntryTitle: 'Entry Delete Karein?',
+      deleteEntryBody: 'Kya aap waqai yeh wallet entry delete karna chahte hain?',
+      amountRequired: 'Barah-e-karam 0 se badi raqam likhein.',
+      categoryRequired: 'Barah-e-karam category muntakhib karein.',
+      accountRequired: 'Barah-e-karam account muntakhib karein.',
+      accountsMustDiffer: 'Dono accounts mukhtalif hone chahiyein.',
+      needTwoAccountsForTransfer:
+        'Transfer ke liye kam az kam 2 accounts chahiyein. Pehle aik naya account add karein.',
+      entrySaved: 'Wallet entry save ho gayi',
+      entryUpdated: 'Wallet entry update ho gayi',
+      entryDeleted: 'Wallet entry delete ho gayi',
+      prevMonthAria: 'Pichla maheena',
+      nextMonthAria: 'Agla maheena',
+      saveFailed: 'Save karne mein masla aaya. Dobara koshish karein.',
+      systemBadge: 'System',
+      businessBadge: 'Karobar',
+      linkedEditHint: 'Is mein tabdeeli customer ya supplier khata se karein',
+      sourceFilterAll: 'Sab',
+      sourceFilterPersonal: 'Zaati',
+      sourceFilterBusiness: 'Karobar',
+      businessLinkTitle: 'Karobari Raqam ka Wallet Link',
+      linkBusinessToggle: 'Karobari raqam ko Wallet se jorein',
+      linkBusinessOffNote: 'Off — nayi farokht aur adaigiyan Wallet mein shamil nahi hongi',
+      defaultBusinessAccountLabel: 'Karobari raqam ka default account',
+      addShopAccountBtn: '+ Naya Account',
+      shopCashPlaceholder: 'Maslan Dukan Cash',
+      walletAccountRowLabel: 'Wallet Account',
+      doNotAddToWallet: 'Wallet mein shamil na karein',
+      defaultCategories: {
+        wcat_in_salary: 'Tankhwah (Salary)',
+        wcat_in_gift: 'Tohfa (Gift)',
+        wcat_in_prize: 'Inaam / Reward',
+        wcat_in_business_withdrawal: 'Karobar se Nikala',
+        wcat_in_other: 'Deegar',
+        wcat_sys_biz_collection: 'Karobari Wasooli',
+        wcat_out_food: 'Khana Peena',
+        wcat_out_household: 'Ghar ka Kharch',
+        wcat_out_bills: 'Bills',
+        wcat_out_fuel: 'Fuel / Transport',
+        wcat_out_education: 'Taleem (Education)',
+        wcat_out_charity: 'Sadqa / Khairat',
+        wcat_out_medical: 'Ilaaj / Medical',
+        wcat_out_other: 'Deegar',
+        wcat_sys_biz_payment: 'Karobari Kharidari / Supplier Adaigi',
+      },
+    },
+  },
+
+  // =========================================================================
+  // 3. ENGLISH (LTR)
+  // =========================================================================
+  en: {
+    appDefaultName: 'Qist Khata',
+    logoAriaLabel: 'Qist Khata',
+    loadingApp: 'Loading Qist Khata...',
+    offlineBanner: 'Offline mode — all data is saved safely on your phone',
+    close: 'Close',
+    cancel: 'Cancel',
+    save: 'Save',
+    saving: 'Saving...',
+    pleaseWait: 'Please wait...',
+    back: 'Back',
+    edit: 'Edit',
+    delete: 'Delete',
+    understood: 'Got it',
+    noneDash: '—',
+    neverBackedUp: 'No backup yet',
+
+    months: [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ],
+    paymentMethods: {
+      cash: 'Cash',
+      jazzcash: 'JazzCash',
+      easypaisa: 'EasyPaisa',
+      bank: 'Bank',
+    },
+
+    nav: {
+      dashboard: 'Home',
+      customers: 'Customers',
+      suppliers: 'Suppliers',
+      wallet: 'Wallet',
+      calculator: 'Calculator',
+      reports: 'Reports',
+      settings: 'Settings',
+    },
+
+    business: {
+      firstLaunchTitle: 'Enter Your Business Name',
+      firstLaunchSubtitle:
+        'All your ledger records stay privately on your phone and work fully offline.',
+      businessNameLabel: 'Business / Shop Name',
+      businessNamePlaceholder: 'e.g., Madina Cloth & Installments',
+      startBtn: 'Start Ledger',
+      errNameRequired: 'Please enter your business name.',
+      switcherTitle: 'Switch Business',
+      addNewBusinessBtn: 'Add New Business',
+      addBusinessModalTitle: 'Add New Business',
+      editBusinessModalTitle: 'Edit Business Details',
+      phoneLabel: 'Shop Phone (for bills & receipts, optional)',
+      phonePlaceholder: '0300-1234567',
+      addressLabel: 'Shop Address (for bills & receipts, optional)',
+      addressPlaceholder: 'e.g., Main Bazaar, Faisalabad',
+      activeDetailsHeading: 'Active Shop Details (shown on bills & receipts)',
+      saveDetailsBtn: 'Save Shop Details',
+      customersCount: (n) => `${n} customers`,
+      activeBadge: 'Active',
+      allBusinessesToggle: 'Show all businesses combined total',
+      allBusinessesTitle: 'All Businesses Combined',
+      allBusinessesReceivable: 'Total Receivable (All)',
+      allBusinessesMonthCollection: 'This Month Collection (All)',
+      allBusinessesCount: (n) => `${n} businesses`,
+      manageTitle: 'Businesses',
+      manageDesc:
+        'Each business keeps its own customers, ledger, shop name, and phone for receipts. Google Drive and CSV backups include all businesses.',
+      renameBtn: 'Edit',
+      deleteBtn: 'Delete',
+      deleteTitle: 'Delete Business?',
+      deleteMessage: (name, count) =>
+        `Are you sure you want to permanently delete "${name}" and all ${count} of its customers and entries? This cannot be undone.`,
+      deleteConfirmBtn: 'Yes, Delete',
+      cannotDeleteLast: 'At least one business must remain.',
+    },
+
+    pwa: {
+      installShort: 'Install',
+      installFull: 'Install on Phone (Add to Home Screen)',
+      alreadyInstalled: 'This app is installed on your phone Home Screen.',
+      guideTitle: 'Add to Home Screen',
+      iosSteps: [
+        'Tap the Share button at the bottom of Safari.',
+        'Scroll down and tap Add to Home Screen.',
+        'Tap Add in the top right corner.',
+      ],
+      androidSteps: [
+        'Tap the 3-dot menu (⋮) in the top corner of Chrome.',
+        'Select Install app or Add to Home screen.',
+        'Once added, the app opens offline directly from your phone.',
+      ],
+      iosBannerTitle: 'Add to iPhone Home Screen',
+      iosBannerBody:
+        'When used inside Safari browser, iOS may clear local data after inactivity. Add this app to your Home Screen and take regular backups.',
+      iosBannerGuideBtn: 'How to Install',
+      iosBannerDismissLabel: 'Dismiss',
+      iosOpenInSafariNote:
+        'On iPhone, please open this link in Safari browser to add it to your Home Screen.',
+      iosGuideHeading: 'iPhone / iPad (Safari)',
+      androidGuideHeading: 'Android (Chrome)',
+      iosStep1Title: '1. Tap the Share button',
+      iosStep1Desc: 'Tap the square-with-arrow Share icon at the bottom center of Safari.',
+      iosStep2Title: '2. Choose Add to Home Screen',
+      iosStep2Desc: 'Scroll up in the menu and tap "Add to Home Screen".',
+      iosStep3Title: '3. Tap Add at the top',
+      iosStep3Desc: 'The app icon will appear right on your iPhone Home Screen.',
+      shareIconLabel: 'Share',
+      addToHomeLabel: 'Add to Home Screen',
+      addConfirmLabel: 'Add',
+      showGuideBtn: 'View Install Guide',
+      hideGuideBtn: 'Hide Guide',
+      updateReadyText: 'New version ready',
+      refreshBtn: 'Refresh',
+    },
+
+    pin: {
+      enterSubtitle: 'Enter your 4-digit PIN to unlock',
+      wrongPin: 'Incorrect PIN — please try again',
+      backspaceLabel: 'Backspace',
+    },
+
+    dashboard: {
+      restoreFromGoogleBtn: 'Sign in with Google to restore your data',
+      checkingDrive: 'Checking Google Drive...',
+      lastBackupLabel: 'Last backup:',
+      connectedAsLabel: 'Google Account:',
+      backupNow: 'Backup now',
+      backupRunning: 'Backing up...',
+      savingBackup: 'Saving...',
+      noBackupYetTitle: 'No Google Drive backup has been created yet',
+      daysSinceBackupTitle: (days) => `It has been ${days} days since your last backup`,
+      backupWarningBody:
+        'Back up now so your business records stay safe if your phone is lost or damaged.',
+      entriesReminderTitle: (count) =>
+        `${count} new entries recorded since your last backup`,
+      entriesReminderBody: 'Take a quick backup to save your latest entries to Google Drive.',
+      searchCustomersLabel: 'Search customers...',
+      addNewCustomer: 'Add Customer',
+      viewCustomersBtn: 'View All Customers',
+      kpiOutstanding: 'Total Receivable',
+      customersWithBalance: (count) => `${count} with balance`,
+      kpiMonthCollection: 'This Month Collection',
+      paymentsCount: (count) => `${count} payments`,
+      kpiDueToday: 'Due Today',
+      dueTodayCount: (count) => `${count} customers today`,
+      kpiOverdue: 'Overdue',
+      overdueCount: (count) => `${count} overdue`,
+      emptyTitle: 'Welcome! Your ledger is ready',
+      emptyBody: 'Start tracking your installment business by tapping "+ Add Customer" below.',
+      emptyAddCustomerBtn: '+ Add Customer',
+      todayDueHeading: (count) => `Due Today (${count})`,
+      noDueToday: 'No customers are due today.',
+      monthlyPlanLine: (monthly, total) => `Monthly ${monthly} · Balance ${total}`,
+      gotBtn: 'I GOT',
+      reminderBtn: 'Reminder',
+      overdueHeading: (count) => `Overdue Customers (${count})`,
+      noOverdue: 'Great! No customers are overdue.',
+      daysLateLine: (days, dateStr) => `${days} days late · Due ${dateStr}`,
+      overdueMissedLine: (days, missed, dateStr) =>
+        `Overdue by ${days} ${days === 1 ? 'day' : 'days'} · ${missed} missed · Due ${dateStr}`,
+      billCalculatorBtn: 'Bill & Qist Calculator',
+      suppliersBtn: 'Suppliers & Purchases',
+      financialOverviewHeading: 'Monthly Profit & Financial Summary',
+      selectedMonthLabel: 'Month:',
+      kpiMonthlyProfit: 'Monthly Profit',
+      kpiProfitExplain: 'Profit earned on money collected',
+      kpiSalesExplain: 'Total of sales made this month',
+      salesWithoutCostNote: (count) =>
+        `${count} ${count === 1 ? 'sale' : 'sales'} excluded (cost not entered)`,
+      costNotEnteredForSales: (count) =>
+        `Cost not entered for ${count} ${count === 1 ? 'sale' : 'sales'}`,
+      noCostSalesYet: 'Cost not entered for sales this month',
+      kpiMarkupProfitSub: (markup) => `Collected profit: ${markup}`,
+      kpiNetMarginSub: 'Sales minus purchases (Net)',
+      kpiMonthSales: 'Monthly Sales',
+      kpiAllTimeSalesSub: (amt) => `All-time sales: ${amt}`,
+      kpiMonthPurchases: 'Monthly Purchases',
+      kpiAllTimePurchasesSub: (amt) => `All-time purchases: ${amt}`,
+      kpiTotalPayables: 'Total Payables (Suppliers)',
+      suppliersWithBalance: (count) => `${count} suppliers payable`,
+      kpiMonthlyDue: 'Monthly Due / Overdue',
+    },
+
+    customers: {
+      title: 'Customers',
+      totalReceivableLabel: 'Total Receivable (All Customers)',
+      exportListPdfBtn: 'Export PDF',
+      exportingPdf: 'Preparing...',
+      addNewBtn: 'Add Customer',
+      searchPlaceholder: 'Search name, phone, area, or guarantor...',
+      clearSearchLabel: 'Clear search',
+      foundCount: (shown, total) => `${shown} of ${total}`,
+      filterAll: 'All',
+      filterOwing: 'With Balance',
+      filterOverdue: 'Overdue',
+      sortLabel: 'Sort:',
+      sortRecent: 'Recent activity',
+      sortName: 'Name A–Z',
+      sortHighest: 'Highest balance',
+      emptyNone: 'No customers yet. Tap the button below to add your first customer.',
+      emptyNoMatch: 'No customer found',
+      addFromSearchBtn: (q) => `Add "${q}" as a new customer`,
+      settledLabel: 'Settled',
+      creditLabel: 'Credit',
+      lastActivityPrefix: 'Last:',
+      noActivityYet: 'No entries yet',
+      overdueTag: (days) => `${days}d late`,
+      overdueMissedTag: (days, missed) => `Overdue ${days}d · ${missed} missed`,
+      dueTodayTag: 'Due today',
+      monthlyShort: (amt) => `${amt}/mo`,
+      nextDueShort: (date) => `Due ${date}`,
+      calculatorShortcutBtn: 'Calculator',
+      modalAddTitle: 'Add New Customer',
+      modalEditTitle: 'Edit Customer',
+      nameLabel: 'Customer Name',
+      namePlaceholder: 'e.g., Muhammad Aslam',
+      phoneLabel: 'Phone / WhatsApp (optional)',
+      phonePlaceholder: '0300-1234567',
+      cnicLabel: 'CNIC Number (optional)',
+      cnicPlaceholder: '35202-1234567-1',
+      addressLabel: 'Address / Area / Note (optional)',
+      addressPlaceholder: 'Street, Area, City',
+      guarantorNameLabel: 'Guarantor Name (optional)',
+      guarantorNamePlaceholder: 'Guarantor full name',
+      guarantorPhoneLabel: 'Guarantor Phone (optional)',
+      guarantorPhonePlaceholder: '0301-7654321',
+      errNameRequired: 'Customer name is required.',
+      pickFromContactsBtn: 'Pick from Phone Contacts',
+      pdfListTitle: 'Customer Balances List',
+      pdfColCustomer: 'Customer',
+      pdfColPhone: 'Phone',
+      pdfColNextDue: 'Next Due',
+      pdfColBalance: 'Balance',
+      duplicateWarningMessage: (name) => `A customer with this name ("${name}") already exists. Open it?`,
+      duplicateOpenBtn: 'Open',
+      duplicateAddAnywayBtn: 'Add anyway',
+    },
+
+    ledger: {
+      totalBalanceLabel: 'Total Balance (You will get)',
+      creditBalanceLabel: 'Customer Credit (Advance)',
+      settledBadge: 'Settled',
+      creditBadge: 'Credit',
+      youWillGet: 'You will get',
+      reportPdfBtn: 'Report (PDF)',
+      shareImageBtn: 'Share Image',
+      preparingImage: 'Preparing...',
+      reminderBtn: 'Reminder',
+      callBtn: 'Call',
+      smsBtn: 'SMS',
+      editPlanLink: 'Edit',
+      setDueDateBtn: 'Set Due Date',
+      monthlyPlanLabel: 'Monthly Installment',
+      nextDueDateLabel: 'Next Due Date',
+      noPlanSet: 'Not set',
+      combinedPlanEven: (total, months, monthly) =>
+        `Total balance ${total} | ${months} months (${months} × ${monthly})`,
+      combinedPlanWithLast: (total, months, monthly, last) =>
+        `Total balance ${total} | ${months} months at ${monthly} | last installment ${last}`,
+      combinedPlanSingle: (total, amount) =>
+        `Total balance ${total} | 1 installment of ${amount}`,
+      planModalTitle: 'Installment Plan & Due Date',
+      planMonthlyInputLabel: 'Monthly Installment (PKR)',
+      planDueDateInputLabel: 'Next Due Date',
+      planClearDueDate: 'Clear due date',
+      entriesHeading: (count) => `Ledger Entries (${count})`,
+      noEntries: 'No entries yet. Tap "I GAVE" or "I GOT" below.',
+      entryGaveInstallment: 'I Gave (Installments)',
+      entryGaveCash: 'Cash Sale (Balance unchanged)',
+      entryGot: 'I Got',
+      entryAdvance: 'Advance Received',
+      runningBalanceLabel: 'Bal',
+      iGaveBtn: 'I GAVE',
+      iGotBtn: 'I GOT',
+      colDate: 'Date',
+      colDetail: 'Detail',
+      colGave: 'I Gave',
+      colGot: 'I Got',
+      colBalance: 'Balance',
+      totalDueNowLabel: 'Total due now',
+      phonePrefix: 'Phone:',
+      cnicPrefix: 'CNIC:',
+      addressPrefix: 'Area:',
+      guarantorPrefix: 'Guarantor:',
+      deleteCustomerLabel: 'Delete Customer',
+      deleteTitle: 'Delete Customer Ledger?',
+      deleteMessage: (name) =>
+        `Are you sure you want to permanently delete "${name}" and all their ledger entries? This cannot be undone.`,
+      deleteConfirmBtn: 'Yes, Delete',
+      deleteEntryTitle: 'Delete This Entry?',
+      deleteEntryMessage: 'Delete this entry? The balance will be recalculated.',
+      editEntryTitle: 'Edit Entry',
+      editEntryAmountLabel: 'Amount (PKR)',
+      editEntryNoteLabel: 'Item / Note (optional)',
+      editEntryDateLabel: 'Date',
+      editEntryConfirmTitle: 'Save Changes to Entry?',
+      editEntryConfirmMessage: (amount, date) =>
+        `Update this entry to ${amount} on ${date}? The balance and installment plan will be recalculated.`,
+      editEntryConfirmBtn: 'Yes, Save Changes',
+      editEntryErrAmount: 'Please enter an amount greater than 0.',
+      noPhoneForCall: 'Add a phone number for this customer first to place a call.',
+      receiptAction: 'Receipt / Bill',
+      feedbackShared: 'Statement image ready to share',
+      feedbackDownloaded: 'Statement image downloaded',
+      printSubtitle: 'Customer Ledger Statement',
+      datePrefix: 'Date:',
+      costNotEnteredBadge: 'Cost not entered',
+      overdueDetail: (days, missed) =>
+        `Overdue by ${days} ${days === 1 ? 'day' : 'days'} · ${missed} missed ${
+          missed === 1 ? 'installment' : 'installments'
+        }`,
+    },
+
+    gaveSheet: {
+      title: 'I GAVE (Goods / Sale)',
+      amountLabel: 'Amount (PKR)',
+      amountPlaceholder: 'e.g., 10,000',
+      noteLabel: 'Item / Note (optional)',
+      notePlaceholder: 'e.g., 3 Lawn Suits, Sewing Machine',
+      entryDatePrefix: 'Date:',
+      modeCash: 'Cash',
+      modeCashDesc: 'Balance unchanged, saved in history',
+      modeInstallments: 'Installments',
+      modeInstallmentsDesc: 'Adds remaining to customer balance',
+      advanceLabel: 'Advance (optional)',
+      advancePlaceholder: '0',
+      monthlyLabel: 'Monthly Installment (PKR)',
+      monthlyPlaceholder: 'e.g., 500',
+      liveSummaryEven: (remaining, months, regAmt) =>
+        `Remaining ${remaining} | ${months} × ${regAmt}`,
+      liveSummaryMulti: (remaining, months, regCount, regAmt, lastAmt) =>
+        `Remaining ${remaining} | ${months} months | ${regCount} × ${regAmt} + last ${lastAmt}`,
+      liveSummarySingle: (remaining, amount) =>
+        `Remaining ${remaining} | 1 × ${amount}`,
+      liveSummaryPaidFull: 'Advance covers full amount — remaining balance is 0',
+      longPlanWarning: (months, years, remMonths) =>
+        remMonths > 0
+          ? `This takes ${months} months (${years} ${years === 1 ? 'year' : 'years'} ${remMonths} ${remMonths === 1 ? 'month' : 'months'}). Please check the amount and installment.`
+          : `This takes ${months} months (${years} ${years === 1 ? 'year' : 'years'}). Please check the amount and installment.`,
+      previousBalanceNotice: (prev, added, total) =>
+        `Previous balance ${prev} + New ${added} = Total due now ${total}`,
+      firstDueDatePrefix: 'First due date:',
+      changeDateLink: 'Change date',
+      hideDateLink: 'Done',
+      saveCashBtn: 'Save Cash Entry',
+      saveInstallmentBtn: 'Save Installment Sale',
+      errAmountRequired: 'Please enter an amount greater than 0.',
+      errAdvanceTooHigh: 'Advance cannot exceed the total amount.',
+      errMonthlyRequired: 'Please enter the monthly installment amount.',
+      costPriceLabel: 'Cost / Purchase Price (for profit tracking, optional)',
+      costPricePlaceholder: 'e.g., 7,500',
+      profitPreview: (profit) => `Estimated Profit / Markup: ${profit}`,
+      headerLiveTitle: (amount, name) => `You Gave Rs. ${amount} to ${name}`,
+      addNotePrompt: 'Add item / note (e.g., 3 Lawn Suits)',
+      clearAmountAria: 'Clear amount',
+      moreDetailsLabel: 'More details',
+      noteRowLabel: 'Note',
+      dateRowLabel: 'Date',
+    },
+
+    gotSheet: {
+      title: 'I GOT (Payment Received)',
+      currentBalanceLabel: 'Current balance:',
+      amountLabel: 'Amount Received (PKR)',
+      amountPlaceholder: 'e.g., 2,000',
+      quickMonthlyBtn: (amt) => `Monthly (${amt})`,
+      quickFullBtn: (amt) => `Full Balance (${amt})`,
+      noteLabel: 'Note (optional)',
+      notePlaceholder: 'e.g., Monthly installment paid',
+      methodLabel: 'Payment Method',
+      dateLabel: 'Date:',
+      changeDateLink: 'Change date',
+      nextDueAdvanceHint: (newDate) => `Next due date will move to ${newDate}`,
+      balanceAfterLabel: 'Total due after payment:',
+      creditAfterLabel: 'Customer credit after payment:',
+      overpayTitle: 'More Than Balance',
+      overpayMessage: (creditAmt) =>
+        `More than the balance. Save anyway? The customer will have a credit of ${creditAmt}.`,
+      overpayConfirmBtn: 'Save Anyway',
+      saveBtn: 'Save Payment',
+      errAmountRequired: 'Please enter an amount greater than 0.',
+      headerLiveTitle: (amount, name) => `You Got Rs. ${amount} From ${name}`,
+      addNotePrompt: 'Add note (optional)',
+    },
+
+    billModal: {
+      titleSale: 'Sale Bill',
+      titlePayment: 'Payment Receipt',
+      savedSuccess: 'Entry saved successfully',
+      itemsLabel: 'Items',
+      itemNoteLabel: 'Item / Note',
+      previousBalance: 'Previous balance',
+      thisSale: 'This sale',
+      paymentReceived: 'Payment received',
+      totalDueNow: 'Total due now',
+      customerCredit: 'Customer Credit',
+      monthlyInstallmentLabel: 'Monthly installment',
+      remainingMonthsLabel: 'Remaining months',
+      remainingMonthsCount: (months) =>
+        `${months} ${months === 1 ? 'month' : 'months'}`,
+      remainingMonthsBreakdown: (regCount, monthly, totalMonths, lastDifferent) =>
+        lastDifferent
+          ? `${monthly} x ${regCount} + ${lastDifferent}`
+          : `${monthly} x ${totalMonths}`,
+      remainingMonthsValue: (months, monthly, lastDifferent) =>
+        lastDifferent
+          ? `${months} months (${monthly} x ${Math.max(1, months - 1)} + ${lastDifferent})`
+          : `${months} months (${monthly} x ${months})`,
+      nextDueDateLabel: 'Next due date',
+      cashSaleNoBalanceChange: 'Cash sale — customer balance unchanged',
+      receiptLangLabel: 'Receipt & WhatsApp language:',
+      shareImageBtn: 'Share Image',
+      shareImageShort: 'Image',
+      sharePdfShort: 'PDF',
+      downloadImageBtn: 'Save Image',
+      sendWhatsAppBtn: 'Send on WhatsApp',
+      sendWhatsAppShort: 'WhatsApp',
+      preparingReceipt: 'Generating receipt...',
+      feedbackShared: 'Receipt ready to share',
+      feedbackDownloaded: 'Receipt image saved',
+    },
+
+    itemsSheet: {
+      rowLabel: 'Add Items',
+      rowEmptyHint: 'Optional',
+      rowSummary: (count, total) =>
+        `${count} ${count === 1 ? 'item' : 'items'} · ${total}`,
+      moreItemsSuffix: (extra) => `+${extra} more`,
+      title: 'Add Items',
+      itemNameLabel: 'Item name',
+      itemNamePlaceholder: 'e.g., Lawn Suit',
+      qtyLabel: 'Qty',
+      unitPriceLabel: 'Price / unit',
+      lineTotalLabel: 'Total',
+      addAnotherBtn: '+ Add another item',
+      useTotalBtn: (total) => `Use total as amount (${total})`,
+      saveItemsBtn: 'Done',
+      grandTotalLabel: 'Items total',
+      removeItemAria: 'Remove item',
+      errEmptyItems: 'Enter at least one item with quantity and price.',
+    },
+
+    entryDetails: {
+      title: 'Entry Details',
+      typeLabel: 'Type',
+      dateTimeLabel: 'Date & time',
+      amountLabel: 'Amount',
+      advanceLabel: 'Advance',
+      monthlyLabel: 'Monthly installment',
+      itemsLabel: 'Items',
+      noteLabel: 'Note',
+      costPriceLabel: 'Cost price',
+      methodLabel: 'Payment method',
+      receiptNoLabel: 'Receipt No',
+      balanceAfterLabel: 'Balance after this entry',
+      receiptBtn: 'Receipt / Bill',
+      editBtn: 'Edit',
+      deleteBtn: 'Delete',
+      typeCashSale: 'Cash Sale',
+      typeInstallmentSale: 'Installment Sale',
+      typePayment: 'Payment Received',
+      typeAdvance: 'Advance Payment',
+      typePurchase: 'Purchase',
+      typeSupplierPayment: 'Payment to Supplier',
+    },
+
+    privacy: {
+      cardTitle: 'Privacy',
+      cardDesc: 'How your data stays safe — no server, no ads, completely private.',
+      openBtn: 'View Privacy',
+      pageTitle: 'Privacy',
+      intro: 'Qist Khata is built to keep your business records completely private.',
+      points: [
+        {
+          title: 'Your data stays on your phone',
+          body: 'All your businesses, customers, suppliers, and ledger entries are stored locally on your device.',
+        },
+        {
+          title: 'Backups go only to your own Google Drive',
+          body: 'When you back up, your data goes only to your personal Google Drive hidden app folder (drive.appdata).',
+        },
+        {
+          title: 'There is no server',
+          body: 'This app does not have any backend server that collects, syncs, or stores your records.',
+        },
+        {
+          title: 'There are no ads',
+          body: 'There are no advertisements and no ad trackers in this app.',
+        },
+        {
+          title: 'The developer cannot see your data',
+          body: 'Neither the developer nor anyone else can view or access your ledger data or backups.',
+        },
+      ],
+    },
+
+    reports: {
+      title: 'Business Reports',
+      subtitle: 'Monthly collection, business summary, and overdue customers',
+      monthLabel: 'Month:',
+      yearLabel: 'Year:',
+      monthlyCollectionTitle: (monthLabel) => `Monthly Collection (${monthLabel})`,
+      collectedLabel: 'Collected',
+      expectedMonthLabel: 'Expected Monthly',
+      collectionRateLabel: 'Collection Rate',
+      methodsHeading: 'By Payment Method',
+      businessSummaryTitle: 'Business Summary',
+      totalGaveInstallmentsLabel: 'Total Installment Sales (I Gave)',
+      totalGaveCashLabel: 'Total Cash Sales',
+      totalCollectedAllTimeLabel: 'Total Collected (All Time)',
+      totalReceivableLabel: 'Current Total Receivable',
+      sixMonthsTitle: 'Last 6 Months Collection',
+      defaultersHeading: (count) => `Overdue Customers (${count})`,
+      noDefaulters: 'No overdue customers right now.',
+      defaulterMeta: (daysLate, dueDate) => `${daysLate} days late · Due ${dueDate}`,
+      defaulterMissedMeta: (daysLate, missed, dueDate) =>
+        `Overdue by ${daysLate} ${daysLate === 1 ? 'day' : 'days'} · ${missed} missed · Due ${dueDate}`,
+      monthlyPrefix: 'Monthly:',
+      exportPdfBtn: 'Export PDF',
+      shareImageBtn: 'Share Image',
+      shareWhatsAppBtn: 'WhatsApp Summary',
+      monthlyProfitTitle: 'Monthly Profit & Sales vs Purchases',
+      monthlyProfitLabel: 'Monthly Profit',
+      kpiProfitExplain: 'Profit earned on money collected',
+      kpiSalesExplain: 'Total of sales made this month',
+      salesWithoutCostExcluded: (count) =>
+        `${count} ${count === 1 ? 'sale' : 'sales'} excluded from profit (cost not entered)`,
+      costNotEnteredForSales: (count) =>
+        `Cost not entered for ${count} ${count === 1 ? 'sale' : 'sales'}`,
+      noCostSalesYet: 'Cost not entered for sales this month',
+      saleMarkupProfitLabel: 'Profit Earned on Collected Money',
+      netSalesMinusPurchasesLabel: 'Sales minus purchases (not profit)',
+      monthSalesLabel: 'Sales This Month',
+      monthPurchasesLabel: 'Purchases This Month',
+      monthSupplierPaidLabel: 'Paid to Suppliers (Month)',
+      totalSalesAllTimeLabel: 'Total Sales (All Time)',
+      totalPurchasesAllTimeLabel: 'Total Purchases (All Time)',
+      totalPayableLabel: 'Total Payable (Suppliers)',
+      monthlyDueOverdueLabel: 'Monthly Due / Overdue',
+      suppliersPayableHeading: (count) => `Suppliers Payable (${count})`,
+      noSuppliersPayable: 'No pending balance owed to suppliers.',
+      printMonthlyTitle: (monthLabel) => `Monthly Financial Report — ${monthLabel}`,
+      profitNoteMarkup:
+        'Profit earned on money collected from sales with a cost price entered; sales without cost are excluded.',
+      profitNoteFallback:
+        'Sales without a cost price entered are excluded from profit calculations.',
+      feedbackShared: 'Monthly report image ready to share',
+      feedbackDownloaded: 'Monthly report image saved',
+    },
+
+    suppliers: {
+      title: 'Suppliers & Purchases',
+      totalPayableLabel: 'Total Payable (All Suppliers)',
+      totalPurchasesAllTimeLabel: 'Total Purchases (All Time)',
+      totalPurchasesMonthLabel: 'Purchases This Month',
+      exportListPdfBtn: 'Export PDF',
+      addNewBtn: 'Add Supplier',
+      searchPlaceholder: 'Search supplier name, phone, or market...',
+      filterAll: 'All',
+      filterPayable: 'With Payable',
+      emptyNone: 'No suppliers added yet. Add your first supplier to track stock purchases and payments.',
+      emptyNoMatch: 'No matching suppliers found',
+      addFromSearchBtn: (q) => `Add "${q}" as a new supplier`,
+      settledLabel: 'Settled',
+      advanceLabel: 'Advance Credit',
+      youWillPay: 'Payable',
+      supplierAdvanceBadge: 'Advance',
+      modalAddTitle: 'Add New Supplier',
+      modalEditTitle: 'Edit Supplier Details',
+      nameLabel: 'Supplier / Wholesaler Name',
+      namePlaceholder: 'e.g., Faisalabad Cloth Wholesale',
+      phoneLabel: 'Phone / WhatsApp (optional)',
+      phonePlaceholder: '0300-1234567',
+      addressLabel: 'Market / Address (optional)',
+      addressPlaceholder: 'e.g., Azam Cloth Market, Lahore',
+      notesLabel: 'Notes (optional)',
+      notesPlaceholder: 'e.g., Lawn & Khaddar wholesale suits',
+      errNameRequired: 'Please enter the supplier name.',
+      totalPayableHeaderLabel: 'Total Payable (You Owe)',
+      totalPurchasedLabel: 'Total Purchased',
+      totalPaidLabel: 'Total Paid',
+      recordPurchaseBtn: 'Record Purchase',
+      paySupplierBtn: 'Pay Supplier',
+      purchaseSheetTitle: 'Record Stock Purchase',
+      paymentSheetTitle: 'Record Supplier Payment',
+      amountLabel: 'Amount (PKR)',
+      amountPlaceholder: 'e.g., 50,000',
+      notePurchaseLabel: 'Stock / Bill Details (optional)',
+      notePurchasePlaceholder: 'e.g., 40 Lawn Suits Bundle, Invoice #102',
+      notePaymentLabel: 'Note / Reference (optional)',
+      notePaymentPlaceholder: 'e.g., Bank transfer / Cash paid',
+      methodLabel: 'Payment Method',
+      dateLabel: 'Date',
+      savePurchaseBtn: 'Save Purchase',
+      savePaymentBtn: 'Save Payment',
+      errAmountRequired: 'Please enter an amount greater than 0.',
+      entryPurchase: 'Stock Purchase',
+      entryPayment: 'Payment to Supplier',
+      colDate: 'Date',
+      colDetail: 'Detail',
+      colPurchase: 'Purchase',
+      colPaid: 'Paid',
+      colBalance: 'Payable',
+      entriesHeading: (count) => `Supplier Ledger Entries (${count})`,
+      noEntries: 'No entries yet. Tap "Record Purchase" or "Pay Supplier" below.',
+      deleteSupplierLabel: 'Delete Supplier',
+      deleteTitle: 'Delete Supplier Ledger?',
+      deleteMessage: (name) =>
+        `Are you sure you want to permanently delete "${name}" and all purchase/payment entries? This cannot be undone.`,
+      deleteConfirmBtn: 'Yes, Delete',
+      deleteEntryTitle: 'Delete This Entry?',
+      deleteEntryMessage: 'Delete this entry? The balance will be recalculated.',
+      editEntryTitle: 'Edit Entry',
+      whatsappSummaryBtn: 'WhatsApp Summary',
+      printSubtitle: 'Supplier Ledger Statement',
+      pdfListTitle: 'Suppliers Payable List',
+      pdfColSupplier: 'Supplier',
+      pdfColPhone: 'Phone',
+      pdfColPurchased: 'Total Purchased',
+      pdfColPayable: 'Payable Balance',
+      totalPayableNowLabel: 'Total Payable Now',
+      purchaseHeaderLiveTitle: (amount, name) => `Purchase Rs. ${amount} from ${name}`,
+      paymentHeaderLiveTitle: (amount, name) => `You Paid Rs. ${amount} to ${name}`,
+      addNotePrompt: 'Add bill / item note (optional)',
+    },
+
+    calculator: {
+      title: 'Bill & Installment Calculator',
+      subtitle: 'Calculate advance, markup/profit, monthly installment, and full schedule on one screen',
+      customerLabel: 'Select Customer (optional, to save directly to ledger)',
+      noCustomerOption: 'Quick Calculator Only (No Customer)',
+      itemNoteLabel: 'Item / Bill Description',
+      itemNotePlaceholder: 'e.g., 5 Lawn Suits + Sewing Machine',
+      itemAmountLabel: 'Base / Cash Price (PKR)',
+      itemAmountPlaceholder: 'e.g., 30,000',
+      downPaymentLabel: 'Down Payment / Advance (PKR)',
+      downPaymentPlaceholder: 'e.g., 6,000',
+      markupModeLabel: 'Markup / Profit Method',
+      modeFixedPkr: 'Fixed PKR',
+      modePercent: 'Percent (%)',
+      modeTotalFinanced: 'Total Bill',
+      markupPkrLabel: 'Markup / Profit (PKR)',
+      markupPercentLabel: 'Markup Percent (%)',
+      totalFinancedLabel: 'Total Installment Bill (Incl. Advance)',
+      monthsLabel: 'Number of Monthly Installments',
+      monthsPlaceholder: 'e.g., 6',
+      firstDueDateLabel: 'First Due Date',
+      saleDateLabel: 'Sale Date',
+      monthlyInstallmentKpi: 'Monthly Installment',
+      totalPayableKpi: 'Total Payable Bill',
+      totalMarkupKpi: 'Total Markup / Profit',
+      financedPrincipalKpi: 'Remaining on Installments',
+      remainingAfterAdvanceLabel: 'After down payment',
+      scheduleHeading: (months) => `Monthly Installment Schedule (${months} months)`,
+      colNo: '#',
+      colDueDate: 'Due Date',
+      colAmount: 'Amount',
+      colRemaining: 'Remaining',
+      emptyScheduleHint: 'Enter item amount and number of months to calculate the monthly installment and live schedule.',
+      saveToCustomerBtn: 'Save to Customer Ledger',
+      selectCustomerToSaveHint: 'Select a customer above to save directly to their ledger.',
+      printPdfBtn: 'Print / PDF',
+      shareImageBtn: 'Share Image',
+      shareWhatsAppBtn: 'Share WhatsApp',
+      resetBtn: 'Reset',
+      errSelectCustomer: 'Please select a customer to save this sale.',
+      errInvalidAmounts: 'Please enter a valid item/bill amount.',
+      errAdvanceTooHigh: 'Down payment cannot exceed the total bill.',
+      errMonthsRequired: 'Please enter the number of monthly installments.',
+      printSubtitle: 'Installment Bill & Payment Schedule',
+      feedbackShared: 'Schedule image ready to share',
+      feedbackDownloaded: 'Schedule image saved',
+      lastInstallmentNote: (lastAmt) => `Last installment: ${lastAmt}`,
+      customerBarLabel: 'Customer:',
+      customerNone: 'No customer selected',
+      selectCustomerBtn: 'Select',
+      changeCustomerBtn: 'Change',
+      clearCustomerBtn: 'Clear',
+      selectCustomerModalTitle: 'Select Customer',
+      searchCustomerPlaceholder: 'Search name or phone...',
+      monthlyInstallmentBig: 'Monthly installment',
+      totalBillShort: 'Total bill',
+      remainingShort: 'Remaining',
+      monthsShort: 'Months',
+      myProfitShort: 'My profit',
+      costPriceRow: 'Cost price of goods',
+      profitRow: 'Profit',
+      finalPriceRow: 'Final price',
+      advanceRow: 'Advance (optional)',
+      monthlyRow: 'Monthly installment',
+      monthsRow: 'Number of months',
+      switchRs: 'Rs.',
+      switchPercent: '%',
+      switchFinalPrice: 'Final price',
+      calcByMonthsLink: 'Calculate by months instead',
+      calcByMonthlyLink: 'Enter monthly amount instead',
+      breakdownEven: (months, monthly) => `${months} × ${monthly}`,
+      breakdownWithLast: (reg, monthly, last) => `${reg} × ${monthly} + last ${last}`,
+      paidInFullLabel: 'Paid in full',
+      noteCollapsedBtn: 'Note (optional)',
+      noteModalTitle: 'Item / Note (optional)',
+      notePlaceholder: 'e.g., 3 Lawn Suits',
+      sendQuoteWhatsAppBtn: 'WhatsApp Quote',
+      saveToLedgerBtn: 'Save to Ledger',
+      keyNext: 'Next',
+      keyClear: 'C',
+      errCostOrTotal: 'Enter cost price or final price first.',
+      errMonthlyOrMonths: 'Enter monthly installment.',
+      rsPrefix: 'Rs.',
+      formulaTotalBill: 'Total = Cost + Profit',
+      formulaRemaining: 'Remaining = Total − Advance',
+      formulaMonths: 'Months = Remaining ÷ Monthly',
+      formulaMonthly: 'Monthly = Remaining ÷ Months',
+      formulaMyProfit: 'My profit = Total − Cost',
+      hideKeypadBtn: 'Hide keypad',
+      showKeypadBtn: 'Show keypad',
+    },
+
+    settings: {
+      title: 'Settings & Backup',
+      subtitle: 'Businesses, Language, Google Drive Backup, Excel (CSV), and PIN Lock',
+      sectionBackup: 'Backup',
+      sectionSecurity: 'Security',
+      sectionApp: 'App',
+      sectionDangerZone: 'Danger zone',
+      languageTitle: 'Select Language',
+      languageDesc:
+        'Choose your preferred language. Layout automatically switches to RTL for Urdu and LTR for Roman Urdu and English.',
+      urduFontTitle: 'Urdu font',
+      urduFontDesc:
+        'Choose Nastaliq or Simple font for Urdu script. English letters and numbers always stay in the normal system font.',
+      urduFontNastaliq: 'Nastaliq',
+      urduFontSimple: 'Simple',
+      driveTitle: 'Google Drive Backup',
+      signOutBtn: 'Disconnect',
+      switchAccountBtn: 'Switch Google Account',
+      connectedAccountLabel: 'Connected Google Account:',
+      notConnectedAccount: 'No Google account connected yet',
+      driveDesc:
+        'All businesses are backed up privately in your personal Google Drive hidden app folder (drive.appdata). Keeps the latest 5 backups. Every user signs in with their own Google account.',
+      clientIdMissingNote:
+        'Google Drive backup is not available in this version yet. Please use the CSV backup.',
+      lastBackupLabel: 'Last backup:',
+      entriesSinceLabel: 'New entries since last backup:',
+      persistentStorageLabel: 'Persistent Storage:',
+      storageGranted: 'Protected (Granted)',
+      storageStandard: 'Standard',
+      storageUnsupported: 'Managed by browser',
+      iosStorageWarningTitle: 'iPhone Browser Storage Warning',
+      iosStorageWarningBody:
+        'This app is currently open in a Safari browser tab (not installed to Home Screen). iOS can automatically clear browser storage after inactivity. Add it to your Home Screen and back up often.',
+      iosStandaloneDriveNote:
+        'In iPhone Home Screen mode, Google Sign-In uses a full-page redirect and returns automatically. If sign-in does not work, use Excel (CSV) backup below.',
+      exportCsvShareHint:
+        'Export downloads a CSV file to your device. "Share CSV" (phones only) shares the file.',
+      backupNowBtn: 'Backup Now',
+      restoreDriveBtn: 'Restore from Drive',
+      remind20Label: 'Show backup reminder after every 20 new entries',
+      encryptionTitle: 'Backup Password (AES-GCM Encryption)',
+      encryptionWarning:
+        'Important warning: If you set a backup password and forget it, your encrypted backup can NEVER be recovered. Write it down safely.',
+      encryptionActive: 'Backup Encryption is active (AES-256-GCM + PBKDF2)',
+      removePasswordBtn: 'Remove Backup Password',
+      newPasswordPlaceholder: 'New backup password (min 4 characters)',
+      confirmPasswordPlaceholder: 'Confirm password',
+      savePasswordBtn: 'Save Backup Password',
+      csvTitle: 'Excel (CSV) Backup — Without Google',
+      csvDesc:
+        'Export all businesses, customers, and ledger entries as an Excel-ready CSV file, or import a saved CSV backup.',
+      exportCsvBtn: 'Export to Excel (CSV)',
+      shareCsvBtn: 'Share CSV',
+      importCsvBtn: 'Import from CSV',
+      pinTitle: '4-Digit App PIN Lock',
+      pinDesc: 'Require a 4-digit PIN code whenever opening the app.',
+      pinActiveText: 'PIN Lock is currently enabled.',
+      disablePinBtn: 'Disable PIN Lock',
+      pinPlaceholder: '4-digit PIN',
+      pinConfirmPlaceholder: 'Confirm PIN',
+      enablePinBtn: 'Enable PIN Lock',
+      pwaTitle: 'Install on Phone (PWA)',
+      pwaDesc:
+        'Installs directly from your browser without Google Play or the App Store and works completely offline.',
+      resetTitle: 'Start Fresh / Reset All Data',
+      resetDesc:
+        'Wipe all businesses, customers, suppliers, and ledger entries stored on this device to start a clean business ledger. Your Google Drive backups are not deleted.',
+      resetBtn: 'Start Fresh / Reset All Data',
+      resetStep1Title: 'Reset All Local Data? (Step 1 of 2)',
+      resetStep1Body: (businesses, customers, suppliers) =>
+        `This will permanently erase ${businesses} business(es), ${customers} customer(s), ${suppliers} supplier(s), and all ledger entries from this device. Take a Google Drive or CSV backup first if you need to keep anything.`,
+      resetStep1ContinueBtn: 'Continue',
+      resetStep2Title: 'Final Confirmation (Step 2 of 2)',
+      resetStep2Body:
+        'Are you completely sure you want to wipe all local data and start fresh with 0 customers and Rs. 0 balance? This cannot be undone.',
+      resetStep2TypePrompt: 'Type RESET exactly below to confirm deleting all data:',
+      resetStep2Placeholder: 'Type RESET',
+      resetStep2ConfirmBtn: 'Yes, Wipe Everything',
+      csvConfirmTitle: 'Restore Data from CSV?',
+      csvConfirmBody: (businesses, custs, entries) =>
+        `This file contains ${businesses} businesses, ${custs} customers, and ${entries} ledger entries. Current data will be replaced.`,
+      csvConfirmBtn: 'Yes, Restore',
+    },
+
+    whatsappModal: {
+      title: 'Send WhatsApp Message',
+      messageLangLabel: 'Select message language:',
+      messagePreviewLabel: 'Message (you can edit before sending):',
+      recipientLabel: 'Recipient:',
+      noPhonePickInWhatsApp: 'No phone saved — pick contact inside WhatsApp',
+      openWhatsAppBtn: 'Open in WhatsApp',
+    },
+
+    whatsappTemplates: {
+      reminder: (p) => {
+        const lines = [
+          'Assalam-o-Alaikum',
+          p.customerName,
+          '',
+          p.isOverdue
+            ? 'Payment reminder - your installment is overdue'
+            : 'Friendly ledger reminder',
+          '',
+          'Total due now:',
+          p.totalBalance,
+        ];
+        if (p.monthlyInstallment) {
+          lines.push('Monthly installment:');
+          lines.push(p.monthlyInstallment);
+        }
+        if (p.remainingMonthsCountText) {
+          lines.push('Remaining months:');
+          lines.push(p.remainingMonthsCountText);
+          if (p.remainingMonthsBreakdownText) {
+            lines.push(p.remainingMonthsBreakdownText);
+          }
+        }
+        if (p.nextDueDate) {
+          lines.push('Next due date:');
+          lines.push(p.nextDueDate);
+        }
+        lines.push('');
+        lines.push('Please arrange payment on time. Thank you');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      bill: (p) => {
+        const lines = [
+          'Assalam-o-Alaikum',
+          p.customerName,
+          '',
+          p.isCashSale
+            ? 'Cash Sale Summary'
+            : p.thisSale
+              ? 'Sale / Ledger Bill'
+              : 'Payment Receipt',
+          p.date,
+        ];
+        if (p.receiptNo) {
+          lines.push('Receipt No:');
+          lines.push(p.receiptNo);
+        }
+        if (p.itemLines && p.itemLines.length > 0) {
+          lines.push('Items:');
+          for (const itemLine of p.itemLines) {
+            lines.push(itemLine);
+          }
+        }
+        if (p.itemNote) {
+          lines.push('Item / Note:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        if (p.previousBalance !== undefined) {
+          lines.push('Previous balance:');
+          lines.push(p.previousBalance);
+        }
+        if (p.thisSale !== undefined) {
+          lines.push('This sale:');
+          lines.push(p.thisSale);
+        }
+        if (p.paymentReceived !== undefined) {
+          lines.push('Payment received:');
+          lines.push(p.paymentReceived);
+        }
+        lines.push(p.isCredit ? 'Customer Credit:' : 'Total due now:');
+        lines.push(p.totalDueNow);
+        if (
+          p.monthlyInstallment ||
+          p.remainingMonthsCountText ||
+          p.nextDueDate
+        ) {
+          lines.push('');
+        }
+        if (p.monthlyInstallment) {
+          lines.push('Monthly installment:');
+          lines.push(p.monthlyInstallment);
+        }
+        if (p.remainingMonthsCountText) {
+          lines.push('Remaining months:');
+          lines.push(p.remainingMonthsCountText);
+          if (p.remainingMonthsBreakdownText) {
+            lines.push(p.remainingMonthsBreakdownText);
+          }
+        }
+        if (p.nextDueDate) {
+          lines.push('Next due date:');
+          lines.push(p.nextDueDate);
+        }
+        lines.push('');
+        lines.push('Thank you');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        if (p.shopAddress) lines.push(p.shopAddress);
+        return lines.join('\n');
+      },
+      supplierSummary: (p) => {
+        const lines = [
+          'Assalam-o-Alaikum',
+          p.supplierName,
+          '',
+          'Supplier Ledger Summary',
+          p.date,
+          '',
+          'Total Purchased:',
+          p.totalPurchased,
+          'Total Paid:',
+          p.totalPaid,
+          p.isAdvance ? 'Advance Credit:' : 'Total Payable Now:',
+          p.payableNow,
+        ];
+        if (p.lastEntryLine) {
+          lines.push('');
+          lines.push(p.lastEntryLine);
+        }
+        if (p.itemLines && p.itemLines.length > 0) {
+          lines.push('Items:');
+          for (const itemLine of p.itemLines) {
+            lines.push(itemLine);
+          }
+        }
+        lines.push('');
+        lines.push('Thank you');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      schedule: (p) => {
+        const lines = ['Assalam-o-Alaikum'];
+        if (p.customerName) lines.push(p.customerName);
+        lines.push('');
+        lines.push('Installment Bill & Schedule');
+        if (p.itemNote) {
+          lines.push('Item / Note:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        lines.push('Total Payable Bill:');
+        lines.push(p.totalPayable);
+        lines.push('Down Payment:');
+        lines.push(p.advance);
+        lines.push('Monthly Installment:');
+        lines.push(p.monthlyInstallment);
+        lines.push('Total Months:');
+        lines.push(String(p.months));
+        if (p.lastInstallment) {
+          lines.push('Last Installment:');
+          lines.push(p.lastInstallment);
+        }
+        lines.push('First Due Date:');
+        lines.push(p.firstDueDate);
+        lines.push('');
+        lines.push('Thank you');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      monthlyReport: (p) => {
+        const lines = [
+          p.shopName,
+          '',
+          'Monthly Financial Summary',
+          p.monthLabel,
+          '',
+          'Monthly Profit:',
+          p.monthlyProfit,
+          'Monthly Sales:',
+          p.monthSales,
+          'Monthly Purchases:',
+          p.monthPurchases,
+          'Monthly Collection:',
+          p.monthCollection,
+          '',
+          'Total Receivables (Customers):',
+          p.totalReceivable,
+          'Total Payables (Suppliers):',
+          p.totalPayable,
+          'Overdue Installments:',
+          p.overdueTotal,
+        ];
+        if (p.shopPhone) {
+          lines.push('');
+          lines.push(p.shopPhone);
+        }
+        return lines.join('\n');
+      },
+      calculatorQuote: (p) => {
+        const lines = ['Assalam-o-Alaikum'];
+        if (p.customerName) lines.push(p.customerName);
+        lines.push('');
+        lines.push('Installment Quote');
+        if (p.itemNote) {
+          lines.push('Item / Note:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        lines.push('Total bill:');
+        lines.push(p.totalBill);
+        lines.push('Advance:');
+        lines.push(p.advance);
+        lines.push('Monthly installment:');
+        lines.push(p.monthlyInstallment);
+        lines.push('Months:');
+        lines.push(p.monthsText);
+        lines.push('');
+        lines.push('Thank you');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+    },
+
+    canvasReceipt: {
+      subtitlePayment: (phone) => (phone ? `Payment Receipt  ·  ${phone}` : 'Official Payment Receipt'),
+      subtitleBill: (phone) => (phone ? `Ledger Bill  ·  ${phone}` : 'Sale & Ledger Bill'),
+      receiptNo: (no) => `Receipt No: ${no}`,
+      date: (d) => `Date: ${d}`,
+      paidHeading: 'Payment Received',
+      saleHeading: 'I Gave (Sale)',
+      cashSaleHeading: 'Cash Sale',
+      customerName: 'Customer Name',
+      phone: 'Phone',
+      items: 'Items',
+      itemNote: 'Item / Note',
+      method: 'Payment Method',
+      previousBalance: 'Previous balance',
+      thisSale: 'This sale',
+      paymentReceived: 'Payment received',
+      totalDueNow: 'Total due now',
+      customerCredit: 'Customer Credit',
+      monthlyInstallment: 'Monthly installment',
+      remainingMonths: 'Remaining months',
+      installmentPlan: 'Installments',
+      nextDueDate: 'Next due date',
+      footer: 'Thank you for your trust — Computerized Ledger Receipt',
+    },
+
+    canvasLedger: {
+      subtitle: 'Customer Ledger Statement',
+      date: (d) => `Date: ${d}`,
+      phone: (p) => `Phone: ${p}`,
+      monthlyPlan: (amt, due) =>
+        due ? `Monthly: ${amt}  ·  Next Due: ${due}` : `Monthly: ${amt}`,
+      colDate: 'Date',
+      colDetail: 'Detail',
+      colGave: 'Gave',
+      colGot: 'Got',
+      colBalance: 'Balance',
+      totalDueNow: 'Total due now',
+      noEntries: 'No entries yet.',
+      moreEntriesNote: (count) => `See ${count} earlier entries in PDF Report`,
+    },
+
+    modals: {
+      restoreTitle: 'Restore This Backup?',
+      latestFound: 'Latest backup found:',
+      dateLabel: 'Date:',
+      sizeLabel: 'Size:',
+      availableBackups: (count) => `Available backups (${count}):`,
+      overwriteWarning: 'Restoring will replace existing data on this phone with this backup.',
+      confirmRestoreBtn: 'Yes, Restore',
+      restoringBtn: 'Restoring...',
+      decryptTitle: 'Enter Backup Password',
+      decryptBody:
+        'This backup is encrypted with AES-GCM. Enter your backup password to unlock and restore.',
+      decryptPlaceholder: 'Backup password',
+      decryptSubmitBtn: 'Unlock & Restore',
+      decryptingBtn: 'Unlocking...',
+      pruneTitle: 'Delete Older Backups?',
+      pruneBody: (count) =>
+        `Your latest 5 backups are safely stored in Google Drive. Delete ${count} older backup file(s)?`,
+      pruneConfirmBtn: 'Yes, Delete Older',
+      pruneKeepBtn: 'Keep Them',
+      driveFallbackTitle: 'Google Sign-In Could Not Complete',
+      driveFallbackSuggestion:
+        'No problem — you can still back up all your records right now without Google using an Excel (CSV) file.',
+      driveFallbackCsvBtn: 'Back Up to Excel (CSV) Now',
+      driveFallbackOpenSettingsBtn: 'Open Backup Settings',
+      driveFallbackTryAgainBtn: 'Try Google Again',
+      driveFallbackIosHint:
+        'iPhone tip: If Google Sign-In does not open in Home Screen mode, use CSV backup to save directly to Files or iCloud.',
+    },
+
+    toasts: {
+      dbLoadError: 'Error loading local database.',
+      businessCreated: 'New business added',
+      businessUpdated: 'Business details updated',
+      businessDeleted: 'Business deleted',
+      businessSwitched: (name) => `Switched to ${name}`,
+      customerAdded: 'New customer added',
+      customerUpdated: 'Customer updated',
+      customerDeleted: 'Customer and ledger deleted',
+      entrySaved: 'Ledger entry saved',
+      entryUpdated: 'Entry updated',
+      entryDeleted: 'Entry deleted',
+      planUpdated: 'Installment plan updated',
+      allDataReset: 'All local data wiped — ready for a fresh start',
+      driveAccountConnected: (account) => `Connected Google account: ${account}`,
+      backupEncryptedSuccess: 'Encrypted backup uploaded to Google Drive!',
+      backupSuccess: 'Backup uploaded to Google Drive!',
+      backupError: 'Backup failed. Please try again.',
+      prunedSuccess: (count) => `Deleted ${count} older backups (latest 5 kept)`,
+      pruneError: 'Failed to delete older backups.',
+      noBackupFound: 'No previous backup found in Google Drive — you can start fresh.',
+      driveConnectError: 'Could not connect to Google Drive.',
+      restoreSuccess: 'Backup restored successfully!',
+      restoreError: 'Failed to restore backup.',
+      wrongDecryptPassword: 'Incorrect password',
+      csvRestored: 'All data restored from CSV successfully!',
+      csvExported: 'File downloaded. Check your Downloads folder.',
+      csvShared: 'Excel (CSV) backup ready to share or save',
+      csvReadError: 'Failed to read CSV file.',
+      pinMustBe4: 'Please enter exactly 4 digits (0-9).',
+      pinMismatch: 'Both PIN entries do not match.',
+      pinEnabled: '4-digit PIN lock enabled',
+      pinDisabled: 'PIN lock disabled',
+      passMin4: 'Backup password must be at least 4 characters.',
+      passMismatch: 'Both password fields do not match.',
+      passSaved: 'Backup encryption password saved (AES-GCM)',
+      passRemoved: 'Backup password removed — future backups will be standard JSON',
+      driveSignedOut: 'Signed out of Google Drive',
+      languageSaved: 'Language updated',
+      driveRedirectResume: 'Google Sign-In complete — finishing action...',
+      supplierAdded: 'New supplier added',
+      supplierUpdated: 'Supplier updated',
+      supplierDeleted: 'Supplier and ledger deleted',
+      supplierEntrySaved: 'Supplier entry saved',
+      supplierEntryUpdated: 'Supplier entry updated',
+      supplierEntryDeleted: 'Supplier entry deleted',
+    },
+
+    driveErrors: {
+      offline: 'No internet connection. Google Drive backup requires an internet connection.',
+      clientIdMissing:
+        'Google Drive backup is not available in this version yet. Please use the CSV backup.',
+      gisNotLoaded:
+        'Google Sign-In script did not load. Check your connection or use Excel (CSV) backup.',
+      signInFailed: 'Google Sign-In did not complete. Please try again or use CSV backup.',
+      popupClosed: 'Google Sign-In window was closed.',
+      popupBlocked:
+        'Google Sign-In popup was blocked in this browser. Please use CSV backup or open in Safari.',
+      signInError: 'An error occurred during Google Sign-In. Please use CSV backup instead.',
+      redirectError: 'Could not complete Google Sign-In redirect. Please try again or use CSV backup.',
+      sessionExpired: 'Google session expired. Please sign in again.',
+      listFailed: (status) => `Failed to list Drive backups (${status})`,
+      uploadFailed: (status) => `Failed to upload backup (${status})`,
+      downloadFailed: (status) => `Failed to download backup (${status})`,
+      invalidFormat: 'This is not a valid Qist Khata backup file.',
+      wrongPassword: 'Incorrect backup password — unable to decrypt data.',
+    },
+
+    csvErrors: {
+      emptyFile: 'The CSV file is empty or invalid.',
+      invalidFile: 'This is not a valid Qist Khata CSV backup file.',
+    },
+
+    wallet: {
+      title: 'Wallet',
+      subtitle: 'Personal income & expenses',
+      totalMoney: 'Total money',
+      accountsTitle: 'Accounts',
+      addAccountBtn: '+ Account',
+      editAccountTitle: 'Edit Account',
+      addAccountTitle: 'Add Account',
+      accountNameLabel: 'Account name',
+      accountNamePlaceholder: 'e.g. JazzCash, Meezan Bank',
+      accountTypeLabel: 'Account type',
+      openingBalanceLabel: 'Opening balance (optional)',
+      accountTypes: {
+        cash: 'Cash',
+        bank: 'Bank',
+        mobile: 'Mobile Wallet',
+        other: 'Other',
+      },
+      defaultCashAccount: 'Cash in hand',
+      renameAccount: 'Edit',
+      deleteAccount: 'Delete',
+      deleteAccountTitle: 'Delete account?',
+      deleteAccountBody: (name) => `Are you sure you want to delete the "${name}" account?`,
+      cannotDeleteAccountHasEntries:
+        'This account has entries and cannot be deleted.',
+      cannotDeleteLastAccount: 'At least one account must remain.',
+      accountNameRequired: 'Please enter an account name.',
+      accountSaved: 'Account saved',
+      accountDeleted: 'Account deleted',
+      moneyInBtn: '+ Money In',
+      moneyOutBtn: '- Money Out',
+      transferBtn: 'Transfer',
+      incomeLabel: 'Income',
+      expenseLabel: 'Expense',
+      savedLabel: 'Net cash change',
+      overspentLabel: 'Overspent',
+      incomeBySource: 'Income by source',
+      expenseByCategory: 'Expense by category',
+      noIncomeThisMonth: 'No income recorded this month.',
+      noExpenseThisMonth: 'No expenses recorded this month.',
+      manageCategoriesBtn: 'Categories',
+      manageCategoriesTitle: 'Manage Categories',
+      inCategoriesTab: 'Money In',
+      outCategoriesTab: 'Money Out',
+      newCategoryPlaceholder: 'New category name...',
+      addCategoryBtn: 'Add',
+      defaultBadge: 'Default',
+      categoryNameRequired: 'Please enter a category name.',
+      categorySaved: 'Category saved',
+      categoryDeleted: 'Category deleted',
+      cannotDeleteCategoryHasEntries:
+        'This category has entries and cannot be deleted.',
+      deleteCategoryTitle: 'Delete category?',
+      deleteCategoryBody: (name) => `Are you sure you want to delete the "${name}" category?`,
+      entriesTitle: "Month's entries",
+      filterAll: 'All',
+      filterIn: 'In',
+      filterOut: 'Out',
+      noEntriesThisMonth: 'No entries this month. Tap Money In, Money Out, or Transfer above.',
+      transferTag: 'Transfer',
+      transferArrow: (from, to) => `${from} → ${to}`,
+      entryTitleIn: (amountStr) => `Money In Rs. ${amountStr}`,
+      entryTitleOut: (amountStr) => `Money Out Rs. ${amountStr}`,
+      entryTitleTransfer: (amountStr) => `Transfer Rs. ${amountStr}`,
+      editEntryTitleIn: 'Edit Money In',
+      editEntryTitleOut: 'Edit Money Out',
+      editEntryTitleTransfer: 'Edit Transfer',
+      amountLabel: 'Amount',
+      categoryLabel: 'Category',
+      accountLabel: 'Account',
+      fromAccountLabel: 'From account',
+      toAccountLabel: 'To account',
+      dateLabel: 'Date',
+      noteLabel: 'Note (optional)',
+      notePlaceholder: 'Add a short note...',
+      saveEntryBtn: 'Save',
+      updateEntryBtn: 'Update',
+      deleteEntryBtn: 'Delete Entry',
+      deleteEntryTitle: 'Delete entry?',
+      deleteEntryBody: 'Are you sure you want to delete this wallet entry?',
+      amountRequired: 'Please enter an amount greater than 0.',
+      categoryRequired: 'Please select a category.',
+      accountRequired: 'Please select an account.',
+      accountsMustDiffer: 'From and To accounts must be different.',
+      needTwoAccountsForTransfer: 'Add at least 2 accounts to make a transfer.',
+      entrySaved: 'Wallet entry saved',
+      entryUpdated: 'Wallet entry updated',
+      entryDeleted: 'Wallet entry deleted',
+      prevMonthAria: 'Previous month',
+      nextMonthAria: 'Next month',
+      saveFailed: 'Could not save. Please try again.',
+      systemBadge: 'System',
+      businessBadge: 'Business',
+      linkedEditHint: 'Change this from the customer or supplier ledger',
+      sourceFilterAll: 'All',
+      sourceFilterPersonal: 'Personal',
+      sourceFilterBusiness: 'Business',
+      businessLinkTitle: 'Business money link',
+      linkBusinessToggle: 'Link business money to Wallet',
+      linkBusinessOffNote: 'Off — new sales & payments will not be added to Wallet',
+      defaultBusinessAccountLabel: 'Default account for business money',
+      addShopAccountBtn: '+ New account',
+      shopCashPlaceholder: 'e.g. Shop cash',
+      walletAccountRowLabel: 'Wallet account',
+      doNotAddToWallet: 'Do not add to Wallet',
+      defaultCategories: {
+        wcat_in_salary: 'Salary',
+        wcat_in_gift: 'Gift',
+        wcat_in_prize: 'Prize / Reward',
+        wcat_in_business_withdrawal: 'Business withdrawal',
+        wcat_in_other: 'Other',
+        wcat_sys_biz_collection: 'Business collection',
+        wcat_out_food: 'Food',
+        wcat_out_household: 'Household',
+        wcat_out_bills: 'Bills',
+        wcat_out_fuel: 'Fuel / Transport',
+        wcat_out_education: 'Education',
+        wcat_out_charity: 'Charity (Sadqa)',
+        wcat_out_medical: 'Medical',
+        wcat_out_other: 'Other',
+        wcat_sys_biz_payment: 'Business purchase / supplier payment',
+      },
+    },
+  },
+};
+
+export function getTranslations(lang: Language): TranslationStrings {
+  return TRANSLATIONS[lang] || TRANSLATIONS.ur;
+}

@@ -1,0 +1,1945 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  BarChart3,
+  Calculator,
+  ChevronDown,
+  FileSpreadsheet,
+  Home,
+  RefreshCw,
+  Settings,
+  Truck,
+  Users,
+  Wallet,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { BillReceiptModal } from './components/BillReceiptModal';
+import {
+  BusinessFormModal,
+  BusinessSwitcherModal,
+} from './components/BusinessSwitcherModal';
+import { ConfirmModal } from './components/ConfirmModal';
+import { CustomerFormModal } from './components/CustomerFormModal';
+import { IGaveSheet } from './components/IGaveSheet';
+import { IGotSheet } from './components/IGotSheet';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { Logo } from './components/Logo';
+import { IOSInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
+import { PinLockScreen } from './components/PinLockScreen';
+import { SupplierEntrySheet } from './components/SupplierEntrySheet';
+import { SupplierFormModal } from './components/SupplierFormModal';
+import {
+  DEFAULT_SETTINGS,
+  deleteBusinessCascade,
+  deleteCustomerCascade,
+  deleteLedgerEntry,
+  deleteSupplierCascade,
+  deleteSupplierEntry,
+  deleteWalletAccount,
+  deleteWalletCategory,
+  deleteWalletEntry,
+  ensureWalletDefaults,
+  getAllData,
+  replaceAllData,
+  requestPersistentStorage,
+  resetAllLocalData,
+  saveBusiness,
+  saveCustomer,
+  saveLedgerEntriesTransaction,
+  saveSettings,
+  saveSupplier,
+  saveSupplierEntry,
+  saveWalletAccount,
+  saveWalletCategory,
+  saveWalletEntry,
+  updateLedgerEntry,
+  updateSupplierEntry,
+} from './db/indexedDb';
+import { useOnlineStatus, usePWAInstall } from './hooks/usePWA';
+import { getLanguageDir, getTranslations } from './i18n/translations';
+import { CalculatorScreen } from './screens/CalculatorScreen';
+import { CustomerLedgerScreen } from './screens/CustomerLedgerScreen';
+import { CustomersScreen } from './screens/CustomersScreen';
+import { DashboardScreen } from './screens/DashboardScreen';
+import { ReportsScreen } from './screens/ReportsScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { SupplierLedgerScreen } from './screens/SupplierLedgerScreen';
+import { SuppliersScreen } from './screens/SuppliersScreen';
+import { WalletScreen } from './screens/WalletScreen';
+import {
+  OAuthRedirectInitiatedError,
+  checkOAuthRedirectCallback,
+  clearDriveSession,
+  deleteDriveBackupFiles,
+  downloadDriveBackup,
+  fetchDriveAccountInfo,
+  listDriveBackups,
+  normalizeBackupPayload,
+  requestDriveAccessToken,
+  unlockEncryptedBackup,
+  uploadBackupToDrive,
+} from './services/googleDrive';
+import type {
+  ActiveTab,
+  AppDataSnapshot,
+  AppSettings,
+  BackupPayload,
+  Business,
+  Customer,
+  DriveBackupFile,
+  EncryptedBackupEnvelope,
+  Language,
+  LedgerEntry,
+  Supplier,
+  SupplierEntry,
+  SupplierEntryType,
+  WalletAccount,
+  WalletCategory,
+  WalletEntry,
+} from './types/models';
+import {
+  type ParsedCsvBackup,
+  downloadCsvFile,
+  exportSnapshotToCsv,
+} from './utils/csv';
+import {
+  type BillSummaryParams,
+  addMonthsISO,
+  computeCustomerLedger,
+  computeSupplierLedger,
+  formatBytes,
+  formatDateTime,
+  generateId,
+  getTodayISO,
+} from './utils/formatters';
+import { dismissStartupSplash, hasStartupSplash } from './utils/splash';
+import { applySwUpdate, subscribeSwUpdate } from './utils/swUpdater';
+import { getDefaultBusinessWalletAccountId } from './utils/wallet';
+
+const VALID_TABS: ReadonlySet<ActiveTab> = new Set<ActiveTab>([
+  'dashboard',
+  'customers',
+  'suppliers',
+  'wallet',
+  'calculator',
+  'reports',
+  'settings',
+]);
+
+function isOAuthCallbackHash(hash: string): boolean {
+  return hash.includes('access_token=') || hash.includes('error=');
+}
+
+interface ParsedHashRoute {
+  tab: ActiveTab;
+  customerId: string | null;
+  supplierId: string | null;
+}
+
+function parseHashRoute(hash: string): ParsedHashRoute | null {
+  if (!hash || isOAuthCallbackHash(hash)) return null;
+  const cleaned = hash.replace(/^#\/?/, '').trim();
+  if (!cleaned) {
+    return { tab: 'dashboard', customerId: null, supplierId: null };
+  }
+  const [segment, rawId] = cleaned.split('/');
+  if (segment === 'customers' && rawId) {
+    return { tab: 'customers', customerId: decodeURIComponent(rawId), supplierId: null };
+  }
+  if (segment === 'suppliers' && rawId) {
+    return { tab: 'suppliers', customerId: null, supplierId: decodeURIComponent(rawId) };
+  }
+  if (VALID_TABS.has(segment as ActiveTab)) {
+    return { tab: segment as ActiveTab, customerId: null, supplierId: null };
+  }
+  return { tab: 'dashboard', customerId: null, supplierId: null };
+}
+
+function buildHashRoute(
+  tab: ActiveTab,
+  customerId: string | null,
+  supplierId: string | null
+): string {
+  if (customerId) return `#/customers/${encodeURIComponent(customerId)}`;
+  if (supplierId) return `#/suppliers/${encodeURIComponent(supplierId)}`;
+  return `#/${tab}`;
+}
+
+export default function App() {
+  const isOnline = useOnlineStatus();
+  const { isIOS } = usePWAInstall();
+
+  const [loading, setLoading] = useState(true);
+  const [snapshot, setSnapshot] = useState<AppDataSnapshot>({
+    businesses: [],
+    customers: [],
+    ledgerEntries: [],
+    suppliers: [],
+    supplierEntries: [],
+    walletAccounts: [],
+    walletCategories: [],
+    walletEntries: [],
+    settings: DEFAULT_SETTINGS,
+  });
+  const [unlocked, setUnlocked] = useState(false);
+  const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
+  const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
+
+  useEffect(() => subscribeSwUpdate(setSwUpdateAvailable), []);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [previousTab, setPreviousTab] = useState<ActiveTab>('dashboard');
+  const [ledgerCustomerId, setLedgerCustomerId] = useState<string | null>(null);
+  const [ledgerSupplierId, setLedgerSupplierId] = useState<string | null>(null);
+  const [calculatorCustomerId, setCalculatorCustomerId] = useState<string | null>(null);
+  const [focusSearchTrigger, setFocusSearchTrigger] = useState(0);
+
+  // Business switcher & Add/Edit Business modal
+  const [businessSwitcherOpen, setBusinessSwitcherOpen] = useState(false);
+  const [businessFormModal, setBusinessFormModal] = useState<{
+    open: boolean;
+    editing: Business | null;
+  }>({ open: false, editing: null });
+
+  // Global Add/Edit Customer modal (with optional prefilled name from empty search)
+  const [customerModal, setCustomerModal] = useState<{
+    open: boolean;
+    editing: Customer | null;
+    initialName?: string;
+  }>({ open: false, editing: null });
+
+  // Global Add/Edit Supplier modal & Purchase/Payment entry sheet
+  const [supplierModal, setSupplierModal] = useState<{
+    open: boolean;
+    editing: Supplier | null;
+    initialName?: string;
+  }>({ open: false, editing: null });
+
+  const [supplierEntrySheet, setSupplierEntrySheet] = useState<{
+    open: boolean;
+    supplierId: string | null;
+    type: SupplierEntryType;
+  }>({ open: false, supplierId: null, type: 'purchase' });
+
+  // DigiKhata I GAVE / I GOT bottom sheets
+  const [gaveTargetCustomerId, setGaveTargetCustomerId] = useState<string | null>(null);
+  const [gotTargetCustomerId, setGotTargetCustomerId] = useState<string | null>(null);
+
+  // Post-save or entry-tap Bill / Receipt modal
+  const [billPreview, setBillPreview] = useState<{
+    bill: BillSummaryParams;
+    isFreshSave: boolean;
+  } | null>(null);
+
+  const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
+
+  // Google Drive Backup/Restore state
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [driveBackupsList, setDriveBackupsList] = useState<{
+    token: string;
+    files: DriveBackupFile[];
+  } | null>(null);
+  const [selectedBackupToRestore, setSelectedBackupToRestore] =
+    useState<DriveBackupFile | null>(null);
+  const [encryptedRestorePrompt, setEncryptedRestorePrompt] = useState<{
+    envelope: EncryptedBackupEnvelope;
+    file: DriveBackupFile;
+  } | null>(null);
+  const [decryptPassword, setDecryptPassword] = useState('');
+  const [decryptError, setDecryptError] = useState('');
+  const [prunePrompt, setPrunePrompt] = useState<{
+    token: string;
+    files: DriveBackupFile[];
+  } | null>(null);
+  const [driveFallbackModal, setDriveFallbackModal] = useState<{
+    message: string;
+    action: 'backup' | 'restore';
+  } | null>(null);
+
+  const lang: Language = snapshot.settings.language || 'ur';
+  const t = getTranslations(lang);
+  const dir = getLanguageDir(lang);
+
+  // Active business resolution
+  const activeBusiness: Business | null = useMemo(() => {
+    if (snapshot.businesses.length === 0) return null;
+    return (
+      snapshot.businesses.find((b) => b.id === snapshot.settings.activeBusinessId) ||
+      snapshot.businesses[0]
+    );
+  }, [snapshot.businesses, snapshot.settings.activeBusinessId]);
+
+  // Business-scoped customers, ledger entries, suppliers & supplier entries
+  const businessCustomers = useMemo(() => {
+    if (!activeBusiness) return [];
+    return snapshot.customers.filter((c) => c.businessId === activeBusiness.id);
+  }, [snapshot.customers, activeBusiness]);
+
+  const businessEntries = useMemo(() => {
+    if (!activeBusiness) return [];
+    return snapshot.ledgerEntries.filter((e) => e.businessId === activeBusiness.id);
+  }, [snapshot.ledgerEntries, activeBusiness]);
+
+  const businessSuppliers = useMemo(() => {
+    if (!activeBusiness) return [];
+    return snapshot.suppliers.filter((s) => s.businessId === activeBusiness.id);
+  }, [snapshot.suppliers, activeBusiness]);
+
+  const businessSupplierEntries = useMemo(() => {
+    if (!activeBusiness) return [];
+    return snapshot.supplierEntries.filter((e) => e.businessId === activeBusiness.id);
+  }, [snapshot.supplierEntries, activeBusiness]);
+
+  const walletLinkEnabled = snapshot.settings.walletLinkBusiness !== false;
+  const defaultBusinessWalletAccountId = useMemo(
+    () =>
+      getDefaultBusinessWalletAccountId(
+        snapshot.walletAccounts,
+        snapshot.settings.walletDefaultBusinessAccountId
+      ),
+    [snapshot.walletAccounts, snapshot.settings.walletDefaultBusinessAccountId]
+  );
+
+  // Automatically sync HTML dir, lang, and Urdu font preference on every change
+  useEffect(() => {
+    document.documentElement.dir = dir;
+    document.documentElement.lang = lang === 'ur' ? 'ur' : 'en';
+    document.documentElement.dataset.urduFont = snapshot.settings.urduFont || 'nastaliq';
+  }, [dir, lang, snapshot.settings.urduFont]);
+
+  // Hash-based routing for GitHub Pages (no server rewrites required)
+  useEffect(() => {
+    if (loading) return;
+    const applyFromHash = () => {
+      const parsed = parseHashRoute(window.location.hash);
+      if (!parsed) return;
+      setActiveTab(parsed.tab);
+      setLedgerCustomerId(parsed.customerId);
+      setLedgerSupplierId(parsed.supplierId);
+    };
+    applyFromHash();
+    window.addEventListener('hashchange', applyFromHash);
+    return () => window.removeEventListener('hashchange', applyFromHash);
+  }, [loading]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (isOAuthCallbackHash(window.location.hash)) return;
+    const nextHash = buildHashRoute(activeTab, ledgerCustomerId, ledgerSupplierId);
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+  }, [loading, activeTab, ledgerCustomerId, ledgerSupplierId]);
+
+  const showToast = useCallback((text: string, isError = false) => {
+    setToast({ text, isError });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 4200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const reloadData = useCallback(async () => {
+    const data = await getAllData();
+    setSnapshot(data);
+    return data;
+  }, []);
+
+  const executeDriveBackupWithToken = useCallback(
+    async (token: string, activeLang: Language) => {
+      const tr = getTranslations(activeLang);
+      const current = await getAllData();
+      const [result, accountInfo] = await Promise.all([
+        uploadBackupToDrive({
+          accessToken: token,
+          snapshot: current,
+          lang: activeLang,
+          encryptionPassword: current.settings.backupPasswordEnabled
+            ? current.settings.backupPassword
+            : undefined,
+        }),
+        fetchDriveAccountInfo(token),
+      ]);
+
+      const updatedSettings: AppSettings = {
+        ...current.settings,
+        lastBackupAt: result.uploaded.createdTime,
+        googleAccountEmail: accountInfo?.email ?? current.settings.googleAccountEmail,
+        googleAccountName: accountInfo?.name ?? current.settings.googleAccountName,
+        entriesSinceLastBackup: 0,
+      };
+      await saveSettings(updatedSettings);
+      setSnapshot((prev) => ({ ...prev, settings: updatedSettings }));
+
+      showToast(
+        result.encrypted ? tr.toasts.backupEncryptedSuccess : tr.toasts.backupSuccess
+      );
+
+      if (result.olderFilesToPrune.length > 0) {
+        setPrunePrompt({ token, files: result.olderFilesToPrune });
+      }
+    },
+    [showToast]
+  );
+
+  const executeDriveRestoreWithToken = useCallback(
+    async (token: string, activeLang: Language) => {
+      const tr = getTranslations(activeLang);
+      const [files, accountInfo] = await Promise.all([
+        listDriveBackups(token, activeLang),
+        fetchDriveAccountInfo(token),
+      ]);
+
+      if (accountInfo?.email || accountInfo?.name) {
+        const current = await getAllData();
+        const updatedSettings: AppSettings = {
+          ...current.settings,
+          googleAccountEmail: accountInfo.email ?? current.settings.googleAccountEmail,
+          googleAccountName: accountInfo.name ?? current.settings.googleAccountName,
+        };
+        await saveSettings(updatedSettings);
+        setSnapshot((prev) => ({ ...prev, settings: updatedSettings }));
+      }
+
+      if (files.length === 0) {
+        showToast(tr.toasts.noBackupFound);
+        return;
+      }
+
+      setDriveBackupsList({ token, files });
+      setSelectedBackupToRestore(files[0]);
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const [data, persistResult] = await Promise.all([
+          getAllData(),
+          requestPersistentStorage(),
+        ]);
+        if (!mounted) return;
+        setSnapshot(data);
+        setStoragePersisted(persistResult.supported ? persistResult.persisted : null);
+        if (!data.settings.pinEnabled) {
+          setUnlocked(true);
+        }
+
+        // Check if returning from an iOS standalone full-page Google OAuth redirect
+        const activeLang: Language = data.settings.language || 'ur';
+        const redirectRes = await checkOAuthRedirectCallback(activeLang);
+        if (!mounted) return;
+
+        if (redirectRes.status === 'success') {
+          showToast(getTranslations(activeLang).toasts.driveRedirectResume);
+          setBackupBusy(true);
+          try {
+            if (redirectRes.action === 'backup') {
+              await executeDriveBackupWithToken(redirectRes.accessToken, activeLang);
+            } else {
+              await executeDriveRestoreWithToken(redirectRes.accessToken, activeLang);
+            }
+          } catch (err) {
+            if (mounted) {
+              setDriveFallbackModal({
+                message:
+                  err instanceof Error
+                    ? err.message
+                    : getTranslations(activeLang).toasts.driveConnectError,
+                action: redirectRes.action,
+              });
+            }
+          } finally {
+            if (mounted) setBackupBusy(false);
+          }
+        } else if (redirectRes.status === 'error') {
+          setDriveFallbackModal({
+            message: redirectRes.message,
+            action: 'backup',
+          });
+        }
+      } catch {
+        if (mounted) {
+          showToast(getTranslations('ur').toasts.dbLoadError, true);
+          setUnlocked(true);
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [showToast, executeDriveBackupWithToken, executeDriveRestoreWithToken]);
+
+  // Core IndexedDB mutations
+  const handleSaveSettings = async (next: AppSettings) => {
+    await saveSettings(next);
+    setSnapshot((prev) => ({ ...prev, settings: next }));
+  };
+
+  const handleChangeLanguage = async (nextLang: Language) => {
+    if (nextLang === lang) return;
+    const nextSettings: AppSettings = {
+      ...snapshot.settings,
+      language: nextLang,
+    };
+    await saveSettings(nextSettings);
+    setSnapshot((prev) => ({ ...prev, settings: nextSettings }));
+    showToast(getTranslations(nextLang).toasts.languageSaved);
+  };
+
+  // Business management handlers
+  const handleCreateFirstBusiness = async (name: string) => {
+    const now = new Date().toISOString();
+    const biz: Business = {
+      id: generateId('biz'),
+      name: name.trim(),
+      phone: '',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextSettings = await saveBusiness(biz, true);
+    setSnapshot((prev) => ({
+      ...prev,
+      businesses: [biz, ...prev.businesses],
+      settings: nextSettings,
+    }));
+    showToast(t.toasts.businessCreated);
+  };
+
+  const handleSaveBusiness = async (business: Business, isNew: boolean) => {
+    const nextSettings = await saveBusiness(business, isNew);
+    setSnapshot((prev) => {
+      const exists = prev.businesses.some((b) => b.id === business.id);
+      const businesses = exists
+        ? prev.businesses.map((b) => (b.id === business.id ? business : b))
+        : [...prev.businesses, business];
+      return { ...prev, businesses, settings: nextSettings };
+    });
+    if (isNew) {
+      setLedgerCustomerId(null);
+      setLedgerSupplierId(null);
+      setActiveTab('dashboard');
+    }
+    showToast(isNew ? t.toasts.businessCreated : t.toasts.businessUpdated);
+  };
+
+  const handleSelectBusiness = async (businessId: string) => {
+    const target = snapshot.businesses.find((b) => b.id === businessId);
+    if (!target || target.id === activeBusiness?.id) return;
+    const nextSettings: AppSettings = {
+      ...snapshot.settings,
+      activeBusinessId: target.id,
+      shopName: target.name,
+      shopPhone: target.phone,
+    };
+    await saveSettings(nextSettings);
+    setSnapshot((prev) => ({ ...prev, settings: nextSettings }));
+    setLedgerCustomerId(null);
+    setLedgerSupplierId(null);
+    setCalculatorCustomerId(null);
+    showToast(t.toasts.businessSwitched(target.name));
+  };
+
+  const handleDeleteBusiness = async (businessId: string) => {
+    const remaining = snapshot.businesses.filter((b) => b.id !== businessId);
+    if (remaining.length === 0) return;
+    const fallback =
+      activeBusiness?.id === businessId ? remaining[0] : activeBusiness || remaining[0];
+    await deleteBusinessCascade(businessId, fallback);
+    await reloadData();
+    setLedgerCustomerId(null);
+    setLedgerSupplierId(null);
+    setCalculatorCustomerId(null);
+    showToast(t.toasts.businessDeleted);
+  };
+
+  // Customer management handlers
+  const handleSaveCustomer = async (customer: Customer, isNew: boolean) => {
+    const nextSettings = await saveCustomer(customer, isNew);
+    setSnapshot((prev) => {
+      const exists = prev.customers.some((c) => c.id === customer.id);
+      const customers = exists
+        ? prev.customers.map((c) => (c.id === customer.id ? customer : c))
+        : [customer, ...prev.customers];
+      return { ...prev, customers, settings: nextSettings };
+    });
+    if (isNew) {
+      setLedgerCustomerId(customer.id);
+    }
+    showToast(isNew ? t.toasts.customerAdded : t.toasts.customerUpdated);
+  };
+
+  const handleUpdateCustomerPlan = async (
+    customer: Customer,
+    monthlyInstallment: number | undefined,
+    nextDueDate: string | undefined
+  ) => {
+    const summary = computeCustomerLedger(
+      { ...customer, monthlyInstallment },
+      businessEntries
+    );
+    const derivedFirstDueDate = nextDueDate
+      ? addMonthsISO(nextDueDate, -summary.paidInstallmentsCount)
+      : undefined;
+
+    const updated: Customer = {
+      ...customer,
+      monthlyInstallment,
+      firstDueDate: derivedFirstDueDate,
+      nextDueDate,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextSettings = await saveCustomer(updated, false);
+    setSnapshot((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) => (c.id === updated.id ? updated : c)),
+      settings: nextSettings,
+    }));
+    showToast(t.toasts.planUpdated);
+  };
+
+  const handleDeleteCustomer = async (customerId: string) => {
+    await deleteCustomerCascade(customerId);
+    await reloadData();
+    setLedgerCustomerId(null);
+    showToast(t.toasts.customerDeleted);
+  };
+
+  // Ledger entry handlers (I GAVE / I GOT)
+  const handleSaveLedgerEntries = async (params: {
+    entries: LedgerEntry[];
+    updatedCustomer: Customer;
+    receiptCountDelta: number;
+    billSummary: BillSummaryParams;
+    walletAccountId?: string | null;
+  }) => {
+    const resolvedWalletAccountId =
+      params.walletAccountId === undefined
+        ? defaultBusinessWalletAccountId
+        : params.walletAccountId;
+    await saveLedgerEntriesTransaction({
+      entries: params.entries,
+      updatedCustomer: params.updatedCustomer,
+      receiptCountDelta: params.receiptCountDelta,
+      walletSync: {
+        enabled: walletLinkEnabled && resolvedWalletAccountId !== null,
+        accountId: resolvedWalletAccountId,
+        customerName: params.updatedCustomer.name,
+      },
+    });
+    await reloadData();
+    setGaveTargetCustomerId(null);
+    setGotTargetCustomerId(null);
+    showToast(t.toasts.entrySaved);
+    setBillPreview({ bill: params.billSummary, isFreshSave: true });
+  };
+
+  const reconcileCustomerPlanAfterMutation = async (customerId: string) => {
+    const fresh = await getAllData();
+    const customer = fresh.customers.find((c) => c.id === customerId);
+    if (!customer) return;
+    const custEntries = fresh.ledgerEntries.filter((e) => e.customerId === customerId);
+    const summary = computeCustomerLedger(customer, custEntries);
+
+    let nextDueDate = customer.nextDueDate;
+    let firstDueDate = customer.firstDueDate;
+    let changed = false;
+
+    if (summary.receivable <= 0) {
+      if (customer.nextDueDate || customer.firstDueDate) {
+        nextDueDate = undefined;
+        firstDueDate = undefined;
+        changed = true;
+      }
+    } else {
+      const targetFirst = customer.firstDueDate || summary.firstDueDate;
+      const targetNext = summary.computedNextDueDate;
+      if (targetFirst !== customer.firstDueDate || targetNext !== customer.nextDueDate) {
+        firstDueDate = targetFirst;
+        nextDueDate = targetNext;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      await saveCustomer(
+        {
+          ...customer,
+          firstDueDate,
+          nextDueDate,
+          updatedAt: new Date().toISOString(),
+        },
+        false
+      );
+    }
+  };
+
+  const handleUpdateEntry = async (updatedEntry: LedgerEntry) => {
+    const customerName =
+      snapshot.customers.find((c) => c.id === updatedEntry.customerId)?.name || '';
+    await updateLedgerEntry(updatedEntry, {
+      linkEnabled: walletLinkEnabled,
+      defaultAccountId: defaultBusinessWalletAccountId,
+      customerName,
+    });
+    await reconcileCustomerPlanAfterMutation(updatedEntry.customerId);
+    await reloadData();
+    showToast(t.toasts.entryUpdated);
+  };
+
+  const handleDeleteEntry = async (entryIds: string[]) => {
+    const firstEntry = snapshot.ledgerEntries.find((e) => entryIds.includes(e.id));
+    await deleteLedgerEntry(entryIds);
+    if (firstEntry) {
+      await reconcileCustomerPlanAfterMutation(firstEntry.customerId);
+    }
+    await reloadData();
+    showToast(t.toasts.entryDeleted);
+  };
+
+  // Supplier & Supplier Entry handlers
+  const handleSaveSupplier = async (supplier: Supplier, isNew: boolean) => {
+    const nextSettings = await saveSupplier(supplier, isNew);
+    setSnapshot((prev) => {
+      const exists = prev.suppliers.some((s) => s.id === supplier.id);
+      const suppliers = exists
+        ? prev.suppliers.map((s) => (s.id === supplier.id ? supplier : s))
+        : [supplier, ...prev.suppliers];
+      return { ...prev, suppliers, settings: nextSettings };
+    });
+    if (isNew) {
+      setLedgerSupplierId(supplier.id);
+    }
+    showToast(isNew ? t.toasts.supplierAdded : t.toasts.supplierUpdated);
+  };
+
+  const handleDeleteSupplier = async (supplierId: string) => {
+    await deleteSupplierCascade(supplierId);
+    await reloadData();
+    setLedgerSupplierId(null);
+    showToast(t.toasts.supplierDeleted);
+  };
+
+  const handleSaveSupplierEntry = async (
+    entry: SupplierEntry,
+    walletAccountId?: string | null
+  ) => {
+    const supplierName =
+      snapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
+    const resolvedWalletAccountId =
+      walletAccountId === undefined ? defaultBusinessWalletAccountId : walletAccountId;
+    await saveSupplierEntry(entry, {
+      enabled: walletLinkEnabled && resolvedWalletAccountId !== null,
+      accountId: resolvedWalletAccountId,
+      supplierName,
+    });
+    await reloadData();
+    setSupplierEntrySheet((prev) => ({ ...prev, open: false, supplierId: null }));
+    showToast(t.toasts.supplierEntrySaved);
+  };
+
+  const handleUpdateSupplierEntry = async (entry: SupplierEntry) => {
+    const supplierName =
+      snapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
+    await updateSupplierEntry(entry, {
+      linkEnabled: walletLinkEnabled,
+      defaultAccountId: defaultBusinessWalletAccountId,
+      supplierName,
+    });
+    await reloadData();
+    showToast(t.toasts.supplierEntryUpdated);
+  };
+
+  const handleDeleteSupplierEntry = async (entryId: string) => {
+    await deleteSupplierEntry(entryId);
+    await reloadData();
+    showToast(t.toasts.supplierEntryDeleted);
+  };
+
+  // Personal Wallet handlers (account-wide, independent of business)
+  const handleEnsureWalletDefaults = useCallback(async () => {
+    const { walletAccounts, walletCategories } = await ensureWalletDefaults();
+    setSnapshot((prev) => ({
+      ...prev,
+      walletAccounts,
+      walletCategories,
+    }));
+  }, []);
+
+  const handleSaveWalletAccount = async (account: WalletAccount, isNew: boolean) => {
+    const nextSettings = await saveWalletAccount(account, isNew);
+    setSnapshot((prev) => {
+      const exists = prev.walletAccounts.some((a) => a.id === account.id);
+      const walletAccounts = exists
+        ? prev.walletAccounts.map((a) => (a.id === account.id ? account : a))
+        : [...prev.walletAccounts, account];
+      return { ...prev, walletAccounts, settings: nextSettings };
+    });
+  };
+
+  const handleDeleteWalletAccount = async (accountId: string) => {
+    await deleteWalletAccount(accountId);
+    setSnapshot((prev) => ({
+      ...prev,
+      walletAccounts: prev.walletAccounts.filter((a) => a.id !== accountId),
+    }));
+  };
+
+  const handleSaveWalletCategory = async (category: WalletCategory) => {
+    await saveWalletCategory(category);
+    setSnapshot((prev) => {
+      const exists = prev.walletCategories.some((c) => c.id === category.id);
+      const walletCategories = exists
+        ? prev.walletCategories.map((c) => (c.id === category.id ? category : c))
+        : [...prev.walletCategories, category];
+      return { ...prev, walletCategories };
+    });
+  };
+
+  const handleDeleteWalletCategory = async (categoryId: string) => {
+    await deleteWalletCategory(categoryId);
+    setSnapshot((prev) => ({
+      ...prev,
+      walletCategories: prev.walletCategories.filter((c) => c.id !== categoryId),
+    }));
+  };
+
+  const handleSaveWalletEntry = async (entry: WalletEntry) => {
+    const nextSettings = await saveWalletEntry(entry);
+    setSnapshot((prev) => {
+      const exists = prev.walletEntries.some((e) => e.id === entry.id);
+      const walletEntries = exists
+        ? prev.walletEntries.map((e) => (e.id === entry.id ? entry : e))
+        : [entry, ...prev.walletEntries];
+      return { ...prev, walletEntries, settings: nextSettings };
+    });
+  };
+
+  const handleDeleteWalletEntry = async (entryId: string) => {
+    await deleteWalletEntry(entryId);
+    setSnapshot((prev) => ({
+      ...prev,
+      walletEntries: prev.walletEntries.filter((e) => e.id !== entryId),
+    }));
+  };
+
+  const handleResetAllData = async () => {
+    clearDriveSession();
+    await resetAllLocalData();
+    await reloadData();
+    setLedgerCustomerId(null);
+    setLedgerSupplierId(null);
+    setCalculatorCustomerId(null);
+    setGaveTargetCustomerId(null);
+    setGotTargetCustomerId(null);
+    setBillPreview(null);
+    setDriveBackupsList(null);
+    setSelectedBackupToRestore(null);
+    setEncryptedRestorePrompt(null);
+    setPrunePrompt(null);
+    setUnlocked(true);
+    setActiveTab('dashboard');
+    showToast(t.toasts.allDataReset);
+  };
+
+  // Google Drive Backup Now
+  const handleBackupNow = async () => {
+    setBackupBusy(true);
+    try {
+      const token = await requestDriveAccessToken(lang, {
+        action: 'backup',
+        hasKnownAccount: Boolean(snapshot.settings.googleAccountEmail),
+      });
+      await executeDriveBackupWithToken(token, lang);
+    } catch (err) {
+      if (err instanceof OAuthRedirectInitiatedError) {
+        return;
+      }
+      setDriveFallbackModal({
+        message: err instanceof Error ? err.message : t.toasts.backupError,
+        action: 'backup',
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleSwitchGoogleAccount = async () => {
+    setBackupBusy(true);
+    try {
+      clearDriveSession();
+      const token = await requestDriveAccessToken(lang, {
+        forcePrompt: true,
+        action: 'backup',
+      });
+      const accountInfo = await fetchDriveAccountInfo(token);
+      const current = await getAllData();
+      const updatedSettings: AppSettings = {
+        ...current.settings,
+        googleAccountEmail: accountInfo?.email,
+        googleAccountName: accountInfo?.name,
+      };
+      await saveSettings(updatedSettings);
+      setSnapshot((prev) => ({ ...prev, settings: updatedSettings }));
+      const label = accountInfo?.email || accountInfo?.name || 'Google Drive';
+      showToast(t.toasts.driveAccountConnected(label));
+    } catch (err) {
+      if (err instanceof OAuthRedirectInitiatedError) {
+        return;
+      }
+      setDriveFallbackModal({
+        message: err instanceof Error ? err.message : t.toasts.driveConnectError,
+        action: 'backup',
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleDisconnectGoogleAccount = async () => {
+    clearDriveSession();
+    const updatedSettings: AppSettings = {
+      ...snapshot.settings,
+      googleAccountEmail: undefined,
+      googleAccountName: undefined,
+    };
+    await saveSettings(updatedSettings);
+    setSnapshot((prev) => ({ ...prev, settings: updatedSettings }));
+    showToast(t.toasts.driveSignedOut);
+  };
+
+  const handleConfirmPruneOldBackups = async () => {
+    if (!prunePrompt) return;
+    setBackupBusy(true);
+    try {
+      await deleteDriveBackupFiles(
+        prunePrompt.token,
+        prunePrompt.files.map((f) => f.id)
+      );
+      showToast(t.toasts.prunedSuccess(prunePrompt.files.length));
+      setPrunePrompt(null);
+    } catch {
+      showToast(t.toasts.pruneError, true);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  // Google Drive Restore Flow
+  const handleStartGoogleRestore = async () => {
+    setBackupBusy(true);
+    try {
+      const token = await requestDriveAccessToken(lang, {
+        action: 'restore',
+        hasKnownAccount: Boolean(snapshot.settings.googleAccountEmail),
+      });
+      await executeDriveRestoreWithToken(token, lang);
+    } catch (err) {
+      if (err instanceof OAuthRedirectInitiatedError) {
+        return;
+      }
+      setDriveFallbackModal({
+        message: err instanceof Error ? err.message : t.toasts.driveConnectError,
+        action: 'restore',
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleQuickCsvBackupFallback = () => {
+    const csv = exportSnapshotToCsv(snapshot);
+    const filename = `qistkhata-backup-${getTodayISO()}.csv`;
+    downloadCsvFile(csv, filename);
+    setDriveFallbackModal(null);
+    showToast(t.toasts.csvExported);
+  };
+
+  const applyRestoredPayload = async (payload: BackupPayload, backupTime: string) => {
+    const normalized = normalizeBackupPayload(payload);
+    await replaceAllData({
+      businesses: normalized.businesses,
+      customers: normalized.customers,
+      ledgerEntries: normalized.ledgerEntries,
+      suppliers: normalized.suppliers,
+      supplierEntries: normalized.supplierEntries,
+      walletAccounts: normalized.walletAccounts,
+      walletCategories: normalized.walletCategories,
+      walletEntries: normalized.walletEntries,
+      settingsPatch: {
+        ...normalized.settingsPatch,
+        lastBackupAt: backupTime,
+        onboardingCompleted: true,
+        entriesSinceLastBackup: 0,
+      },
+    });
+    const fresh = await reloadData();
+    setDriveBackupsList(null);
+    setSelectedBackupToRestore(null);
+    setEncryptedRestorePrompt(null);
+    setDecryptPassword('');
+    setLedgerCustomerId(null);
+    setLedgerSupplierId(null);
+    setActiveTab('dashboard');
+    showToast(getTranslations(fresh.settings.language || 'ur').toasts.restoreSuccess);
+  };
+
+  const handleConfirmDriveRestore = async () => {
+    if (!driveBackupsList || !selectedBackupToRestore) return;
+    setBackupBusy(true);
+    try {
+      const downloaded = await downloadDriveBackup(
+        driveBackupsList.token,
+        selectedBackupToRestore.id,
+        lang
+      );
+      if (downloaded.encrypted) {
+        setEncryptedRestorePrompt({
+          envelope: downloaded.envelope,
+          file: selectedBackupToRestore,
+        });
+        setDecryptError('');
+      } else {
+        await applyRestoredPayload(
+          downloaded.payload,
+          selectedBackupToRestore.createdTime
+        );
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t.toasts.restoreError, true);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleDecryptAndRestore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!encryptedRestorePrompt) return;
+    setDecryptError('');
+    setBackupBusy(true);
+    try {
+      const payload = await unlockEncryptedBackup(
+        encryptedRestorePrompt.envelope,
+        decryptPassword,
+        lang
+      );
+      await applyRestoredPayload(payload, encryptedRestorePrompt.file.createdTime);
+    } catch (err) {
+      setDecryptError(
+        err instanceof Error ? err.message : t.toasts.wrongDecryptPassword
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleImportCsvData = async (data: ParsedCsvBackup) => {
+    await replaceAllData({
+      businesses: data.businesses,
+      customers: data.customers,
+      ledgerEntries: data.ledgerEntries,
+      suppliers: data.suppliers,
+      supplierEntries: data.supplierEntries,
+      walletAccounts: data.walletAccounts,
+      walletCategories: data.walletCategories,
+      walletEntries: data.walletEntries,
+      settingsPatch: {
+        activeBusinessId: data.businesses[0]?.id,
+        shopName: data.businesses[0]?.name || snapshot.settings.shopName,
+        shopPhone: data.businesses[0]?.phone || '',
+        nextReceiptSeq: Math.max(
+          snapshot.settings.nextReceiptSeq,
+          data.ledgerEntries.filter((e) => Boolean(e.receiptNo)).length + 1
+        ),
+        onboardingCompleted: true,
+      },
+    });
+    await reloadData();
+    setLedgerCustomerId(null);
+    setLedgerSupplierId(null);
+    setActiveTab('dashboard');
+    showToast(t.toasts.csvRestored);
+  };
+
+  useEffect(() => {
+    if (!loading) {
+      dismissStartupSplash();
+    }
+  }, [loading]);
+
+  if (loading) {
+    if (hasStartupSplash()) {
+      return null;
+    }
+    return (
+      <div className="min-h-screen bg-[#F7F3E8] flex flex-col items-center justify-center p-6">
+        <Logo size={96} label={t.logoAriaLabel} />
+      </div>
+    );
+  }
+
+  // Optional 4-digit PIN Lock Gate
+  if (
+    !unlocked &&
+    snapshot.settings.pinEnabled &&
+    snapshot.settings.pinHash &&
+    snapshot.settings.pinSalt
+  ) {
+    return (
+      <PinLockScreen
+        lang={lang}
+        shopName={activeBusiness?.name || snapshot.settings.shopName}
+        pinHash={snapshot.settings.pinHash}
+        pinSalt={snapshot.settings.pinSalt}
+        onUnlock={() => setUnlocked(true)}
+      />
+    );
+  }
+
+  const ledgerCustomer = ledgerCustomerId
+    ? businessCustomers.find((c) => c.id === ledgerCustomerId) || null
+    : null;
+
+  const ledgerSupplier = ledgerSupplierId
+    ? businessSuppliers.find((s) => s.id === ledgerSupplierId) || null
+    : null;
+
+  const supplierEntryTarget = supplierEntrySheet.supplierId
+    ? businessSuppliers.find((s) => s.id === supplierEntrySheet.supplierId) || null
+    : null;
+  const supplierEntryTargetSummary = supplierEntryTarget
+    ? computeSupplierLedger(supplierEntryTarget, businessSupplierEntries)
+    : null;
+
+  const gaveTargetCustomer = gaveTargetCustomerId
+    ? businessCustomers.find((c) => c.id === gaveTargetCustomerId) || null
+    : null;
+  const gaveTargetSummary = gaveTargetCustomer
+    ? computeCustomerLedger(gaveTargetCustomer, businessEntries)
+    : null;
+
+  const gotTargetCustomer = gotTargetCustomerId
+    ? businessCustomers.find((c) => c.id === gotTargetCustomerId) || null
+    : null;
+  const gotTargetSummary = gotTargetCustomer
+    ? computeCustomerLedger(gotTargetCustomer, businessEntries)
+    : null;
+
+  const desktopNavItems: Array<{
+    id: ActiveTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'dashboard', label: t.nav.dashboard, icon: Home },
+    { id: 'customers', label: t.nav.customers, icon: Users },
+    { id: 'suppliers', label: t.nav.suppliers, icon: Truck },
+    { id: 'wallet', label: t.nav.wallet, icon: Wallet },
+    { id: 'calculator', label: t.nav.calculator, icon: Calculator },
+    { id: 'reports', label: t.nav.reports, icon: BarChart3 },
+    { id: 'settings', label: t.nav.settings, icon: Settings },
+  ];
+
+  // Clean 5-tab mobile bottom nav (unchanged: Home, Customers, Suppliers, Reports, Settings)
+  const mobileNavItems = desktopNavItems.filter(
+    (item) => item.id !== 'calculator' && item.id !== 'wallet'
+  );
+
+  const handleSelectTab = (tab: ActiveTab) => {
+    setLedgerCustomerId(null);
+    setLedgerSupplierId(null);
+    if (tab === 'calculator' && activeTab !== 'calculator') {
+      setPreviousTab(activeTab);
+    } else if (tab !== 'calculator') {
+      setPreviousTab(tab);
+      setCalculatorCustomerId(null);
+    }
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
+  const handleOpenCustomersSearch = () => {
+    setLedgerCustomerId(null);
+    setLedgerSupplierId(null);
+    setPreviousTab('customers');
+    setActiveTab('customers');
+    setFocusSearchTrigger((n) => n + 1);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
+  const currentScreenTitle = ledgerCustomer
+    ? ledgerCustomer.name
+    : ledgerSupplier
+      ? ledgerSupplier.name
+      : desktopNavItems.find((n) => n.id === activeTab)?.label ||
+        activeBusiness?.name ||
+        t.appDefaultName;
+
+  const isCalculatorView =
+    Boolean(activeBusiness) &&
+    !ledgerCustomer &&
+    !ledgerSupplier &&
+    activeTab === 'calculator';
+
+  const showBottomNav =
+    Boolean(activeBusiness) && !ledgerCustomer && !ledgerSupplier && !isCalculatorView;
+
+  return (
+    <div
+      dir={dir}
+      className="min-h-[100dvh] bg-[#F7F9F8] text-[#0F1F1A] flex flex-col lg:flex-row overflow-x-clip"
+    >
+      {/* Desktop Sidebar (Logical start side: Right in RTL Urdu, Left in LTR Roman/English) */}
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:start-0 bg-white border-e border-[#DDE5E1] z-30">
+        <div className="h-16 px-3.5 border-b border-[#EBF0EE] flex items-center">
+          {activeBusiness ? (
+            <button
+              type="button"
+              onClick={() => setBusinessSwitcherOpen(true)}
+              className="w-full min-h-[44px] px-2.5 rounded-xl flex items-center justify-between gap-2 hover:bg-[#F1F5F3] transition text-start"
+              title={t.business.switcherTitle}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Logo size={36} label={t.logoAriaLabel} className="shrink-0" />
+                <span className="text-base font-bold text-[#0F1F1A] truncate">
+                  <bdi className="bidi-plain">{activeBusiness.name}</bdi>
+                </span>
+              </span>
+              <ChevronDown className="w-4 h-4 text-[#4A5D56] shrink-0" />
+            </button>
+          ) : (
+            <div className="px-2 flex items-center gap-2.5 min-w-0">
+              <Logo size={36} label={t.logoAriaLabel} className="shrink-0" />
+              <span className="text-base font-bold text-[#0F1F1A] truncate">
+                {t.appDefaultName}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1">
+          {desktopNavItems.map((item) => {
+            const Icon = item.icon;
+            const active =
+              activeTab === item.id && !ledgerCustomer && !ledgerSupplier;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={
+                  !activeBusiness &&
+                  item.id !== 'dashboard' &&
+                  item.id !== 'settings' &&
+                  item.id !== 'wallet'
+                }
+                onClick={() => handleSelectTab(item.id)}
+                className={`w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-sm font-bold transition whitespace-nowrap disabled:opacity-40 ${
+                  active
+                    ? 'bg-[#0B6B4F] text-white'
+                    : 'text-[#334155] hover:bg-[#F1F5F3] hover:text-[#0F1F1A]'
+                }`}
+              >
+                <Icon className="w-5 h-5 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-[#EBF0EE]">
+          <PWAInstallButton lang={lang} variant="compact" />
+        </div>
+      </aside>
+
+      {/* Main Content Area (Logical start padding matches sidebar width) */}
+      <div className="flex-1 flex flex-col lg:ps-64 min-w-0">
+        {/* Universal Top Bar on EVERY screen (fits cleanly down to 320px width) */}
+        <header className="no-print sticky top-0 z-30 pt-safe bg-white/95 backdrop-blur-sm border-b border-[#DDE5E1]">
+          <div className="min-h-[54px] px-3 min-[360px]:px-4 sm:px-6 px-safe flex items-center justify-between gap-1.5 sm:gap-2">
+            {/* Mobile: Single Business Switcher trigger; Desktop: Current Screen Title */}
+            <div className="min-w-0 flex-1">
+              {activeBusiness ? (
+                <button
+                  type="button"
+                  onClick={() => setBusinessSwitcherOpen(true)}
+                  className="lg:hidden inline-flex items-center gap-2 max-w-full min-w-0 min-h-[40px] px-1.5 -ms-1.5 rounded-xl hover:bg-[#F1F5F3] transition text-start"
+                  aria-label={t.business.switcherTitle}
+                >
+                  <Logo size={36} label={t.logoAriaLabel} className="shrink-0" />
+                  <span className="text-xs min-[360px]:text-sm sm:text-base font-bold text-[#0F1F1A] truncate">
+                    <bdi className="bidi-plain">{activeBusiness.name}</bdi>
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 min-[360px]:w-4 min-[360px]:h-4 text-[#4A5D56] shrink-0" />
+                </button>
+              ) : (
+                <span className="lg:hidden inline-flex items-center gap-2 max-w-full min-w-0 text-xs min-[360px]:text-sm sm:text-base font-bold text-[#0F1F1A] truncate">
+                  <Logo size={36} label={t.logoAriaLabel} className="shrink-0" />
+                  <span className="truncate">{t.appDefaultName}</span>
+                </span>
+              )}
+
+              <span className="hidden lg:inline text-base font-bold text-[#0F1F1A] truncate">
+                <bdi className="bidi-plain">{currentScreenTitle}</bdi>
+              </span>
+            </div>
+
+            {/* Language Switcher (Urdu / Roman / EN) + Compact Install on Mobile */}
+            <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-2 shrink-0">
+              <LanguageSwitcher
+                value={lang}
+                onChange={handleChangeLanguage}
+                variant="topbar"
+              />
+              <div className="lg:hidden">
+                <PWAInstallButton lang={lang} variant="compact" />
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Offline Banner */}
+        {!isOnline && (
+          <div className="no-print bg-[#FEF3C7] border-b border-[#F59E0B] px-4 py-2 text-xs font-semibold text-[#92400E] flex items-center justify-center gap-2">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>{t.offlineBanner}</span>
+          </div>
+        )}
+
+        {/* PWA New Version Ready Banner (never auto-refreshes; hidden while a form or entry screen is open) */}
+        {swUpdateAvailable &&
+          !gaveTargetCustomerId &&
+          !gotTargetCustomerId &&
+          !supplierEntrySheet.open &&
+          !customerModal.open &&
+          !supplierModal.open &&
+          !businessFormModal.open &&
+          !isCalculatorView && (
+            <div className="no-print bg-[#ECFDF5] border-b border-[#A7F3D0] px-4 py-2 text-xs font-semibold text-[#065F46] flex flex-wrap items-center justify-center gap-2.5">
+              <div className="inline-flex items-center gap-1.5">
+                <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#0B6B4F]" />
+                <span>{t.pwa.updateReadyText}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void applySwUpdate();
+                }}
+                className="min-h-[30px] px-3 rounded-lg bg-[#0B6B4F] text-white text-xs font-bold hover:bg-[#08543D] transition"
+              >
+                {t.pwa.refreshBtn}
+              </button>
+            </div>
+          )}
+
+        {/* Toast Notification */}
+        {toast && (
+          <div className="no-print fixed top-safe-toast left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-2rem)]">
+            <div
+              role="status"
+              className={`rounded-xl px-4 py-3 text-sm font-semibold shadow-lg flex items-center justify-between gap-3 ${
+                toast.isError ? 'bg-[#B91C1C] text-white' : 'bg-[#0F1F1A] text-white'
+              }`}
+            >
+              <span>{toast.text}</span>
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                className="shrink-0 opacity-80 hover:opacity-100"
+                aria-label={t.close}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Active Screen Container */}
+        <main
+          className={
+            isCalculatorView
+              ? 'flex-1 w-full max-w-full min-w-0 lg:max-w-5xl lg:mx-auto p-0 lg:px-6 lg:py-4'
+              : `flex-1 w-full max-w-5xl min-w-0 mx-auto px-page-safe py-3.5 sm:py-5 space-y-4 overflow-y-visible ${
+                  showBottomNav ? 'pb-24 pb-nav-safe lg:pb-12' : 'pb-24 lg:pb-12'
+                }`
+          }
+        >
+          {/* iPhone/Safari non-standalone install & storage reminder banner */}
+          {!isCalculatorView && <IOSInstallBanner lang={lang} />}
+
+          {ledgerCustomer && activeBusiness ? (
+            <CustomerLedgerScreen
+              lang={lang}
+              business={activeBusiness}
+              customer={ledgerCustomer}
+              ledgerEntries={businessEntries}
+              onBack={() => setLedgerCustomerId(null)}
+              onOpenEditCustomer={(cust) =>
+                setCustomerModal({ open: true, editing: cust })
+              }
+              onUpdateCustomerPlan={handleUpdateCustomerPlan}
+              onOpenGave={() => setGaveTargetCustomerId(ledgerCustomer.id)}
+              onOpenGot={() => setGotTargetCustomerId(ledgerCustomer.id)}
+              onOpenBillPreview={(bill) =>
+                setBillPreview({ bill, isFreshSave: false })
+              }
+              onUpdateEntry={handleUpdateEntry}
+              onDeleteEntry={handleDeleteEntry}
+              onDeleteCustomer={handleDeleteCustomer}
+              onShowToast={showToast}
+            />
+          ) : ledgerSupplier && activeBusiness ? (
+            <SupplierLedgerScreen
+              lang={lang}
+              business={activeBusiness}
+              supplier={ledgerSupplier}
+              supplierEntries={businessSupplierEntries}
+              onBack={() => setLedgerSupplierId(null)}
+              onOpenEditSupplier={(sup) =>
+                setSupplierModal({ open: true, editing: sup })
+              }
+              onOpenEntrySheet={(type) =>
+                setSupplierEntrySheet({
+                  open: true,
+                  supplierId: ledgerSupplier.id,
+                  type,
+                })
+              }
+              onUpdateEntry={handleUpdateSupplierEntry}
+              onDeleteEntry={handleDeleteSupplierEntry}
+              onDeleteSupplier={handleDeleteSupplier}
+              onShowToast={showToast}
+            />
+          ) : activeTab === 'wallet' ? (
+            <WalletScreen
+              lang={lang}
+              settings={snapshot.settings}
+              walletAccounts={snapshot.walletAccounts}
+              walletCategories={snapshot.walletCategories}
+              walletEntries={snapshot.walletEntries}
+              onSaveSettings={handleSaveSettings}
+              onEnsureWalletDefaults={handleEnsureWalletDefaults}
+              onSaveAccount={handleSaveWalletAccount}
+              onDeleteAccount={handleDeleteWalletAccount}
+              onSaveCategory={handleSaveWalletCategory}
+              onDeleteCategory={handleDeleteWalletCategory}
+              onSaveEntry={handleSaveWalletEntry}
+              onDeleteEntry={handleDeleteWalletEntry}
+              onShowToast={showToast}
+            />
+          ) : !activeBusiness || activeTab === 'dashboard' ? (
+            <DashboardScreen
+              lang={lang}
+              activeBusiness={activeBusiness}
+              allBusinesses={snapshot.businesses}
+              customers={businessCustomers}
+              ledgerEntries={businessEntries}
+              suppliers={businessSuppliers}
+              supplierEntries={businessSupplierEntries}
+              allCustomers={snapshot.customers}
+              allLedgerEntries={snapshot.ledgerEntries}
+              settings={snapshot.settings}
+              backupBusy={backupBusy}
+              onCreateFirstBusiness={handleCreateFirstBusiness}
+              onBackupNow={handleBackupNow}
+              onStartGoogleRestore={handleStartGoogleRestore}
+              onOpenAddCustomer={() =>
+                setCustomerModal({ open: true, editing: null })
+              }
+              onOpenCustomersSearch={handleOpenCustomersSearch}
+              onOpenCustomers={() => handleSelectTab('customers')}
+              onOpenSuppliers={() => handleSelectTab('suppliers')}
+              onOpenCalculator={() => handleSelectTab('calculator')}
+              onOpenWallet={() => handleSelectTab('wallet')}
+              onOpenLedger={(custId) => setLedgerCustomerId(custId)}
+              onQuickGotForCustomer={(custId) => setGotTargetCustomerId(custId)}
+            />
+          ) : activeTab === 'customers' ? (
+            <CustomersScreen
+              lang={lang}
+              business={activeBusiness}
+              customers={businessCustomers}
+              ledgerEntries={businessEntries}
+              focusSearchTrigger={focusSearchTrigger}
+              onOpenAddCustomer={(initialName) =>
+                setCustomerModal({
+                  open: true,
+                  editing: null,
+                  initialName,
+                })
+              }
+              onOpenLedger={(custId) => setLedgerCustomerId(custId)}
+              onOpenCalculator={() => handleSelectTab('calculator')}
+            />
+          ) : activeTab === 'suppliers' ? (
+            <SuppliersScreen
+              lang={lang}
+              business={activeBusiness}
+              suppliers={businessSuppliers}
+              supplierEntries={businessSupplierEntries}
+              onOpenAddSupplier={(initialName) =>
+                setSupplierModal({
+                  open: true,
+                  editing: null,
+                  initialName,
+                })
+              }
+              onOpenSupplierLedger={(supId) => setLedgerSupplierId(supId)}
+            />
+          ) : activeTab === 'calculator' ? (
+            <CalculatorScreen
+              lang={lang}
+              business={activeBusiness}
+              customers={businessCustomers}
+              ledgerEntries={businessEntries}
+              nextReceiptSeq={snapshot.settings.nextReceiptSeq}
+              initialCustomerId={calculatorCustomerId}
+              onBack={() => handleSelectTab(previousTab)}
+              onSaveEntries={handleSaveLedgerEntries}
+              onShowToast={showToast}
+            />
+          ) : activeTab === 'reports' ? (
+            <ReportsScreen
+              lang={lang}
+              business={activeBusiness}
+              customers={businessCustomers}
+              ledgerEntries={businessEntries}
+              suppliers={businessSuppliers}
+              supplierEntries={businessSupplierEntries}
+              onOpenLedger={(custId) => setLedgerCustomerId(custId)}
+              onOpenSupplierLedger={(supId) => setLedgerSupplierId(supId)}
+              onShowToast={showToast}
+            />
+          ) : (
+            <SettingsScreen
+              lang={lang}
+              snapshot={snapshot}
+              activeBusiness={activeBusiness}
+              storagePersisted={storagePersisted}
+              backupBusy={backupBusy}
+              onChangeLanguage={handleChangeLanguage}
+              onSaveSettings={handleSaveSettings}
+              onAddBusiness={() =>
+                setBusinessFormModal({ open: true, editing: null })
+              }
+              onEditBusiness={(biz) =>
+                setBusinessFormModal({ open: true, editing: biz })
+              }
+              onDeleteBusiness={handleDeleteBusiness}
+              onSelectBusiness={handleSelectBusiness}
+              onBackupNow={handleBackupNow}
+              onOpenDriveRestore={handleStartGoogleRestore}
+              onSwitchGoogleAccount={handleSwitchGoogleAccount}
+              onDisconnectGoogleAccount={handleDisconnectGoogleAccount}
+              onImportCsvData={handleImportCsvData}
+              onResetAllData={handleResetAllData}
+              onShowToast={showToast}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Fixed 5-Tab Bottom Navigation Bar (hidden on Customer & Supplier Ledger Pages) */}
+      {showBottomNav && (
+        <nav className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 fixed-bottom-nav bg-white border-t border-[#DDE5E1] px-safe shadow-[0_-2px_10px_rgba(15,31,26,0.05)]">
+          <div className="grid grid-cols-5 h-16">
+            {mobileNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectTab(item.id)}
+                  className={`flex flex-col items-center justify-center gap-1 min-h-[44px] px-1 transition ${
+                    active
+                      ? 'text-[#0B6B4F] font-bold'
+                      : 'text-[#4A5D56] font-medium'
+                  }`}
+                >
+                  <Icon className="w-5 h-5 shrink-0" />
+                  <span className="text-[11px] leading-none whitespace-nowrap truncate max-w-full">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* Business Switcher Modal */}
+      {activeBusiness && (
+        <BusinessSwitcherModal
+          open={businessSwitcherOpen}
+          lang={lang}
+          businesses={snapshot.businesses}
+          activeBusinessId={activeBusiness.id}
+          customers={snapshot.customers}
+          ledgerEntries={snapshot.ledgerEntries}
+          onSelectBusiness={handleSelectBusiness}
+          onAddBusinessClick={() =>
+            setBusinessFormModal({ open: true, editing: null })
+          }
+          onClose={() => setBusinessSwitcherOpen(false)}
+        />
+      )}
+
+      {/* Add / Edit Business Modal */}
+      <BusinessFormModal
+        open={businessFormModal.open}
+        lang={lang}
+        editingBusiness={businessFormModal.editing}
+        onSave={handleSaveBusiness}
+        onClose={() => setBusinessFormModal({ open: false, editing: null })}
+      />
+
+      {/* Global Add / Edit Customer Modal (ONLY Name is required) */}
+      {activeBusiness && (
+        <CustomerFormModal
+          open={customerModal.open}
+          lang={lang}
+          businessId={activeBusiness.id}
+          editingCustomer={customerModal.editing}
+          initialName={customerModal.initialName}
+          existingCustomers={businessCustomers}
+          onOpenExistingCustomer={(customerId) => {
+            setCustomerModal({ open: false, editing: null });
+            setLedgerCustomerId(customerId);
+          }}
+          onSave={handleSaveCustomer}
+          onClose={() => setCustomerModal({ open: false, editing: null })}
+        />
+      )}
+
+      {/* Global Add / Edit Supplier Modal */}
+      {activeBusiness && (
+        <SupplierFormModal
+          open={supplierModal.open}
+          lang={lang}
+          businessId={activeBusiness.id}
+          editingSupplier={supplierModal.editing}
+          initialName={supplierModal.initialName}
+          onSave={handleSaveSupplier}
+          onClose={() => setSupplierModal({ open: false, editing: null })}
+        />
+      )}
+
+      {/* Supplier Purchase / Payment Bottom Sheet */}
+      {activeBusiness && supplierEntryTarget && supplierEntryTargetSummary && (
+        <SupplierEntrySheet
+          open={supplierEntrySheet.open}
+          type={supplierEntrySheet.type}
+          lang={lang}
+          business={activeBusiness}
+          supplier={supplierEntryTarget}
+          currentPayable={supplierEntryTargetSummary.payable}
+          walletLinkEnabled={walletLinkEnabled}
+          walletAccounts={snapshot.walletAccounts}
+          defaultWalletAccountId={defaultBusinessWalletAccountId}
+          onSaveEntry={handleSaveSupplierEntry}
+          onClose={() =>
+            setSupplierEntrySheet((prev) => ({
+              ...prev,
+              open: false,
+              supplierId: null,
+            }))
+          }
+        />
+      )}
+
+      {/* DigiKhata Red "I GAVE" Bottom Sheet */}
+      {activeBusiness && gaveTargetCustomer && gaveTargetSummary && (
+        <IGaveSheet
+          open={Boolean(gaveTargetCustomer)}
+          lang={lang}
+          business={activeBusiness}
+          customer={gaveTargetCustomer}
+          currentBalance={gaveTargetSummary.balance}
+          existingSalesCount={gaveTargetSummary.salesCount}
+          nextReceiptSeq={snapshot.settings.nextReceiptSeq}
+          walletLinkEnabled={walletLinkEnabled}
+          walletAccounts={snapshot.walletAccounts}
+          defaultWalletAccountId={defaultBusinessWalletAccountId}
+          onSaveEntries={handleSaveLedgerEntries}
+          onClose={() => setGaveTargetCustomerId(null)}
+        />
+      )}
+
+      {/* DigiKhata Green "I GOT" Bottom Sheet */}
+      {activeBusiness && gotTargetCustomer && gotTargetSummary && (
+        <IGotSheet
+          open={Boolean(gotTargetCustomer)}
+          lang={lang}
+          business={activeBusiness}
+          customer={gotTargetCustomer}
+          currentBalance={gotTargetSummary.balance}
+          existingSalesCount={gotTargetSummary.salesCount}
+          firstDueDate={gotTargetSummary.firstDueDate}
+          nonAdvancePaidInCycle={gotTargetSummary.nonAdvancePaidInCycle}
+          nextReceiptSeq={snapshot.settings.nextReceiptSeq}
+          walletLinkEnabled={walletLinkEnabled}
+          walletAccounts={snapshot.walletAccounts}
+          defaultWalletAccountId={defaultBusinessWalletAccountId}
+          onSaveEntries={handleSaveLedgerEntries}
+          onClose={() => setGotTargetCustomerId(null)}
+        />
+      )}
+
+      {/* Bill / Receipt Share Modal (Previous balance / This sale / Payment received / Total due now) */}
+      <BillReceiptModal
+        bill={billPreview?.bill || null}
+        appLang={lang}
+        isFreshSave={Boolean(billPreview?.isFreshSave)}
+        onClose={() => setBillPreview(null)}
+      />
+
+      {/* Drive Restore Selection & Confirmation Modal */}
+      {driveBackupsList && selectedBackupToRestore && !encryptedRestorePrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-[#DDE5E1] p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#0F1F1A]">
+                {t.modals.restoreTitle}
+              </h3>
+              <button
+                type="button"
+                aria-label={t.close}
+                onClick={() => {
+                  setDriveBackupsList(null);
+                  setSelectedBackupToRestore(null);
+                }}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-sm space-y-1">
+              <p className="font-bold text-[#065F46]">{t.modals.latestFound}</p>
+              <p className="text-[#0F1F1A]">
+                {t.modals.dateLabel}{' '}
+                <strong>
+                  {formatDateTime(selectedBackupToRestore.createdTime, lang)}
+                </strong>
+              </p>
+              <p className="text-[#0F1F1A]">
+                {t.modals.sizeLabel}{' '}
+                <strong className="font-num">
+                  {formatBytes(selectedBackupToRestore.size)}
+                </strong>
+              </p>
+            </div>
+
+            {driveBackupsList.files.length > 1 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#4A5D56]">
+                  {t.modals.availableBackups(driveBackupsList.files.length)}
+                </p>
+                <div className="max-h-40 overflow-y-auto divide-y divide-[#EBF0EE] border border-[#DDE5E1] rounded-xl">
+                  {driveBackupsList.files.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setSelectedBackupToRestore(f)}
+                      className={`w-full px-3 py-2.5 text-start text-xs flex items-center justify-between ${
+                        selectedBackupToRestore.id === f.id
+                          ? 'bg-[#ECFDF5] font-bold text-[#0B6B4F]'
+                          : 'bg-white text-[#334155] hover:bg-[#F7F9F8]'
+                      }`}
+                    >
+                      <span>{formatDateTime(f.createdTime, lang)}</span>
+                      <span className="font-num">{formatBytes(f.size)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <p className="text-xs text-[#B45309]">{t.modals.overwriteWarning}</p>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={handleConfirmDriveRestore}
+                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] disabled:opacity-60"
+              >
+                {backupBusy ? t.modals.restoringBtn : t.modals.confirmRestoreBtn}
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => {
+                  setDriveBackupsList(null);
+                  setSelectedBackupToRestore(null);
+                }}
+                className="min-h-[48px] px-4 rounded-xl border border-[#CBD5E1] text-sm font-semibold text-[#334155]"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Encrypted Backup Password Unlock Modal */}
+      {encryptedRestorePrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            noValidate
+            onSubmit={handleDecryptAndRestore}
+            className="w-full max-w-md rounded-2xl bg-white border border-[#DDE5E1] p-6 shadow-xl space-y-4"
+          >
+            <h3 className="text-lg font-bold text-[#0F1F1A]">
+              {t.modals.decryptTitle}
+            </h3>
+            <p className="text-xs text-[#4A5D56] leading-6">{t.modals.decryptBody}</p>
+            <input
+              type="password"
+              autoFocus
+              value={decryptPassword}
+              onChange={(e) => setDecryptPassword(e.target.value)}
+              placeholder={t.modals.decryptPlaceholder}
+              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base"
+            />
+            {decryptError && (
+              <p className="text-sm font-semibold text-[#B91C1C]" role="alert">
+                {decryptError}
+              </p>
+            )}
+            <div className="flex items-center gap-3">
+              <button
+                type="submit"
+                disabled={backupBusy}
+                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] disabled:opacity-60"
+              >
+                {backupBusy ? t.modals.decryptingBtn : t.modals.decryptSubmitBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEncryptedRestorePrompt(null);
+                  setDecryptPassword('');
+                }}
+                className="min-h-[48px] px-4 rounded-xl border border-[#CBD5E1] text-sm font-semibold text-[#334155]"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Google Sign-In Failed -> Clear Explanation & One-Tap CSV Backup Fallback Modal */}
+      {driveFallbackModal && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] p-6 pb-safe-modal shadow-xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-[#B45309]">
+                <AlertTriangle className="w-5 h-5 shrink-0" />
+                <h3 className="text-base sm:text-lg font-bold text-[#0F1F1A]">
+                  {t.modals.driveFallbackTitle}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDriveFallbackModal(null)}
+                aria-label={t.close}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-3.5 text-sm text-[#991B1B] leading-relaxed">
+              {driveFallbackModal.message}
+            </div>
+
+            <p className="text-sm text-[#334155] leading-relaxed">
+              {t.modals.driveFallbackSuggestion}
+            </p>
+
+            {isIOS && (
+              <p className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3 text-xs text-[#92400E] leading-relaxed">
+                {t.modals.driveFallbackIosHint}
+              </p>
+            )}
+
+            <div className="space-y-2.5 pt-1">
+              {driveFallbackModal.action === 'backup' ? (
+                <button
+                  type="button"
+                  onClick={handleQuickCsvBackupFallback}
+                  className="w-full min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+                >
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  <span>{t.modals.driveFallbackCsvBtn}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDriveFallbackModal(null);
+                    handleSelectTab('settings');
+                  }}
+                  className="w-full min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+                >
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  <span>{t.modals.driveFallbackOpenSettingsBtn}</span>
+                </button>
+              )}
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const retryAction = driveFallbackModal.action;
+                    setDriveFallbackModal(null);
+                    if (retryAction === 'backup') {
+                      void handleBackupNow();
+                    } else {
+                      void handleStartGoogleRestore();
+                    }
+                  }}
+                  className="flex-1 min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white text-sm font-semibold text-[#0F1F1A] hover:bg-[#F7F9F8]"
+                >
+                  {t.modals.driveFallbackTryAgainBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDriveFallbackModal(null)}
+                  className="min-h-[44px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-sm font-semibold text-[#4A5D56] hover:bg-[#F7F9F8]"
+                >
+                  {t.close}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation before pruning >5 older Drive backups */}
+      <ConfirmModal
+        lang={lang}
+        open={Boolean(prunePrompt)}
+        title={t.modals.pruneTitle}
+        message={prunePrompt ? t.modals.pruneBody(prunePrompt.files.length) : ''}
+        confirmLabel={t.modals.pruneConfirmBtn}
+        cancelLabel={t.modals.pruneKeepBtn}
+        busy={backupBusy}
+        onConfirm={handleConfirmPruneOldBackups}
+        onCancel={() => setPrunePrompt(null)}
+      />
+    </div>
+  );
+}

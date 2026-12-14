@@ -1,0 +1,976 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Building2,
+  ChevronDown,
+  CloudDownload,
+  CloudUpload,
+  Edit3,
+  FileSpreadsheet,
+  Globe,
+  KeyRound,
+  Lock,
+  LogOut,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Share2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+  UserCheck,
+} from 'lucide-react';
+import { ConfirmModal } from '../components/ConfirmModal';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { PWAInstallButton } from '../components/PWAInstallButton';
+import { PrivacyModal } from '../components/PrivacyModal';
+import { isGoogleClientConfigured } from '../config';
+import { usePWAInstall } from '../hooks/usePWA';
+import { getTranslations } from '../i18n/translations';
+import { hasActiveDriveToken } from '../services/googleDrive';
+import type {
+  AppDataSnapshot,
+  AppSettings,
+  Business,
+  Language,
+  UrduFontStyle,
+} from '../types/models';
+import { hashPin } from '../utils/crypto';
+import {
+  type ParsedCsvBackup,
+  canShareCsvOnTouchDevice,
+  downloadCsvFile,
+  exportSnapshotToCsv,
+  parseCsvBackup,
+  shareCsvFile,
+} from '../utils/csv';
+import { formatDateTime, getTodayISO } from '../utils/formatters';
+import { readFileAsText, supportsFilePicker } from '../utils/platform';
+
+interface SettingsScreenProps {
+  lang: Language;
+  snapshot: AppDataSnapshot;
+  activeBusiness: Business | null;
+  storagePersisted: boolean | null;
+  backupBusy: boolean;
+  onChangeLanguage: (lang: Language) => void;
+  onSaveSettings: (next: AppSettings) => Promise<void>;
+  onAddBusiness: () => void;
+  onEditBusiness: (business: Business) => void;
+  onDeleteBusiness: (businessId: string) => Promise<void>;
+  onSelectBusiness: (businessId: string) => void;
+  onBackupNow: () => void;
+  onOpenDriveRestore: () => void;
+  onSwitchGoogleAccount: () => void;
+  onDisconnectGoogleAccount: () => Promise<void>;
+  onImportCsvData: (data: ParsedCsvBackup) => Promise<void>;
+  onResetAllData: () => Promise<void>;
+  onShowToast: (msg: string, isError?: boolean) => void;
+}
+
+type SettingsSectionKey = 'backup' | 'security' | 'app' | 'danger';
+
+// Remember which accordion sections are open in memory only (never persisted to storage)
+let rememberedOpenSections: Record<SettingsSectionKey, boolean> = {
+  backup: true,
+  security: false,
+  app: false,
+  danger: false,
+};
+
+export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+  lang,
+  snapshot,
+  activeBusiness,
+  storagePersisted,
+  backupBusy,
+  onChangeLanguage,
+  onSaveSettings,
+  onAddBusiness,
+  onEditBusiness,
+  onDeleteBusiness,
+  onSelectBusiness,
+  onBackupNow,
+  onOpenDriveRestore,
+  onSwitchGoogleAccount,
+  onDisconnectGoogleAccount,
+  onImportCsvData,
+  onResetAllData,
+  onShowToast,
+}) => {
+  const t = getTranslations(lang);
+  const ts = t.settings;
+  const tb = t.business;
+  const { settings } = snapshot;
+
+  const [pinInput, setPinInput] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+
+  const [backupPassInput, setBackupPassInput] = useState('');
+  const [backupPassConfirm, setBackupPassConfirm] = useState('');
+
+  const [businessToDelete, setBusinessToDelete] = useState<Business | null>(null);
+  const [deletingBiz, setDeletingBiz] = useState(false);
+
+  const [resetStep, setResetStep] = useState<0 | 1 | 2>(0);
+  const [resettingData, setResettingData] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+
+  const csvInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingCsvImport, setPendingCsvImport] = useState<ParsedCsvBackup | null>(null);
+  const [importingCsv, setImportingCsv] = useState(false);
+
+  const [openSections, setOpenSections] = useState<Record<SettingsSectionKey, boolean>>(
+    () => ({ ...rememberedOpenSections })
+  );
+
+  const toggleSection = (key: SettingsSectionKey) => {
+    setOpenSections((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      rememberedOpenSections = next;
+      return next;
+    });
+  };
+
+  const { isIOS, isInstalled } = usePWAInstall();
+  const isRunningInstalled =
+    isInstalled ||
+    (typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(display-mode: standalone)').matches) ||
+    (typeof navigator !== 'undefined' &&
+      (navigator as unknown as { standalone?: boolean }).standalone === true);
+
+  const canPickFile = supportsFilePicker();
+  const [canShareCsv, setCanShareCsv] = useState<boolean>(() => canShareCsvOnTouchDevice());
+  const clientConfigured = isGoogleClientConfigured();
+  const hasConnectedGoogleAccount = Boolean(
+    settings.googleAccountEmail || settings.googleAccountName || hasActiveDriveToken()
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    const update = () => setCanShareCsv(canShareCsvOnTouchDevice());
+    update();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', update);
+      return () => mq.removeEventListener('change', update);
+    }
+    return undefined;
+  }, []);
+
+  const handleConfirmResetAllData = async () => {
+    setResettingData(true);
+    try {
+      await onResetAllData();
+      setResetStep(0);
+    } finally {
+      setResettingData(false);
+    }
+  };
+
+  const handleConfirmDeleteBusiness = async () => {
+    if (!businessToDelete) return;
+    setDeletingBiz(true);
+    try {
+      await onDeleteBusiness(businessToDelete.id);
+      setBusinessToDelete(null);
+    } finally {
+      setDeletingBiz(false);
+    }
+  };
+
+  const handleSetPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(pinInput)) {
+      onShowToast(t.toasts.pinMustBe4, true);
+      return;
+    }
+    if (pinInput !== pinConfirm) {
+      onShowToast(t.toasts.pinMismatch, true);
+      return;
+    }
+    const { hash, salt } = await hashPin(pinInput);
+    await onSaveSettings({
+      ...settings,
+      pinEnabled: true,
+      pinHash: hash,
+      pinSalt: salt,
+    });
+    setPinInput('');
+    setPinConfirm('');
+    onShowToast(t.toasts.pinEnabled);
+  };
+
+  const handleDisablePin = async () => {
+    await onSaveSettings({
+      ...settings,
+      pinEnabled: false,
+      pinHash: undefined,
+      pinSalt: undefined,
+    });
+    onShowToast(t.toasts.pinDisabled);
+  };
+
+  const handleSetBackupPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (backupPassInput.trim().length < 4) {
+      onShowToast(t.toasts.passMin4, true);
+      return;
+    }
+    if (backupPassInput !== backupPassConfirm) {
+      onShowToast(t.toasts.passMismatch, true);
+      return;
+    }
+    await onSaveSettings({
+      ...settings,
+      backupPasswordEnabled: true,
+      backupPassword: backupPassInput,
+    });
+    setBackupPassInput('');
+    setBackupPassConfirm('');
+    onShowToast(t.toasts.passSaved);
+  };
+
+  const handleRemoveBackupPassword = async () => {
+    await onSaveSettings({
+      ...settings,
+      backupPasswordEnabled: false,
+      backupPassword: undefined,
+    });
+    onShowToast(t.toasts.passRemoved);
+  };
+
+  const handleExportCsv = () => {
+    const csv = exportSnapshotToCsv(snapshot);
+    const filename = `qistkhata-backup-${getTodayISO()}.csv`;
+    downloadCsvFile(csv, filename);
+    onShowToast(t.toasts.csvExported);
+  };
+
+  const handleShareCsv = async () => {
+    const csv = exportSnapshotToCsv(snapshot);
+    const filename = `qistkhata-backup-${getTodayISO()}.csv`;
+    const outcome = await shareCsvFile(
+      csv,
+      filename,
+      activeBusiness?.name || settings.shopName
+    );
+    if (outcome === 'shared') {
+      onShowToast(t.toasts.csvShared);
+    }
+  };
+
+  const handleCsvFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await readFileAsText(file);
+      const parsed = parseCsvBackup(
+        text,
+        lang,
+        activeBusiness?.name || settings.shopName
+      );
+      setPendingCsvImport(parsed);
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : t.toasts.csvReadError,
+        true
+      );
+    }
+  };
+
+  const confirmCsvImport = async () => {
+    if (!pendingCsvImport) return;
+    setImportingCsv(true);
+    try {
+      await onImportCsvData(pendingCsvImport);
+      setPendingCsvImport(null);
+    } finally {
+      setImportingCsv(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold text-[#0F1F1A]">{ts.title}</h1>
+        <p className="text-xs text-[#4A5D56]">{ts.subtitle}</p>
+      </div>
+
+      {/* SECTION 1: BACKUP (open by default) — Google Drive Backup, Backup Password, Excel (CSV) Backup */}
+      <div className="rounded-2xl bg-white border border-[#DDE5E1] overflow-hidden shadow-2xs">
+        <button
+          type="button"
+          aria-expanded={openSections.backup}
+          onClick={() => toggleSection('backup')}
+          className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9F8] transition"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <CloudUpload className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+            <span className="text-base font-bold text-[#0F1F1A] truncate">
+              {ts.sectionBackup}
+            </span>
+          </span>
+          <ChevronDown
+            className={`w-5 h-5 text-[#4A5D56] shrink-0 transition-transform ${
+              openSections.backup ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        {openSections.backup && (
+          <div className="border-t border-[#EBF0EE] bg-[#F7F9F8]/60 p-3.5 sm:p-4 space-y-4">
+            {/* Google Drive Backup & Restore */}
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <CloudUpload className="w-5 h-5 text-[#0B6B4F]" />
+                  <h2 className="text-base font-bold text-[#0F1F1A]">{ts.driveTitle}</h2>
+                </div>
+                {hasConnectedGoogleAccount && clientConfigured && (
+                  <button
+                    type="button"
+                    disabled={backupBusy || !clientConfigured}
+                    onClick={onDisconnectGoogleAccount}
+                    className="text-xs font-semibold text-[#4A5D56] hover:text-[#B91C1C] inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>{ts.signOutBtn}</span>
+                  </button>
+                )}
+              </div>
+
+              <p className="text-xs text-[#4A5D56] leading-6">{ts.driveDesc}</p>
+
+              {/* Connected Google Account Status Card */}
+              <div
+                className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                  settings.googleAccountEmail || settings.googleAccountName
+                    ? 'border-[#A7F3D0] bg-[#ECFDF5]/70'
+                    : 'border-[#DDE5E1] bg-[#F7F9F8]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <UserCheck
+                    className={`w-4 h-4 shrink-0 ${
+                      settings.googleAccountEmail || settings.googleAccountName
+                        ? 'text-[#0B6B4F]'
+                        : 'text-[#64748B]'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-[#4A5D56]">
+                      {ts.connectedAccountLabel}
+                    </p>
+                    {settings.googleAccountEmail || settings.googleAccountName ? (
+                      <div className="mt-0.5">
+                        {settings.googleAccountName && (
+                          <p className="text-sm font-bold text-[#0F1F1A] truncate">
+                            <bdi className="bidi-plain">{settings.googleAccountName}</bdi>
+                          </p>
+                        )}
+                        {settings.googleAccountEmail && (
+                          <p className="text-xs font-semibold text-[#0B6B4F] truncate" dir="ltr">
+                            {settings.googleAccountEmail}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs font-medium text-[#64748B] mt-0.5">
+                        {ts.notConnectedAccount}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {clientConfigured && (
+                  <button
+                    type="button"
+                    disabled={backupBusy}
+                    onClick={onSwitchGoogleAccount}
+                    className="min-h-[36px] px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-bold text-[#0F1F1A] hover:bg-[#F7F9F8] inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#0B6B4F] shrink-0" />
+                    <span>{ts.switchAccountBtn}</span>
+                  </button>
+                )}
+              </div>
+
+              {isIOS && !isRunningInstalled && (
+                <div className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3.5 flex items-start gap-2.5 text-xs text-[#92400E] leading-6">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
+                  <div>
+                    <p className="font-bold text-[#78350F]">{ts.iosStorageWarningTitle}</p>
+                    <p className="mt-0.5">{ts.iosStorageWarningBody}</p>
+                  </div>
+                </div>
+              )}
+
+              {isIOS && isRunningInstalled && (
+                <div className="rounded-xl border border-[#CBD5E1] bg-[#F7F9F8] p-3 text-xs text-[#4A5D56] leading-6">
+                  {ts.iosStandaloneDriveNote}
+                </div>
+              )}
+
+              {!clientConfigured && (
+                <div className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E] leading-6">
+                  {ts.clientIdMissingNote}
+                </div>
+              )}
+
+              <div className="rounded-xl bg-[#F7F9F8] p-3.5 text-sm space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#4A5D56]">{ts.lastBackupLabel}</span>
+                  <span className="font-semibold text-[#0F1F1A] text-end">
+                    {formatDateTime(settings.lastBackupAt, lang)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#4A5D56]">{ts.entriesSinceLabel}</span>
+                  <span className="font-bold font-num text-[#0F1F1A]">
+                    {settings.entriesSinceLastBackup}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#4A5D56]">{ts.persistentStorageLabel}</span>
+                  <span className="font-semibold text-[#0B6B4F] text-end">
+                    {storagePersisted === true
+                      ? ts.storageGranted
+                      : storagePersisted === false
+                        ? ts.storageStandard
+                        : ts.storageUnsupported}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={backupBusy || !clientConfigured}
+                  onClick={onBackupNow}
+                  className="min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <CloudUpload className="w-4 h-4 shrink-0" />
+                  <span>{backupBusy ? t.dashboard.backupRunning : ts.backupNowBtn}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={backupBusy || !clientConfigured}
+                  onClick={onOpenDriveRestore}
+                  className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] font-bold text-sm hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <CloudDownload className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                  <span>{ts.restoreDriveBtn}</span>
+                </button>
+              </div>
+
+              <label className="flex items-center justify-between gap-3 pt-2 border-t border-[#EBF0EE] cursor-pointer">
+                <span className="text-sm font-medium text-[#0F1F1A]">{ts.remind20Label}</span>
+                <input
+                  type="checkbox"
+                  checked={settings.remindEvery20Entries}
+                  onChange={(e) =>
+                    onSaveSettings({ ...settings, remindEvery20Entries: e.target.checked })
+                  }
+                  className="w-5 h-5 accent-[#0B6B4F] shrink-0"
+                />
+              </label>
+            </section>
+
+            {/* Backup Encryption Password */}
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-[#0B6B4F]" />
+                <h2 className="text-base font-bold text-[#0F1F1A]">{ts.encryptionTitle}</h2>
+              </div>
+
+              <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-3.5 flex items-start gap-2.5 text-xs text-[#991B1B] leading-6">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B91C1C]" />
+                <p>{ts.encryptionWarning}</p>
+              </div>
+
+              {settings.backupPasswordEnabled ? (
+                <div className="space-y-3">
+                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 text-sm font-semibold text-[#065F46] flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 shrink-0" />
+                    <span>{ts.encryptionActive}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemoveBackupPassword}
+                    className="min-h-[44px] w-full rounded-xl border border-[#FCA5A5] bg-white text-[#B91C1C] font-semibold text-sm hover:bg-[#FEF2F2]"
+                  >
+                    {ts.removePasswordBtn}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSetBackupPassword} className="space-y-3">
+                  <input
+                    type="password"
+                    value={backupPassInput}
+                    onChange={(e) => setBackupPassInput(e.target.value)}
+                    placeholder={ts.newPasswordPlaceholder}
+                    className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base"
+                  />
+                  <input
+                    type="password"
+                    value={backupPassConfirm}
+                    onChange={(e) => setBackupPassConfirm(e.target.value)}
+                    placeholder={ts.confirmPasswordPlaceholder}
+                    className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full min-h-[46px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D]"
+                  >
+                    {ts.savePasswordBtn}
+                  </button>
+                </form>
+              )}
+            </section>
+
+            {/* Excel CSV Backup */}
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="w-5 h-5 text-[#0B6B4F]" />
+                <h2 className="text-base font-bold text-[#0F1F1A]">{ts.csvTitle}</h2>
+              </div>
+              <p className="text-xs text-[#4A5D56] leading-6">{ts.csvDesc}</p>
+              <p className="text-xs text-[#0B6B4F] leading-5">{ts.exportCsvShareHint}</p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+                >
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  <span>{ts.exportCsvBtn}</span>
+                </button>
+
+                {canShareCsv && (
+                  <button
+                    type="button"
+                    onClick={handleShareCsv}
+                    className="min-h-[48px] rounded-xl border border-[#0B6B4F] bg-[#E8F5EF] text-[#0B6B4F] font-bold text-sm hover:bg-[#D4EDE2] inline-flex items-center justify-center gap-2"
+                  >
+                    <Share2 className="w-4 h-4 shrink-0" />
+                    <span>{ts.shareCsvBtn}</span>
+                  </button>
+                )}
+
+                {canPickFile && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => csvInputRef.current?.click()}
+                      className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] font-bold text-sm hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-2"
+                    >
+                      <Upload className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                      <span>{ts.importCsvBtn}</span>
+                    </button>
+                    <input
+                      ref={csvInputRef}
+                      type="file"
+                      accept=".csv,text/csv,text/plain"
+                      onChange={handleCsvFileSelected}
+                      className="hidden"
+                    />
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+
+      {/* SECTION 2: SECURITY (closed by default) — 4-Digit App PIN Lock */}
+      <div className="rounded-2xl bg-white border border-[#DDE5E1] overflow-hidden shadow-2xs">
+        <button
+          type="button"
+          aria-expanded={openSections.security}
+          onClick={() => toggleSection('security')}
+          className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9F8] transition"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <Lock className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+            <span className="text-base font-bold text-[#0F1F1A] truncate">
+              {ts.sectionSecurity}
+            </span>
+          </span>
+          <ChevronDown
+            className={`w-5 h-5 text-[#4A5D56] shrink-0 transition-transform ${
+              openSections.security ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        {openSections.security && (
+          <div className="border-t border-[#EBF0EE] bg-[#F7F9F8]/60 p-3.5 sm:p-4">
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Lock className="w-5 h-5 text-[#0B6B4F]" />
+                <h2 className="text-base font-bold text-[#0F1F1A]">{ts.pinTitle}</h2>
+              </div>
+              <p className="text-xs text-[#4A5D56]">{ts.pinDesc}</p>
+
+              {settings.pinEnabled ? (
+                <div className="space-y-3">
+                  <p className="text-sm font-semibold text-[#0B6B4F]">{ts.pinActiveText}</p>
+                  <button
+                    type="button"
+                    onClick={handleDisablePin}
+                    className="w-full min-h-[46px] rounded-xl border border-[#FCA5A5] bg-white text-[#B91C1C] font-bold text-sm hover:bg-[#FEF2F2]"
+                  >
+                    {ts.disablePinBtn}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSetPin} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3" dir="ltr">
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={pinInput}
+                      onChange={(e) =>
+                        setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                      placeholder={ts.pinPlaceholder}
+                      className="min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-center font-num text-base tracking-widest"
+                    />
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={pinConfirm}
+                      onChange={(e) =>
+                        setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                      placeholder={ts.pinConfirmPlaceholder}
+                      className="min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-center font-num text-base tracking-widest"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full min-h-[46px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D]"
+                  >
+                    {ts.enablePinBtn}
+                  </button>
+                </form>
+              )}
+            </section>
+          </div>
+        )}
+      </div>
+
+      {/* SECTION 3: APP (closed by default) — Businesses, Language & Urdu Font, Privacy (+ PWA Install if not already installed) */}
+      <div className="rounded-2xl bg-white border border-[#DDE5E1] overflow-hidden shadow-2xs">
+        <button
+          type="button"
+          aria-expanded={openSections.app}
+          onClick={() => toggleSection('app')}
+          className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9F8] transition"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <SlidersHorizontal className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+            <span className="text-base font-bold text-[#0F1F1A] truncate">
+              {ts.sectionApp}
+            </span>
+          </span>
+          <ChevronDown
+            className={`w-5 h-5 text-[#4A5D56] shrink-0 transition-transform ${
+              openSections.app ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        {openSections.app && (
+          <div className="border-t border-[#EBF0EE] bg-[#F7F9F8]/60 p-3.5 sm:p-4 space-y-4">
+            {/* Multiple Businesses Management Card */}
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-[#0B6B4F]" />
+                  <h2 className="text-base font-bold text-[#0F1F1A]">{tb.manageTitle}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={onAddBusiness}
+                  className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-[#0B6B4F] text-white text-xs sm:text-sm font-bold hover:bg-[#08543D] inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>{tb.addNewBusinessBtn}</span>
+                </button>
+              </div>
+
+              <p className="text-xs text-[#4A5D56] leading-6">{tb.manageDesc}</p>
+
+              <div className="divide-y divide-[#EBF0EE] border border-[#DDE5E1] rounded-xl overflow-hidden">
+                {snapshot.businesses.map((biz) => {
+                  const isActive = biz.id === activeBusiness?.id;
+                  const custCount = snapshot.customers.filter(
+                    (c) => c.businessId === biz.id
+                  ).length;
+
+                  return (
+                    <div
+                      key={biz.id}
+                      className={`p-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                        isActive ? 'bg-[#ECFDF5]/60' : 'bg-white'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectBusiness(biz.id)}
+                        className="text-start min-w-0 flex-1"
+                      >
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                          <span className="text-sm sm:text-base font-bold text-[#0F1F1A] break-words min-w-0">
+                            <bdi className="bidi-plain">{biz.name}</bdi>
+                          </span>
+                          {isActive && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0B6B4F]/10 text-xs font-bold text-[#0B6B4F] whitespace-nowrap shrink-0">
+                              {tb.activeBadge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#4A5D56] mt-0.5">
+                          {tb.customersCount(custCount)}
+                          {biz.phone ? ` · ${biz.phone}` : ''}
+                        </p>
+                      </button>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onEditBusiness(biz)}
+                          className="min-h-[40px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-xs font-bold text-[#0F1F1A] hover:bg-[#F7F9F8] inline-flex items-center gap-1"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                          <span>{tb.renameBtn}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (snapshot.businesses.length <= 1) {
+                              onShowToast(tb.cannotDeleteLast, true);
+                              return;
+                            }
+                            setBusinessToDelete(biz);
+                          }}
+                          className="min-h-[40px] px-3 rounded-xl border border-[#FCA5A5] bg-white text-xs font-bold text-[#B91C1C] hover:bg-[#FEF2F2] inline-flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>{tb.deleteBtn}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Dedicated Language & Urdu Font Card */}
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Globe className="w-5 h-5 text-[#0B6B4F]" />
+                  <h2 className="text-base font-bold text-[#0F1F1A]">{ts.languageTitle}</h2>
+                </div>
+                <p className="text-xs text-[#4A5D56] leading-6">{ts.languageDesc}</p>
+                <LanguageSwitcher value={lang} onChange={onChangeLanguage} variant="full" />
+              </div>
+
+              <div className="pt-4 border-t border-[#EBF0EE] space-y-2.5">
+                <div>
+                  <h3 className="text-sm font-bold text-[#0F1F1A]">{ts.urduFontTitle}</h3>
+                  <p className="text-xs text-[#4A5D56] mt-0.5 leading-relaxed">
+                    {ts.urduFontDesc}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      ['nastaliq', ts.urduFontNastaliq],
+                      ['simple', ts.urduFontSimple],
+                    ] as Array<[UrduFontStyle, string]>
+                  ).map(([fontMode, label]) => {
+                    const active = (settings.urduFont || 'nastaliq') === fontMode;
+                    return (
+                      <button
+                        key={fontMode}
+                        type="button"
+                        onClick={() => onSaveSettings({ ...settings, urduFont: fontMode })}
+                        aria-pressed={active}
+                        className={`min-h-[48px] px-3 py-2 rounded-xl border text-sm font-bold transition text-center leading-snug ${
+                          active
+                            ? 'bg-[#0B6B4F] text-white border-[#0B6B4F]'
+                            : 'bg-white text-[#0F1F1A] border-[#CBD5E1] hover:bg-[#F7F9F8]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+
+            {/* Privacy Page */}
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-3.5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[#0B6B4F]" />
+                <h2 className="text-base font-bold text-[#0F1F1A]">{t.privacy.cardTitle}</h2>
+              </div>
+              <p className="text-xs text-[#4A5D56] leading-6">{t.privacy.cardDesc}</p>
+              <button
+                type="button"
+                onClick={() => setPrivacyOpen(true)}
+                className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] font-bold text-sm hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                <span>{t.privacy.openBtn}</span>
+              </button>
+            </section>
+
+            {/* PWA Install — hidden automatically when already running installed / standalone */}
+            {!isRunningInstalled && (
+              <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+                <h2 className="text-base font-bold text-[#0F1F1A]">{ts.pwaTitle}</h2>
+                <p className="text-xs text-[#4A5D56] leading-6">{ts.pwaDesc}</p>
+                <PWAInstallButton lang={lang} variant="card" />
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* SECTION 4: DANGER ZONE (red, closed by default, always at the bottom) */}
+      <div className="rounded-2xl bg-white border border-[#FECACA] overflow-hidden shadow-2xs">
+        <button
+          type="button"
+          aria-expanded={openSections.danger}
+          onClick={() => toggleSection('danger')}
+          className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-start bg-[#FEF2F2]/70 hover:bg-[#FEE2E2]/70 transition"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <AlertTriangle className="w-5 h-5 text-[#B91C1C] shrink-0" />
+            <span className="text-base font-bold text-[#991B1B] truncate">
+              {ts.sectionDangerZone}
+            </span>
+          </span>
+          <ChevronDown
+            className={`w-5 h-5 text-[#B91C1C] shrink-0 transition-transform ${
+              openSections.danger ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        {openSections.danger && (
+          <div className="border-t border-[#FECACA] bg-[#FEF2F2]/30 p-3.5 sm:p-4">
+            <section className="rounded-2xl bg-white border border-[#FECACA] p-4 sm:p-5 space-y-3.5">
+              <div className="flex items-center gap-2">
+                <RotateCcw className="w-5 h-5 text-[#B91C1C]" />
+                <h2 className="text-base font-bold text-[#991B1B]">{ts.resetTitle}</h2>
+              </div>
+              <p className="text-xs text-[#4A5D56] leading-6">{ts.resetDesc}</p>
+              <button
+                type="button"
+                onClick={() => setResetStep(1)}
+                className="w-full sm:w-auto min-h-[46px] px-5 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] font-bold text-sm hover:bg-[#FEE2E2] inline-flex items-center justify-center gap-2"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>{ts.resetBtn}</span>
+              </button>
+            </section>
+          </div>
+        )}
+      </div>
+
+      {/* Confirm Delete Business */}
+      <ConfirmModal
+        lang={lang}
+        open={Boolean(businessToDelete)}
+        title={tb.deleteTitle}
+        message={
+          businessToDelete
+            ? tb.deleteMessage(
+                businessToDelete.name,
+                snapshot.customers.filter((c) => c.businessId === businessToDelete.id).length
+              )
+            : ''
+        }
+        confirmLabel={tb.deleteConfirmBtn}
+        danger
+        busy={deletingBiz}
+        onConfirm={handleConfirmDeleteBusiness}
+        onCancel={() => setBusinessToDelete(null)}
+      />
+
+      {/* Confirm CSV Restore */}
+      <ConfirmModal
+        lang={lang}
+        open={Boolean(pendingCsvImport)}
+        title={ts.csvConfirmTitle}
+        message={
+          pendingCsvImport
+            ? ts.csvConfirmBody(
+                pendingCsvImport.businesses.length,
+                pendingCsvImport.customers.length,
+                pendingCsvImport.ledgerEntries.length
+              )
+            : ''
+        }
+        confirmLabel={ts.csvConfirmBtn}
+        busy={importingCsv}
+        onConfirm={confirmCsvImport}
+        onCancel={() => setPendingCsvImport(null)}
+      />
+
+      {/* Start Fresh / Reset All Data — Double Confirmation Step 1 */}
+      <ConfirmModal
+        lang={lang}
+        open={resetStep === 1}
+        title={ts.resetStep1Title}
+        message={ts.resetStep1Body(
+          snapshot.businesses.length,
+          snapshot.customers.length,
+          snapshot.suppliers.length
+        )}
+        confirmLabel={ts.resetStep1ContinueBtn}
+        danger
+        onConfirm={() => setResetStep(2)}
+        onCancel={() => setResetStep(0)}
+      />
+
+      {/* Start Fresh / Reset All Data — Double Confirmation Step 2 (must type RESET) */}
+      <ConfirmModal
+        lang={lang}
+        open={resetStep === 2}
+        title={ts.resetStep2Title}
+        message={ts.resetStep2Body}
+        confirmLabel={ts.resetStep2ConfirmBtn}
+        danger
+        busy={resettingData}
+        requireConfirmWord="RESET"
+        confirmWordPrompt={ts.resetStep2TypePrompt}
+        confirmWordPlaceholder={ts.resetStep2Placeholder}
+        onConfirm={handleConfirmResetAllData}
+        onCancel={() => setResetStep(0)}
+      />
+      {/* Privacy Full-Screen Sheet */}
+      <PrivacyModal
+        open={privacyOpen}
+        lang={lang}
+        onClose={() => setPrivacyOpen(false)}
+      />
+    </div>
+  );
+};

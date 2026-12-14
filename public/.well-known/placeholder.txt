@@ -1,0 +1,1 @@
+This folder is published to GitHub Pages (.well-known/) and will hold assetlinks.json when needed.

@@ -1,0 +1,1139 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Edit3,
+  FileText,
+  MessageCircle,
+  MessageSquare,
+  Pencil,
+  Phone,
+  Receipt,
+  Share2,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { CalcAmountBox } from '../components/CalcAmountBox';
+import { ConfirmModal } from '../components/ConfirmModal';
+import { DigiCalculatorKeypad, type DigiKeypadKey } from '../components/DigiCalculatorKeypad';
+import { EntryDetailsModal } from '../components/EntryDetailsModal';
+import { getLanguageDir, getTranslations } from '../i18n/translations';
+import type { Business, Customer, Language, LedgerEntry } from '../types/models';
+import {
+  appendCalcKey,
+  evaluateCalcExpression,
+  formatEvaluatedFieldValue,
+} from '../utils/calcExpression';
+import {
+  type BillSummaryParams,
+  type ComputedLedgerEntry,
+  buildSmsUrl,
+  buildWhatsAppReminderMessage,
+  buildWhatsAppUrl,
+  calculateBalancePlan,
+  computeCustomerLedger,
+  formatDate,
+  formatItemLine,
+  formatItemsSummary,
+  formatPKR,
+  getCustomerWhatsAppPhone,
+  toAsciiDigits,
+  useLocalTodayISO,
+} from '../utils/formatters';
+import { supportsPrint } from '../utils/platform';
+import {
+  ensureUrduFontsLoaded,
+  generateLedgerStatementImage,
+  shareOrDownloadImage,
+} from '../utils/receiptGenerator';
+
+interface CustomerLedgerScreenProps {
+  lang: Language;
+  business: Business;
+  customer: Customer;
+  ledgerEntries: LedgerEntry[];
+  onBack: () => void;
+  onOpenEditCustomer: (customer: Customer) => void;
+  onUpdateCustomerPlan: (
+    customer: Customer,
+    monthlyInstallment: number | undefined,
+    nextDueDate: string | undefined
+  ) => Promise<void>;
+  onOpenGave: () => void;
+  onOpenGot: () => void;
+  onOpenBillPreview: (bill: BillSummaryParams) => void;
+  onUpdateEntry: (entry: LedgerEntry) => Promise<void>;
+  onDeleteEntry: (entryIds: string[]) => Promise<void>;
+  onDeleteCustomer: (customerId: string) => Promise<void>;
+  onShowToast: (msg: string, isError?: boolean) => void;
+}
+
+export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
+  lang,
+  business,
+  customer,
+  ledgerEntries,
+  onBack,
+  onOpenEditCustomer,
+  onUpdateCustomerPlan,
+  onOpenGave,
+  onOpenGot,
+  onOpenBillPreview,
+  onUpdateEntry,
+  onDeleteEntry,
+  onDeleteCustomer,
+  onShowToast,
+}) => {
+  const t = getTranslations(lang);
+  const tl = t.ledger;
+  const isRtl = getLanguageDir(lang) === 'rtl';
+  const today = useLocalTodayISO();
+
+  const [sharingImage, setSharingImage] = useState(false);
+  const [confirmDeleteCust, setConfirmDeleteCust] = useState(false);
+  const [deletingCust, setDeletingCust] = useState(false);
+  const [entryToDelete, setEntryToDelete] = useState<ComputedLedgerEntry | null>(null);
+  const [deletingEntry, setDeletingEntry] = useState(false);
+  const [detailsEntry, setDetailsEntry] = useState<ComputedLedgerEntry | null>(null);
+
+  // Edit Entry modal state
+  const [editingEntry, setEditingEntry] = useState<ComputedLedgerEntry | null>(null);
+  const [editAmountStr, setEditAmountStr] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editError, setEditError] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Installment Plan / Set Due Date modal
+  const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [planMonthlyStr, setPlanMonthlyStr] = useState('');
+  const [planDueDate, setPlanDueDate] = useState('');
+  const [savingPlan, setSavingPlan] = useState(false);
+
+  const summary = useMemo(
+    () => computeCustomerLedger(customer, ledgerEntries, today),
+    [customer, ledgerEntries, today]
+  );
+
+  const activePlan = useMemo(
+    () =>
+      summary.receivable > 0 && customer.monthlyInstallment && customer.monthlyInstallment > 0
+        ? calculateBalancePlan(summary.receivable, customer.monthlyInstallment)
+        : null,
+    [summary.receivable, customer.monthlyInstallment]
+  );
+
+  // Build direct synchronous WhatsApp & SMS links (ALWAYS clickable, even when phone is empty!)
+  const waPhone = getCustomerWhatsAppPhone(customer);
+  const reminderText = buildWhatsAppReminderMessage(
+    {
+      phone: waPhone,
+      customerName: customer.name,
+      totalBalance: summary.receivable,
+      monthlyInstallment: customer.monthlyInstallment,
+      nextDueDate: summary.computedNextDueDate,
+      shopName: business.name,
+      shopPhone: business.phone,
+      isOverdue: summary.isOverdue,
+    },
+    lang
+  );
+  const directWaHref = buildWhatsAppUrl(waPhone, reminderText);
+  const directSmsHref = buildSmsUrl(customer.phone, reminderText);
+  const cleanCallPhone = toAsciiDigits(customer.phone || '').replace(/[^\d+]/g, '');
+
+  const evalRupees = (raw: string): number => {
+    const res = evaluateCalcExpression(raw);
+    return res.valid && res.value !== null ? Math.max(0, Math.round(res.value)) : 0;
+  };
+
+  const applyCalcKeyToSetter = (
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    key: DigiKeypadKey
+  ) => {
+    if (key === 'M+' || key === 'M-') return;
+    if (key === '=' || key === 'ENTER') {
+      setter((prev) => {
+        if (!prev) return prev;
+        const res = evaluateCalcExpression(prev);
+        if (!res.valid || res.value === null) return prev;
+        return formatEvaluatedFieldValue(res.value, 'money');
+      });
+      return;
+    }
+    if (key === 'AC') {
+      setter('');
+      return;
+    }
+    if (key === 'BACKSPACE') {
+      setter((prev) => prev.slice(0, -1));
+      return;
+    }
+    setter((prev) => appendCalcKey(prev, key));
+  };
+
+  const openPlanEditor = () => {
+    setPlanMonthlyStr(
+      customer.monthlyInstallment && customer.monthlyInstallment > 0
+        ? String(Math.round(customer.monthlyInstallment))
+        : ''
+    );
+    setPlanDueDate(summary.computedNextDueDate || customer.nextDueDate || '');
+    setPlanModalOpen(true);
+  };
+
+  const handleSavePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPlan(true);
+    try {
+      const monthlyVal = evalRupees(planMonthlyStr);
+      await onUpdateCustomerPlan(
+        customer,
+        monthlyVal > 0 ? monthlyVal : undefined,
+        planDueDate.trim() || undefined
+      );
+      setPlanModalOpen(false);
+    } finally {
+      setSavingPlan(false);
+    }
+  };
+
+  const handleShareStatementImage = async () => {
+    setSharingImage(true);
+    try {
+      const img = await generateLedgerStatementImage({
+        lang,
+        shopName: business.name,
+        shopPhone: business.phone,
+        shopAddress: business.address,
+        customer: {
+          ...customer,
+          nextDueDate: summary.computedNextDueDate,
+        },
+        entriesAsc: summary.entriesAsc,
+        totalBalance: summary.balance,
+      });
+      const outcome = await shareOrDownloadImage(
+        img.blob,
+        `khata-${customer.name.replace(/\s+/g, '-')}-${today}.png`,
+        `${business.name} - ${customer.name}`
+      );
+      if (outcome === 'shared') onShowToast(tl.feedbackShared);
+      else if (outcome === 'downloaded') onShowToast(tl.feedbackDownloaded);
+    } finally {
+      setSharingImage(false);
+    }
+  };
+
+  const handleReportPdf = async () => {
+    if (supportsPrint()) {
+      await ensureUrduFontsLoaded();
+      window.print();
+    } else {
+      await handleShareStatementImage();
+    }
+  };
+
+  const handleEntryClick = (entry: ComputedLedgerEntry) => {
+    const planMonthly = customer.monthlyInstallment || entry.monthlyInstallmentSnapshot;
+
+    // Build a bill/receipt summary including Previous Balance, plan details, items, and shop info
+    if (entry.type === 'gave_cash') {
+      onOpenBillPreview({
+        customerName: customer.name,
+        customerPhone: waPhone,
+        itemNote: entry.note,
+        items: entry.items,
+        date: entry.date,
+        method: entry.method || 'cash',
+        isCashSale: true,
+        isSale: true,
+        previousBalance: entry.balanceBefore,
+        thisSale: entry.amount,
+        paymentReceived: entry.amount,
+        totalDueNow: entry.runningBalance,
+        showPreviousBalanceBreakdown: entry.balanceBefore !== 0 || summary.salesCount > 1,
+        monthlyInstallment: planMonthly,
+        nextDueDate: summary.computedNextDueDate,
+        shopName: business.name,
+        shopPhone: business.phone,
+        shopAddress: business.address,
+      });
+      return;
+    }
+
+    if (entry.type === 'gave_installment') {
+      // Check if there is a linked advance payment entry right after it
+      const linkedAdv = summary.entriesAsc.find(
+        (e) => e.linkedEntryId === entry.id && e.type === 'got'
+      );
+      const advancePaid = linkedAdv ? linkedAdv.amount : 0;
+      const totalAfter = linkedAdv ? linkedAdv.runningBalance : entry.runningBalance;
+      onOpenBillPreview({
+        customerName: customer.name,
+        customerPhone: waPhone,
+        itemNote: entry.note,
+        items: entry.items,
+        date: entry.date,
+        receiptNo: linkedAdv?.receiptNo,
+        isSale: true,
+        previousBalance: entry.balanceBefore,
+        thisSale: entry.amount,
+        paymentReceived: advancePaid > 0 ? advancePaid : undefined,
+        totalDueNow: totalAfter,
+        showPreviousBalanceBreakdown: entry.balanceBefore !== 0 || summary.salesCount > 1,
+        monthlyInstallment: planMonthly,
+        nextDueDate: summary.computedNextDueDate,
+        shopName: business.name,
+        shopPhone: business.phone,
+        shopAddress: business.address,
+      });
+      return;
+    }
+
+    // 'got' payment entry
+    onOpenBillPreview({
+      customerName: customer.name,
+      customerPhone: waPhone,
+      itemNote: entry.note,
+      items: entry.items,
+      date: entry.date,
+      receiptNo: entry.receiptNo,
+      method: entry.method || 'cash',
+      isSale: false,
+      previousBalance: entry.balanceBefore,
+      paymentReceived: entry.amount,
+      totalDueNow: entry.runningBalance,
+      showPreviousBalanceBreakdown: entry.balanceBefore !== 0 || summary.salesCount > 1,
+      monthlyInstallment: planMonthly,
+      nextDueDate: summary.computedNextDueDate,
+      shopName: business.name,
+      shopPhone: business.phone,
+      shopAddress: business.address,
+    });
+  };
+
+  const openEditEntry = (entry: ComputedLedgerEntry) => {
+    setEditingEntry(entry);
+    setEditAmountStr(String(Math.round(entry.amount)));
+    setEditNote(entry.note || '');
+    setEditDate(entry.date);
+    setEditError('');
+  };
+
+  const handleSaveEditedEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEntry) return;
+    const amount = evalRupees(editAmountStr);
+    if (amount <= 0) {
+      setEditError(tl.editEntryErrAmount);
+      return;
+    }
+    const { balanceBefore: _bb, runningBalance: _rb, ...baseEntry } = editingEntry;
+    const updated: LedgerEntry = {
+      ...baseEntry,
+      amount,
+      note: editNote.trim() || undefined,
+      date: editDate || editingEntry.date,
+    };
+    setSavingEdit(true);
+    try {
+      await onUpdateEntry(updated);
+      setEditingEntry(null);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleConfirmDeleteEntry = async () => {
+    if (!entryToDelete) return;
+    setDeletingEntry(true);
+    try {
+      const idsToDelete = [entryToDelete.id];
+      // If deleting a gave_installment entry, also delete its linked advance entry so math stays clean
+      if (entryToDelete.type === 'gave_installment') {
+        const linked = summary.entriesAsc.filter((e) => e.linkedEntryId === entryToDelete.id);
+        for (const l of linked) idsToDelete.push(l.id);
+      }
+      await onDeleteEntry(idsToDelete);
+      setEntryToDelete(null);
+    } finally {
+      setDeletingEntry(false);
+    }
+  };
+
+  const handleConfirmDeleteCustomer = async () => {
+    setDeletingCust(true);
+    try {
+      await onDeleteCustomer(customer.id);
+    } finally {
+      setDeletingCust(false);
+    }
+  };
+
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const hasBalance = summary.receivable > 0;
+
+  return (
+    <div className="space-y-4 pb-action-bar-safe">
+      {/* Screen Header: Back, Customer Name, Edit/Delete, Total Balance */}
+      <div className="no-print rounded-2xl bg-white border border-[#DDE5E1] overflow-hidden">
+        <div className="p-4 flex items-start justify-between gap-3 border-b border-[#EBF0EE]">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label={t.back}
+              className="min-h-[42px] min-w-[42px] -ms-1.5 flex items-center justify-center rounded-xl text-[#0F1F1A] hover:bg-[#F1F5F3] shrink-0"
+            >
+              <BackIcon className="w-5 h-5" />
+            </button>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <h1 className="text-lg sm:text-xl font-bold text-[#0F1F1A] truncate">
+                <bdi className="bidi-plain">{customer.name}</bdi>
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#4A5D56] mt-0.5">
+                {customer.phone && (
+                  <span className="font-num" dir="ltr">
+                    {customer.phone}
+                  </span>
+                )}
+                {customer.address && (
+                  <bdi className="bidi-plain">{customer.address}</bdi>
+                )}
+                {customer.guarantorName && (
+                  <span>
+                    {tl.guarantorPrefix}{' '}
+                    <bdi className="bidi-plain">{customer.guarantorName}</bdi>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenEditCustomer(customer)}
+              aria-label={t.edit}
+              className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[#4A5D56] hover:bg-[#F1F5F3]"
+            >
+              <Edit3 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteCust(true)}
+              aria-label={tl.deleteCustomerLabel}
+              className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[#B91C1C] hover:bg-[#FEF2F2]"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Total Balance Display */}
+        <div
+          className={`px-4 py-4 flex items-center justify-between gap-3 ${
+            hasBalance ? 'bg-[#FEF2F2]' : 'bg-[#ECFDF5]'
+          }`}
+        >
+          <div>
+            <p className="text-xs font-semibold text-[#4A5D56]">
+              {tl.totalBalanceLabel}
+            </p>
+            <p
+              className={`text-2xl sm:text-3xl font-bold font-num mt-0.5 ${
+                hasBalance ? 'text-[#DC2626]' : 'text-[#0B6B4F]'
+              }`}
+              dir="ltr"
+            >
+              {formatPKR(summary.receivable)}
+            </p>
+          </div>
+          {!hasBalance && (
+            <span className="text-xs font-bold text-[#065F46]">{tl.settledBadge}</span>
+          )}
+        </div>
+
+        {/* Installment Plan Strip (Monthly Installment, Remaining Months & Next Due Date with Edit link) */}
+        <div className="px-4 py-3 border-t border-[#EBF0EE] bg-white space-y-1.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <div>
+                <span className="text-[#4A5D56]">{tl.monthlyPlanLabel}: </span>
+                <strong className="font-num text-[#0F1F1A]" dir="ltr">
+                  {customer.monthlyInstallment && customer.monthlyInstallment > 0
+                    ? formatPKR(customer.monthlyInstallment)
+                    : tl.noPlanSet}
+                </strong>
+              </div>
+              <div>
+                <span className="text-[#4A5D56]">{tl.nextDueDateLabel}: </span>
+                <strong
+                  className={
+                    summary.isOverdue
+                      ? 'text-[#B91C1C]'
+                      : summary.isDueToday
+                        ? 'text-[#B45309]'
+                        : 'text-[#0F1F1A]'
+                  }
+                >
+                  {summary.computedNextDueDate
+                    ? formatDate(summary.computedNextDueDate, lang)
+                    : tl.noPlanSet}
+                </strong>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={openPlanEditor}
+              className="min-h-[34px] px-2 text-xs font-bold text-[#0B6B4F] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {summary.computedNextDueDate || customer.monthlyInstallment
+                  ? tl.editPlanLink
+                  : tl.setDueDateBtn}
+              </span>
+            </button>
+          </div>
+
+          {summary.isOverdue && (
+            <p className="text-xs font-bold text-[#B91C1C]">
+              {tl.overdueDetail(summary.overdueDays, summary.missedInstallments)}
+            </p>
+          )}
+
+          {activePlan && activePlan.months > 0 && (
+            <p className="text-[11px] font-semibold text-[#4A5D56] font-num">
+              {activePlan.months === 1
+                ? tl.combinedPlanSingle(
+                    formatPKR(activePlan.remaining),
+                    formatPKR(activePlan.lastInstallment)
+                  )
+                : activePlan.hasDifferentLast
+                  ? tl.combinedPlanWithLast(
+                      formatPKR(activePlan.remaining),
+                      activePlan.months,
+                      formatPKR(activePlan.regularAmount),
+                      formatPKR(activePlan.lastInstallment)
+                    )
+                  : tl.combinedPlanEven(
+                      formatPKR(activePlan.remaining),
+                      activePlan.months,
+                      formatPKR(activePlan.regularAmount)
+                    )}
+            </p>
+          )}
+        </div>
+
+        {/* Action Buttons Row: Report (PDF), Reminder (WhatsApp - ALWAYS CLICKABLE!), Call, SMS */}
+        <div className="p-3 border-t border-[#EBF0EE] grid grid-cols-2 min-[380px]:grid-cols-4 gap-2">
+          <button
+            type="button"
+            onClick={handleReportPdf}
+            className="min-h-[54px] px-2 py-2 rounded-xl border border-[#DDE5E1] bg-white hover:bg-[#F7F9F8] flex flex-col items-center justify-center gap-1 text-[#0F1F1A] text-center transition"
+          >
+            <FileText className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+            <span className="text-[11px] font-bold leading-tight">
+              {tl.reportPdfBtn}
+            </span>
+          </button>
+
+          {/* Direct synchronous <a> link for WhatsApp — NEVER disabled or blocked even when phone is empty */}
+          <a
+            href={directWaHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[54px] px-2 py-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-[#D1FAE5] flex flex-col items-center justify-center gap-1 text-[#065F46] text-center transition"
+          >
+            <MessageCircle className="w-4 h-4 shrink-0" />
+            <span className="text-[11px] font-bold leading-tight">
+              {tl.reminderBtn}
+            </span>
+          </a>
+
+          {cleanCallPhone ? (
+            <a
+              href={`tel:${cleanCallPhone}`}
+              className="min-h-[54px] px-2 py-2 rounded-xl border border-[#DDE5E1] bg-white hover:bg-[#F7F9F8] flex flex-col items-center justify-center gap-1 text-[#0F1F1A] text-center transition"
+            >
+              <Phone className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+              <span className="text-[11px] font-bold leading-tight">
+                {tl.callBtn}
+              </span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                onShowToast(tl.noPhoneForCall);
+                onOpenEditCustomer(customer);
+              }}
+              className="min-h-[54px] px-2 py-2 rounded-xl border border-[#DDE5E1] bg-white hover:bg-[#F7F9F8] flex flex-col items-center justify-center gap-1 text-[#4A5D56] text-center transition"
+            >
+              <Phone className="w-4 h-4 shrink-0" />
+              <span className="text-[11px] font-bold leading-tight">
+                {tl.callBtn}
+              </span>
+            </button>
+          )}
+
+          <a
+            href={directSmsHref}
+            className="min-h-[54px] px-2 py-2 rounded-xl border border-[#DDE5E1] bg-white hover:bg-[#F7F9F8] flex flex-col items-center justify-center gap-1 text-[#0F1F1A] text-center transition"
+          >
+            <MessageSquare className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+            <span className="text-[11px] font-bold leading-tight">
+              {tl.smsBtn}
+            </span>
+          </a>
+        </div>
+      </div>
+
+      {/* Entries Header + Share Statement Image */}
+      <div className="no-print flex items-center justify-between gap-2 px-1">
+        <h2 className="text-sm font-bold text-[#4A5D56]">
+          {tl.entriesHeading(summary.entriesDesc.length)}
+        </h2>
+        <button
+          type="button"
+          disabled={sharingImage}
+          onClick={handleShareStatementImage}
+          className="min-h-[36px] px-2.5 rounded-lg text-xs font-bold text-[#0B6B4F] hover:bg-[#ECFDF5] inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+        >
+          <Share2 className="w-3.5 h-3.5 shrink-0" />
+          <span>{sharingImage ? tl.preparingImage : tl.shareImageBtn}</span>
+        </button>
+      </div>
+
+      {/* Ledger Entries List (Newest First) with Running Balance */}
+      {summary.entriesDesc.length === 0 ? (
+        <div className="no-print rounded-2xl bg-white border border-[#DDE5E1] p-8 mb-4 text-center">
+          <p className="text-sm font-medium text-[#4A5D56]">{tl.noEntries}</p>
+        </div>
+      ) : (
+        <div className="no-print rounded-2xl bg-white border border-[#DDE5E1] divide-y divide-[#EBF0EE] overflow-hidden">
+          {summary.entriesDesc.map((entry) => {
+            const isGaveInst = entry.type === 'gave_installment';
+            const isCash = entry.type === 'gave_cash';
+            const isGot = entry.type === 'got';
+
+            const typeTitle = isCash
+              ? tl.entryGaveCash
+              : isGaveInst
+                ? tl.entryGaveInstallment
+                : entry.isAdvance
+                  ? tl.entryAdvance
+                  : tl.entryGot;
+
+            const itemsSummary = formatItemsSummary(
+              entry.items,
+              t.itemsSheet.moreItemsSuffix
+            );
+            const hasNote = Boolean(entry.note && entry.note.trim());
+            const methodLabel =
+              isGot && entry.method ? t.paymentMethods[entry.method] : '';
+
+            return (
+              <div
+                key={entry.id}
+                className="px-3.5 sm:px-4 py-3.5 flex items-center justify-between gap-2.5 sm:gap-3 hover:bg-[#F7F9F8] transition"
+              >
+                <button
+                  type="button"
+                  onClick={() => setDetailsEntry(entry)}
+                  className="flex-1 min-w-0 text-start"
+                >
+                  {/* Line 1: Entry type shown ONCE */}
+                  <p className="text-sm font-bold text-[#0F1F1A] leading-snug">
+                    {typeTitle}
+                  </p>
+
+                  {/* Items summary (first item + "+2 more") */}
+                  {itemsSummary && (
+                    <p
+                      dir="auto"
+                      className="bidi-plain text-xs font-semibold text-[#0B6B4F] mt-0.5 leading-snug break-words"
+                    >
+                      {itemsSummary}
+                    </p>
+                  )}
+
+                  {/* Line 2: Item note and/or payment method (never repeating entry type) */}
+                  {(hasNote || methodLabel) && (
+                    <p className="bidi-clamp-2 text-xs text-[#334155] mt-0.5 leading-snug">
+                      {hasNote && <bdi className="bidi-plain">{entry.note}</bdi>}
+                      {hasNote && methodLabel && <span aria-hidden="true"> · </span>}
+                      {methodLabel && <span>{methodLabel}</span>}
+                    </p>
+                  )}
+
+                  {/* Line 3: Date + optional cost warning */}
+                  <p className="text-xs text-[#4A5D56] mt-0.5 flex flex-wrap items-center gap-x-1">
+                    <span>{formatDate(entry.date, lang)}</span>
+                    {(isGaveInst || isCash) &&
+                      !(typeof entry.costPrice === 'number' && entry.costPrice > 0) && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold text-[#B45309]">
+                            {tl.costNotEnteredBadge}
+                          </span>
+                        </>
+                      )}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#64748B] mt-0.5">
+                    {tl.runningBalanceLabel}:{' '}
+                    <span className="font-num text-[#0F1F1A]" dir="ltr">
+                      {formatPKR(Math.max(0, entry.runningBalance))}
+                    </span>
+                  </p>
+                </button>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleEntryClick(entry)}
+                    className="text-end px-1.5 py-1 rounded-lg hover:bg-[#EFF5F2]"
+                  >
+                    <p
+                      className={`text-base font-bold font-num ${
+                        isGaveInst
+                          ? 'text-[#DC2626]'
+                          : isGot
+                            ? 'text-[#0B6B4F]'
+                            : 'text-[#475569]'
+                      }`}
+                      dir="ltr"
+                    >
+                      {isGaveInst ? '+' : isGot ? '-' : ''}
+                      {formatPKR(entry.amount)}
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#0B6B4F] font-semibold">
+                      <Receipt className="w-3 h-3" />
+                      <span>{tl.receiptAction}</span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openEditEntry(entry)}
+                    aria-label={t.edit}
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#0B6B4F] hover:bg-[#ECFDF5]"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEntryToDelete(entry)}
+                    aria-label={t.delete}
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#94A3B8] hover:text-[#B91C1C] hover:bg-[#FEF2F2]"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Fixed Bottom Action Bar: Red "I GAVE" and Green "I GOT" — Fully opaque at bottom: 0 */}
+      <div className="no-print fixed bottom-0 left-0 right-0 lg:start-64 z-40 fixed-bottom-bar bg-white border-t border-[#DDE5E1] px-page-safe pt-3 shadow-[0_-2px_10px_rgba(15,31,26,0.06)]">
+        <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={onOpenGave}
+            className="min-h-[54px] px-2.5 py-1.5 rounded-xl bg-[#DC2626] text-white font-bold text-sm sm:text-base hover:bg-[#B91C1C] active:scale-[0.98] transition shadow-sm text-center leading-snug"
+          >
+            {tl.iGaveBtn}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenGot}
+            className="min-h-[54px] px-2.5 py-1.5 rounded-xl bg-[#0B6B4F] text-white font-bold text-sm sm:text-base hover:bg-[#08543D] active:scale-[0.98] transition shadow-sm text-center leading-snug"
+          >
+            {tl.iGotBtn}
+          </button>
+        </div>
+      </div>
+
+      {/* Printable PDF Customer Statement (All entries with running balance + Total due now) */}
+      <div className="hidden print-only space-y-4">
+        <div className="border-b-2 border-[#0B6B4F] pb-3 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold">
+              <bdi className="bidi-plain">{business.name}</bdi>
+            </h1>
+            <p className="text-sm text-[#4A5D56]">
+              {tl.printSubtitle}
+              {business.phone ? ` · ${business.phone}` : ''}
+            </p>
+          </div>
+          <div className="text-end text-xs text-[#4A5D56]">
+            <p>
+              {tl.datePrefix} {formatDate(today, lang)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-start justify-between gap-4 border border-[#CBD5E1] rounded-xl p-3">
+          <div className="space-y-0.5 text-sm">
+            <p className="text-base font-bold">
+              <bdi className="bidi-plain">{customer.name}</bdi>
+            </p>
+            {customer.phone && (
+              <p className="text-xs text-[#4A5D56]">
+                {tl.phonePrefix}{' '}
+                <span className="font-num" dir="ltr">
+                  {customer.phone}
+                </span>
+              </p>
+            )}
+            {customer.address && (
+              <p className="text-xs text-[#4A5D56]">
+                {tl.addressPrefix} <bdi className="bidi-plain">{customer.address}</bdi>
+              </p>
+            )}
+            {customer.guarantorName && (
+              <p className="text-xs text-[#4A5D56]">
+                {tl.guarantorPrefix}{' '}
+                <bdi className="bidi-plain">{customer.guarantorName}</bdi>
+                {customer.guarantorPhone ? ` (${customer.guarantorPhone})` : ''}
+              </p>
+            )}
+          </div>
+          <div className="text-end text-xs space-y-1">
+            {customer.monthlyInstallment && customer.monthlyInstallment > 0 && (
+              <p>
+                {tl.monthlyPlanLabel}:{' '}
+                <strong className="font-num" dir="ltr">
+                  {formatPKR(customer.monthlyInstallment)}
+                </strong>
+              </p>
+            )}
+            {summary.computedNextDueDate && (
+              <p>
+                {tl.nextDueDateLabel}:{' '}
+                <strong>{formatDate(summary.computedNextDueDate, lang)}</strong>
+              </p>
+            )}
+          </div>
+        </div>
+
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="border-b border-[#CBD5E1] bg-[#F7F9F8]">
+              <th className="py-2 px-2 text-start">{tl.colDate}</th>
+              <th className="py-2 px-2 text-start">{tl.colDetail}</th>
+              <th className="py-2 px-2 text-end">{tl.colGave}</th>
+              <th className="py-2 px-2 text-end">{tl.colGot}</th>
+              <th className="py-2 px-2 text-end">{tl.colBalance}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#EBF0EE]">
+            {summary.entriesAsc.map((e) => {
+              const typeLabel =
+                e.type === 'gave_cash'
+                  ? tl.entryGaveCash
+                  : e.type === 'gave_installment'
+                    ? tl.entryGaveInstallment
+                    : e.isAdvance
+                      ? tl.entryAdvance
+                      : tl.entryGot;
+              return (
+                <tr key={e.id}>
+                  <td className="py-2 px-2 whitespace-nowrap">{formatDate(e.date, lang)}</td>
+                  <td className="py-2 px-2">
+                    <div>
+                      {typeLabel}
+                      {e.note ? (
+                        <>
+                          {' · '}
+                          <bdi className="bidi-plain">{e.note}</bdi>
+                        </>
+                      ) : null}
+                    </div>
+                    {e.items && e.items.length > 0 && (
+                      <div className="mt-0.5 space-y-0.5 text-xs text-[#4A5D56]">
+                        {e.items.map((it) => (
+                          <div key={it.id} dir="auto" className="bidi-plain">
+                            {formatItemLine(it)}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-2 px-2 text-end font-num" dir="ltr">
+                    {e.type !== 'got' ? formatPKR(e.amount) : '—'}
+                  </td>
+                  <td className="py-2 px-2 text-end font-num" dir="ltr">
+                    {e.type === 'got' ? formatPKR(e.amount) : '—'}
+                  </td>
+                  <td className="py-2 px-2 text-end font-bold font-num" dir="ltr">
+                    {formatPKR(Math.max(0, e.runningBalance))}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-[#0F1F1A] bg-[#F7F9F8]">
+              <td colSpan={4} className="py-2.5 px-2 font-bold text-base">
+                {tl.totalDueNowLabel}
+              </td>
+              <td className="py-2.5 px-2 text-end font-bold font-num text-base text-[#B91C1C]" dir="ltr">
+                {formatPKR(summary.receivable)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {/* Installment Plan / Set Due Date Modal */}
+      {planModalOpen && (
+        <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full sm:max-w-md max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-xl overflow-hidden"
+          >
+            <div className="px-5 py-3 border-b border-[#EBF0EE] flex items-center justify-between shrink-0">
+              <h3 className="text-base font-bold text-[#0F1F1A]">{tl.planModalTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setPlanModalOpen(false)}
+                aria-label={t.close}
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form noValidate onSubmit={handleSavePlan} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3 space-y-3">
+                <CalcAmountBox
+                  variant="compact"
+                  accent="green"
+                  label={tl.planMonthlyInputLabel}
+                  rawValue={planMonthlyStr}
+                  active={true}
+                  placeholder="500"
+                  onFocusField={() => {}}
+                  onClearField={() => setPlanMonthlyStr('')}
+                  clearAriaLabel={t.gaveSheet.clearAmountAria}
+                />
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-[#4A5D56]">
+                      {tl.planDueDateInputLabel}
+                    </label>
+                    {planDueDate && (
+                      <button
+                        type="button"
+                        onClick={() => setPlanDueDate('')}
+                        className="text-xs font-semibold text-[#B91C1C] hover:underline"
+                      >
+                        {tl.planClearDueDate}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={planDueDate}
+                    onChange={(e) => setPlanDueDate(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num focus:outline-none focus:border-[#0B6B4F]"
+                  />
+                </div>
+              </div>
+
+              <div className="shrink-0 bg-white border-t border-[#EBF0EE] px-4 py-2 flex items-center gap-2.5">
+                <button
+                  type="submit"
+                  disabled={savingPlan}
+                  className="flex-1 min-h-[44px] rounded-full bg-[#15803D] text-white font-bold text-sm hover:bg-[#166534] disabled:opacity-60"
+                >
+                  {savingPlan ? t.saving : t.save}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlanModalOpen(false)}
+                  className="min-h-[44px] px-4 rounded-full border border-[#CBD5E1] text-xs font-semibold text-[#334155]"
+                >
+                  {t.cancel}
+                </button>
+              </div>
+
+              <DigiCalculatorKeypad
+                accent="green"
+                compact
+                activeRawValue={planMonthlyStr}
+                onKeyPress={(k) => applyCalcKeyToSetter(setPlanMonthlyStr, k)}
+                onRecallMemory={(valStr) => setPlanMonthlyStr(valStr)}
+                backspaceAriaLabel={t.pin.backspaceLabel}
+              />
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Entry Modal (Amount with Built-in Calculator Keypad, Note, Date) */}
+      {editingEntry && (
+        <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full sm:max-w-md max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-xl overflow-hidden"
+          >
+            <div className="px-5 py-3 border-b border-[#EBF0EE] flex items-center justify-between shrink-0">
+              <h3 className="text-base font-bold text-[#0F1F1A]">{tl.editEntryTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setEditingEntry(null)}
+                aria-label={t.close}
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form noValidate onSubmit={handleSaveEditedEntry} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3 space-y-3">
+                <CalcAmountBox
+                  variant="compact"
+                  accent={editingEntry.type === 'got' ? 'green' : 'red'}
+                  label={tl.editEntryAmountLabel}
+                  rawValue={editAmountStr}
+                  active={true}
+                  placeholder="0"
+                  onFocusField={() => {}}
+                  onClearField={() => setEditAmountStr('')}
+                  clearAriaLabel={t.gaveSheet.clearAmountAria}
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A5D56] mb-1">
+                      {tl.editEntryNoteLabel}
+                    </label>
+                    <input
+                      type="text"
+                      dir="auto"
+                      value={editNote}
+                      onChange={(e) => setEditNote(e.target.value)}
+                      className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-base focus:outline-none focus:border-[#0B6B4F]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A5D56] mb-1">
+                      {tl.editEntryDateLabel}
+                    </label>
+                    <input
+                      type="date"
+                      dir="ltr"
+                      value={editDate}
+                      onChange={(e) => {
+                        if (e.target.value) setEditDate(e.target.value);
+                      }}
+                      className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num focus:outline-none focus:border-[#0B6B4F]"
+                    />
+                  </div>
+                </div>
+
+                {editError && (
+                  <p className="text-xs font-bold text-[#B91C1C]" role="alert">
+                    {editError}
+                  </p>
+                )}
+              </div>
+
+              <div className="shrink-0 bg-white border-t border-[#EBF0EE] px-4 py-2 flex items-center gap-2.5">
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className={`flex-1 min-h-[44px] rounded-full text-white font-bold text-sm disabled:opacity-60 ${
+                    editingEntry.type === 'got'
+                      ? 'bg-[#15803D] hover:bg-[#166534]'
+                      : 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                  }`}
+                >
+                  {savingEdit ? t.saving : t.save}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingEntry(null)}
+                  className="min-h-[44px] px-4 rounded-full border border-[#CBD5E1] text-xs font-semibold text-[#334155]"
+                >
+                  {t.cancel}
+                </button>
+              </div>
+
+              <DigiCalculatorKeypad
+                accent={editingEntry.type === 'got' ? 'green' : 'red'}
+                compact
+                activeRawValue={editAmountStr}
+                onKeyPress={(k) => {
+                  if (editError) setEditError('');
+                  applyCalcKeyToSetter(setEditAmountStr, k);
+                }}
+                onRecallMemory={(valStr) => setEditAmountStr(valStr)}
+                backspaceAriaLabel={t.pin.backspaceLabel}
+              />
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Entry Details Modal */}
+      <EntryDetailsModal
+        mode="customer"
+        entry={detailsEntry}
+        customerMonthlyInstallment={customer.monthlyInstallment}
+        linkedAdvanceAmount={
+          detailsEntry && detailsEntry.type === 'gave_installment'
+            ? summary.entriesAsc.find(
+                (e) => e.linkedEntryId === detailsEntry.id && e.type === 'got'
+              )?.amount ?? detailsEntry.advanceAmount
+            : undefined
+        }
+        lang={lang}
+        onOpenReceipt={handleEntryClick}
+        onEdit={openEditEntry}
+        onDelete={(e) => setEntryToDelete(e)}
+        onClose={() => setDetailsEntry(null)}
+      />
+
+      {/* Confirm Delete Entry */}
+      <ConfirmModal
+        lang={lang}
+        open={Boolean(entryToDelete)}
+        title={tl.deleteEntryTitle}
+        message={tl.deleteEntryMessage}
+        confirmLabel={tl.deleteConfirmBtn}
+        danger
+        busy={deletingEntry}
+        onConfirm={handleConfirmDeleteEntry}
+        onCancel={() => setEntryToDelete(null)}
+      />
+
+      {/* Confirm Delete Customer */}
+      <ConfirmModal
+        lang={lang}
+        open={confirmDeleteCust}
+        title={tl.deleteTitle}
+        message={tl.deleteMessage(customer.name)}
+        confirmLabel={tl.deleteConfirmBtn}
+        danger
+        busy={deletingCust}
+        onConfirm={handleConfirmDeleteCustomer}
+        onCancel={() => setConfirmDeleteCust(false)}
+      />
+    </div>
+  );
+};

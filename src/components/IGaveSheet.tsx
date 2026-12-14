@@ -1,0 +1,1029 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Calculator,
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Package,
+  StickyNote,
+  X,
+} from 'lucide-react';
+import {
+  scrollElementIntoVisibleArea,
+  useHideableKeypad,
+} from '../hooks/useHideableKeypad';
+import { getLanguageDir, getTranslations } from '../i18n/translations';
+import { DEFAULT_WALLET_ACCOUNT_ID } from '../db/indexedDb';
+import type {
+  Business,
+  Customer,
+  EntryItem,
+  Language,
+  LedgerEntry,
+  WalletAccount,
+} from '../types/models';
+import {
+  appendCalcKey,
+  evaluateCalcExpression,
+  formatEvaluatedFieldValue,
+} from '../utils/calcExpression';
+import {
+  type BillSummaryParams,
+  addMonthsISO,
+  calculateGaveInstallmentPlan,
+  formatDate,
+  formatNumber,
+  formatPKR,
+  formatReceiptNo,
+  generateId,
+  getTodayISO,
+} from '../utils/formatters';
+import { AddItemsSheet } from './AddItemsSheet';
+import { CalcAmountBox } from './CalcAmountBox';
+import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
+import { WalletAccountSelectRow } from './WalletAccountSelectRow';
+
+interface IGaveSheetProps {
+  open: boolean;
+  lang: Language;
+  business: Business;
+  customer: Customer;
+  currentBalance: number;
+  existingSalesCount: number;
+  nextReceiptSeq: number;
+  walletLinkEnabled?: boolean;
+  walletAccounts?: WalletAccount[];
+  defaultWalletAccountId?: string;
+  onSaveEntries: (params: {
+    entries: LedgerEntry[];
+    updatedCustomer: Customer;
+    receiptCountDelta: number;
+    billSummary: BillSummaryParams;
+    walletAccountId?: string | null;
+  }) => Promise<void>;
+  onClose: () => void;
+}
+
+type SaleMode = 'installments' | 'cash';
+type ActiveField = 'amount' | 'cost' | 'advance' | 'monthly';
+
+export const IGaveSheet: React.FC<IGaveSheetProps> = ({
+  open,
+  lang,
+  business,
+  customer,
+  currentBalance,
+  existingSalesCount,
+  nextReceiptSeq,
+  walletLinkEnabled = false,
+  walletAccounts = [],
+  defaultWalletAccountId,
+  onSaveEntries,
+  onClose,
+}) => {
+  const t = getTranslations(lang);
+  const tg = t.gaveSheet;
+  const dir = getLanguageDir(lang);
+  const isRtl = dir === 'rtl';
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const ChevronNextIcon = isRtl ? ChevronLeft : ChevronRight;
+  const today = getTodayISO();
+
+  const [activeField, setActiveField] = useState<ActiveField>('amount');
+  const [amountRaw, setAmountRaw] = useState('');
+  const [costRaw, setCostRaw] = useState('');
+  const [items, setItems] = useState<EntryItem[]>([]);
+  const [itemsSheetOpen, setItemsSheetOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [noteFocused, setNoteFocused] = useState(false);
+  const [saleDate, setSaleDate] = useState(() => today);
+  const [showSaleDatePicker, setShowSaleDatePicker] = useState(false);
+  const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
+  const [mode, setMode] = useState<SaleMode>('installments');
+  const [advanceRaw, setAdvanceRaw] = useState('');
+  const [monthlyRaw, setMonthlyRaw] = useState('');
+  const [firstDueDate, setFirstDueDate] = useState(() => addMonthsISO(today, 1));
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [selectedWalletAccountId, setSelectedWalletAccountId] = useState<string | null>(
+    defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID
+  );
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const {
+    isCompactDevice,
+    keypadOpen,
+    effectiveKeypadOpen,
+    keypadHeight,
+    keypadPanelRef,
+    setKeypadOpen,
+    showKeypad,
+    hideKeypad,
+  } = useHideableKeypad(true);
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fieldRefs = useRef<Record<ActiveField, HTMLDivElement | null>>({
+    amount: null,
+    cost: null,
+    advance: null,
+    monthly: null,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const todayStr = getTodayISO();
+    setActiveField('amount');
+    setKeypadOpen(true);
+    setAmountRaw('');
+    setCostRaw('');
+    setItems([]);
+    setItemsSheetOpen(false);
+    setNote('');
+    setNoteFocused(false);
+    setSaleDate(todayStr);
+    setShowSaleDatePicker(false);
+    setMoreDetailsOpen(false);
+    setMode('installments');
+    setAdvanceRaw('');
+    setMonthlyRaw(
+      customer.monthlyInstallment && customer.monthlyInstallment > 0
+        ? String(Math.round(customer.monthlyInstallment))
+        : ''
+    );
+    setFirstDueDate(addMonthsISO(todayStr, 1));
+    setShowDatePicker(false);
+    setSelectedWalletAccountId(
+      walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
+    );
+    setError('');
+  }, [open, customer, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
+
+  // Lock background page scrolling while full-screen transaction view is open
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
+  // Scroll active field into view smoothly (accounting for overlaid keypad on phones/tablets)
+  useEffect(() => {
+    if (!open) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = fieldRefs.current[activeField];
+      if (isCompactDevice) {
+        if (!keypadOpen) return;
+        scrollElementIntoVisibleArea(scrollRef.current, el, keypadHeight, 0, 12);
+      } else if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, activeField, isCompactDevice, keypadOpen, keypadHeight]);
+
+  const focusNumericField = useCallback(
+    (field: ActiveField) => {
+      setActiveField(field);
+      if (isCompactDevice) {
+        showKeypad();
+      }
+    },
+    [isCompactDevice, showKeypad]
+  );
+
+  const handleHeaderBack = () => {
+    if (isCompactDevice && keypadOpen) {
+      hideKeypad();
+      return;
+    }
+    onClose();
+  };
+
+  const evalToRupees = (raw: string): number => {
+    const res = evaluateCalcExpression(raw);
+    return res.valid && res.value !== null ? Math.max(0, Math.round(res.value)) : 0;
+  };
+
+  const amount = evalToRupees(amountRaw);
+  const costPrice = evalToRupees(costRaw);
+  const advance = evalToRupees(advanceRaw);
+  const monthly = evalToRupees(monthlyRaw);
+  const estimatedMarkup = costPrice > 0 && amount > 0 ? amount - costPrice : undefined;
+
+  const plan = useMemo(
+    () => calculateGaveInstallmentPlan(amount, advance, monthly),
+    [amount, advance, monthly]
+  );
+
+  const fieldOrder: ActiveField[] = useMemo(() => {
+    if (mode === 'installments') {
+      return moreDetailsOpen
+        ? ['amount', 'advance', 'monthly', 'cost']
+        : ['amount', 'advance', 'monthly'];
+    }
+    return moreDetailsOpen ? ['amount', 'cost'] : ['amount'];
+  }, [mode, moreDetailsOpen]);
+
+  const getSetter = (field: ActiveField) => {
+    switch (field) {
+      case 'amount':
+        return setAmountRaw;
+      case 'cost':
+        return setCostRaw;
+      case 'advance':
+        return setAdvanceRaw;
+      case 'monthly':
+        return setMonthlyRaw;
+    }
+  };
+
+  const activeRawValue =
+    activeField === 'amount'
+      ? amountRaw
+      : activeField === 'cost'
+        ? costRaw
+        : activeField === 'advance'
+          ? advanceRaw
+          : monthlyRaw;
+
+  const evaluateFieldInPlace = useCallback((field: ActiveField) => {
+    const setter = getSetter(field);
+    setter((prev) => {
+      if (!prev) return prev;
+      const res = evaluateCalcExpression(prev);
+      if (!res.valid || res.value === null) return prev;
+      return formatEvaluatedFieldValue(res.value, 'money');
+    });
+  }, []);
+
+  const handleKeypadPress = useCallback(
+    (key: DigiKeypadKey) => {
+      if (error) setError('');
+      if (key === 'M+' || key === 'M-') return;
+
+      if (key === '=') {
+        evaluateFieldInPlace(activeField);
+        return;
+      }
+
+      if (key === 'ENTER') {
+        evaluateFieldInPlace(activeField);
+        setActiveField((prev) => {
+          const idx = fieldOrder.indexOf(prev);
+          if (idx === -1) return 'amount';
+          return fieldOrder[(idx + 1) % fieldOrder.length];
+        });
+        return;
+      }
+
+      const setter = getSetter(activeField);
+      if (key === 'AC') {
+        setter('');
+        return;
+      }
+      if (key === 'BACKSPACE') {
+        setter((prev) => prev.slice(0, -1));
+        return;
+      }
+
+      setter((prev) => appendCalcKey(prev, key));
+    },
+    [activeField, error, evaluateFieldInPlace, fieldOrder]
+  );
+
+  if (!open) return null;
+
+  const newTotalDue = currentBalance + plan.remaining;
+
+  const handleSave = async () => {
+    setError('');
+    // Evaluate all fields cleanly before saving
+    const finalAmount = evalToRupees(amountRaw);
+    const finalCost = evalToRupees(costRaw);
+    const finalAdvance = evalToRupees(advanceRaw);
+    const finalMonthly = evalToRupees(monthlyRaw);
+
+    if (finalAmount <= 0) {
+      setError(tg.errAmountRequired);
+      setActiveField('amount');
+      return;
+    }
+
+    const nowMs = Date.now();
+    const nowISO = new Date(nowMs).toISOString();
+    const effectiveSaleDate = saleDate || getTodayISO();
+    const finalMarkup = finalCost > 0 && finalAmount > 0 ? finalAmount - finalCost : undefined;
+    const savedItems = items.length > 0 ? items : undefined;
+
+    if (mode === 'cash') {
+      const cashEntry: LedgerEntry = {
+        id: generateId('le'),
+        businessId: business.id,
+        customerId: customer.id,
+        type: 'gave_cash',
+        amount: finalAmount,
+        costPrice: finalCost > 0 ? finalCost : undefined,
+        markupAmount: finalMarkup,
+        date: effectiveSaleDate,
+        method: 'cash',
+        note: note.trim() || undefined,
+        items: savedItems,
+        previousBalance: currentBalance,
+        createdAt: nowISO,
+      };
+
+      const updatedCustomer: Customer = {
+        ...customer,
+        updatedAt: nowISO,
+      };
+
+      const billSummary: BillSummaryParams = {
+        customerName: customer.name,
+        customerPhone: customer.phone,
+        itemNote: note.trim() || undefined,
+        items: savedItems,
+        date: effectiveSaleDate,
+        method: 'cash',
+        isCashSale: true,
+        isSale: true,
+        previousBalance: currentBalance,
+        thisSale: finalAmount,
+        paymentReceived: finalAmount,
+        totalDueNow: currentBalance,
+        showPreviousBalanceBreakdown: currentBalance !== 0 || existingSalesCount > 0,
+        monthlyInstallment: customer.monthlyInstallment,
+        nextDueDate: customer.nextDueDate,
+        shopName: business.name,
+        shopPhone: business.phone,
+        shopAddress: business.address,
+      };
+
+      setSaving(true);
+      try {
+        await onSaveEntries({
+          entries: [cashEntry],
+          updatedCustomer,
+          receiptCountDelta: 0,
+          billSummary,
+          walletAccountId: walletLinkEnabled ? selectedWalletAccountId : null,
+        });
+        onClose();
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    // Installments mode
+    if (finalAdvance > finalAmount) {
+      setError(tg.errAdvanceTooHigh);
+      setActiveField('advance');
+      return;
+    }
+
+    const finalPlan = calculateGaveInstallmentPlan(finalAmount, finalAdvance, finalMonthly);
+    const remaining = Math.max(0, finalAmount - finalAdvance);
+    if (remaining > 0 && finalMonthly <= 0) {
+      setError(tg.errMonthlyRequired);
+      setActiveField('monthly');
+      return;
+    }
+
+    const gaveId = generateId('le');
+    const gaveEntry: LedgerEntry = {
+      id: gaveId,
+      businessId: business.id,
+      customerId: customer.id,
+      type: 'gave_installment',
+      amount: finalAmount,
+      costPrice: finalCost > 0 ? finalCost : undefined,
+      markupAmount: finalMarkup,
+      installmentMonths: finalPlan.months > 0 ? finalPlan.months : undefined,
+      date: effectiveSaleDate,
+      note: note.trim() || undefined,
+      items: savedItems,
+      previousBalance: currentBalance,
+      advanceAmount: finalAdvance,
+      monthlyInstallmentSnapshot: finalMonthly > 0 ? finalMonthly : customer.monthlyInstallment,
+      createdAt: nowISO,
+    };
+
+    const entries: LedgerEntry[] = [gaveEntry];
+    let receiptNo: string | undefined;
+
+    if (finalAdvance > 0) {
+      receiptNo = formatReceiptNo(nextReceiptSeq, effectiveSaleDate);
+      const advEntry: LedgerEntry = {
+        id: generateId('le_adv'),
+        businessId: business.id,
+        customerId: customer.id,
+        type: 'got',
+        amount: finalAdvance,
+        date: effectiveSaleDate,
+        method: 'cash',
+        isAdvance: true,
+        linkedEntryId: gaveId,
+        receiptNo,
+        note: note.trim() || undefined,
+        createdAt: new Date(nowMs + 500).toISOString(),
+      };
+      entries.push(advEntry);
+    }
+
+    const updatedCustomer: Customer = {
+      ...customer,
+      monthlyInstallment: finalMonthly > 0 ? finalMonthly : customer.monthlyInstallment,
+      firstDueDate:
+        remaining > 0
+          ? currentBalance <= 0 || !customer.firstDueDate
+            ? firstDueDate
+            : customer.firstDueDate
+          : customer.firstDueDate,
+      nextDueDate: remaining > 0 ? firstDueDate : customer.nextDueDate,
+      updatedAt: nowISO,
+    };
+
+    const billSummary: BillSummaryParams = {
+      customerName: customer.name,
+      customerPhone: customer.phone,
+      itemNote: note.trim() || undefined,
+      items: savedItems,
+      date: effectiveSaleDate,
+      receiptNo,
+      isSale: true,
+      previousBalance: currentBalance,
+      thisSale: finalAmount,
+      paymentReceived: finalAdvance > 0 ? finalAdvance : undefined,
+      totalDueNow: currentBalance + remaining,
+      showPreviousBalanceBreakdown: currentBalance !== 0 || existingSalesCount > 0,
+      monthlyInstallment: updatedCustomer.monthlyInstallment,
+      nextDueDate: updatedCustomer.nextDueDate,
+      shopName: business.name,
+      shopPhone: business.phone,
+      shopAddress: business.address,
+    };
+
+    setSaving(true);
+    try {
+      await onSaveEntries({
+        entries,
+        updatedCustomer,
+        receiptCountDelta: finalAdvance > 0 ? 1 : 0,
+        billSummary,
+        walletAccountId: walletLinkEnabled ? selectedWalletAccountId : null,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      dir={dir}
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 bg-black/40 flex justify-center"
+    >
+      <div className="relative w-full lg:max-w-lg h-[100dvh] flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl">
+        {/* Solid Deep Red DigiKhata Header (#B91C1C) */}
+        <header className="shrink-0 pt-safe bg-[#B91C1C] text-white shadow-sm">
+          <div className="min-h-[54px] px-2.5 sm:px-4 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleHeaderBack}
+              aria-label={t.back}
+              className="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/15 active:bg-white/25 shrink-0 transition"
+            >
+              <BackIcon className="w-5 h-5" />
+            </button>
+            <h2 className="flex-1 min-w-0 text-sm sm:text-base font-bold leading-snug truncate">
+              <bdi className="bidi-plain">
+                {tg.headerLiveTitle(formatNumber(amount), customer.name)}
+              </bdi>
+            </h2>
+          </div>
+        </header>
+
+        {/* Scrollable Input Cards Area */}
+        <div
+          ref={scrollRef}
+          style={
+            isCompactDevice
+              ? { paddingBottom: keypadOpen ? keypadHeight + 20 : 88 }
+              : undefined
+          }
+          className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-2.5"
+        >
+          {/* 1. Primary Large Amount Box */}
+          <div
+            ref={(el) => {
+              fieldRefs.current.amount = el;
+            }}
+          >
+            <CalcAmountBox
+              variant="primary"
+              accent="red"
+              label={tg.amountLabel}
+              rawValue={amountRaw}
+              active={activeField === 'amount'}
+              placeholder="0"
+              onFocusField={() => focusNumericField('amount')}
+              onClearField={() => {
+                setAmountRaw('');
+                focusNumericField('amount');
+              }}
+              clearAriaLabel={tg.clearAmountAria}
+            />
+          </div>
+
+          {/* 2a. Add Items > Row (optional line items sheet) */}
+          <button
+            type="button"
+            onClick={() => setItemsSheetOpen(true)}
+            className={`w-full min-h-[44px] rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-start transition ${
+              items.length > 0
+                ? 'border-[#B91C1C] bg-[#FEF2F2]/60 text-[#0F1F1A]'
+                : 'border-[#CBD5E1] bg-white text-[#334155] hover:border-[#94A3B8]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Package
+                className={`w-4 h-4 shrink-0 ${
+                  items.length > 0 ? 'text-[#B91C1C]' : 'text-[#64748B]'
+                }`}
+              />
+              <span className="text-sm font-semibold truncate">{t.itemsSheet.rowLabel}</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {items.length > 0 && (
+                <span className="text-xs font-bold font-num text-[#B91C1C]">
+                  {t.itemsSheet.rowSummary(
+                    items.length,
+                    formatPKR(items.reduce((s, it) => s + it.total, 0))
+                  )}
+                </span>
+              )}
+              <ChevronNextIcon className="w-4 h-4 text-[#64748B]" />
+            </div>
+          </button>
+
+          {/* 2b. Note Row (direct normal text keyboard) */}
+          <div className="flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 min-h-[44px] focus-within:border-[#B91C1C] transition">
+            <StickyNote
+              className={`w-4 h-4 shrink-0 ${
+                note.trim() ? 'text-[#B91C1C]' : 'text-[#64748B]'
+              }`}
+            />
+            <input
+              type="text"
+              dir="auto"
+              value={note}
+              onFocus={() => {
+                setNoteFocused(true);
+                if (isCompactDevice) hideKeypad();
+              }}
+              onBlur={() => setNoteFocused(false)}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={tg.notePlaceholder}
+              aria-label={tg.noteRowLabel}
+              className="bidi-plain flex-1 min-w-0 py-2 bg-transparent text-sm font-semibold text-[#0F1F1A] placeholder:text-[#64748B] focus:outline-none"
+            />
+            {note.trim() && (
+              <button
+                type="button"
+                onClick={() => setNote('')}
+                aria-label={t.close}
+                className="w-7 h-7 rounded-lg text-[#64748B] hover:text-[#B91C1C] flex items-center justify-center shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* 2c. Entry Date Row (default today, native date picker) */}
+          <div className="rounded-xl bg-white border border-[#DDE5E1] px-3 py-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 text-[#4A5D56]">
+                <Calendar className="w-4 h-4 text-[#B91C1C] shrink-0" />
+                <span>{tg.dateRowLabel}:</span>
+                <strong className="text-[#0F1F1A]">{formatDate(saleDate, lang)}</strong>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSaleDatePicker((v) => !v)}
+                className="text-xs font-bold text-[#B91C1C] hover:underline py-0.5"
+              >
+                {showSaleDatePicker ? tg.hideDateLink : tg.changeDateLink}
+              </button>
+            </div>
+
+            {showSaleDatePicker && (
+              <input
+                type="date"
+                dir="ltr"
+                value={saleDate}
+                onChange={(e) => {
+                  if (e.target.value) setSaleDate(e.target.value);
+                }}
+                className="w-full min-h-[42px] rounded-lg border border-[#CBD5E1] px-3 text-base font-num"
+              />
+            )}
+          </div>
+
+          {/* 3. Compact Sale Type Pill Toggle: Cash vs Installments */}
+          <div className="rounded-xl bg-[#E9EFEC] p-1 grid grid-cols-2 gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('cash');
+                setError('');
+                if (activeField === 'advance' || activeField === 'monthly') {
+                  setActiveField('amount');
+                }
+              }}
+              className={`min-h-[38px] px-3 rounded-lg text-xs sm:text-sm font-bold transition ${
+                mode === 'cash'
+                  ? 'bg-[#15803D] text-white shadow-xs'
+                  : 'text-[#334155] hover:text-[#0F1F1A]'
+              }`}
+            >
+              {tg.modeCash}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('installments');
+                setError('');
+              }}
+              className={`min-h-[38px] px-3 rounded-lg text-xs sm:text-sm font-bold transition ${
+                mode === 'installments'
+                  ? 'bg-[#B91C1C] text-white shadow-xs'
+                  : 'text-[#334155] hover:text-[#0F1F1A]'
+              }`}
+            >
+              {tg.modeInstallments}
+            </button>
+          </div>
+
+          {/* Wallet account selector for Cash Sale */}
+          {walletLinkEnabled && mode === 'cash' && (
+            <WalletAccountSelectRow
+              lang={lang}
+              accounts={walletAccounts}
+              selectedAccountId={selectedWalletAccountId}
+              onChange={setSelectedWalletAccountId}
+              onFocusSelect={() => {
+                if (isCompactDevice) hideKeypad();
+              }}
+            />
+          )}
+
+          {/* 4. Collapsed "More details" Row (contains Cost / Purchase Price) */}
+          <div className="rounded-xl bg-white border border-[#DDE5E1] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setMoreDetailsOpen((prev) => {
+                  const next = !prev;
+                  if (!next && activeField === 'cost') {
+                    setActiveField('amount');
+                  }
+                  return next;
+                });
+              }}
+              className="w-full min-h-[42px] px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold text-[#334155] hover:bg-[#F7F9F8] transition"
+            >
+              <span className="truncate">{tg.moreDetailsLabel}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!moreDetailsOpen && costPrice > 0 && (
+                  <span className="text-[11px] font-bold font-num text-[#0B6B4F]" dir="ltr">
+                    {formatPKR(costPrice)}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`w-4 h-4 text-[#64748B] transition-transform ${
+                    moreDetailsOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </div>
+            </button>
+
+            {moreDetailsOpen && (
+              <div
+                ref={(el) => {
+                  fieldRefs.current.cost = el;
+                }}
+                className="px-3 pb-3 pt-1 border-t border-[#F1F5F3]"
+              >
+                <CalcAmountBox
+                  variant="compact"
+                  accent="red"
+                  label={tg.costPriceLabel}
+                  rawValue={costRaw}
+                  active={activeField === 'cost'}
+                  placeholder="0"
+                  onFocusField={() => focusNumericField('cost')}
+                  onClearField={() => {
+                    setCostRaw('');
+                    focusNumericField('cost');
+                  }}
+                  clearAriaLabel={tg.clearAmountAria}
+                  subText={
+                    estimatedMarkup !== undefined ? (
+                      <p
+                        className={`mt-1 text-[11px] font-bold ${
+                          estimatedMarkup >= 0 ? 'text-[#0B6B4F]' : 'text-[#B91C1C]'
+                        }`}
+                      >
+                        {tg.profitPreview(formatPKR(estimatedMarkup))}
+                      </p>
+                    ) : null
+                  }
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 5. Installments Fields: Advance + Monthly Installment + Live Summary + First Due Date */}
+          {mode === 'installments' && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div
+                  ref={(el) => {
+                    fieldRefs.current.advance = el;
+                  }}
+                >
+                  <CalcAmountBox
+                    variant="compact"
+                    accent="red"
+                    label={tg.advanceLabel}
+                    rawValue={advanceRaw}
+                    active={activeField === 'advance'}
+                    placeholder="0"
+                    onFocusField={() => focusNumericField('advance')}
+                    onClearField={() => {
+                      setAdvanceRaw('');
+                      focusNumericField('advance');
+                    }}
+                    clearAriaLabel={tg.clearAmountAria}
+                  />
+                </div>
+
+                <div
+                  ref={(el) => {
+                    fieldRefs.current.monthly = el;
+                  }}
+                >
+                  <CalcAmountBox
+                    variant="compact"
+                    accent="red"
+                    label={tg.monthlyLabel}
+                    rawValue={monthlyRaw}
+                    active={activeField === 'monthly'}
+                    placeholder="0"
+                    onFocusField={() => focusNumericField('monthly')}
+                    onClearField={() => {
+                      setMonthlyRaw('');
+                      focusNumericField('monthly');
+                    }}
+                    clearAriaLabel={tg.clearAmountAria}
+                  />
+                </div>
+              </div>
+
+              {/* Wallet account selector for Installment Advance (> 0) */}
+              {walletLinkEnabled && advance > 0 && (
+                <WalletAccountSelectRow
+                  lang={lang}
+                  accounts={walletAccounts}
+                  selectedAccountId={selectedWalletAccountId}
+                  onChange={setSelectedWalletAccountId}
+                  onFocusSelect={() => {
+                    if (isCompactDevice) hideKeypad();
+                  }}
+                />
+              )}
+
+              {/* Live Summary */}
+              {amount > 0 && (
+                <div className="rounded-xl bg-white border border-[#DDE5E1] px-3 py-2 space-y-1">
+                  {plan.remaining === 0 ? (
+                    <p className="text-xs font-bold text-[#0B6B4F]">
+                      {tg.liveSummaryPaidFull}
+                    </p>
+                  ) : plan.months > 0 ? (
+                    <p className="text-xs sm:text-sm font-bold text-[#0F1F1A] font-num">
+                      {plan.months === 1
+                        ? tg.liveSummarySingle(
+                            formatPKR(plan.remaining),
+                            formatPKR(plan.lastInstallment)
+                          )
+                        : !plan.hasDifferentLast
+                          ? tg.liveSummaryEven(
+                              formatPKR(plan.remaining),
+                              plan.months,
+                              formatPKR(plan.regularAmount)
+                            )
+                          : tg.liveSummaryMulti(
+                              formatPKR(plan.remaining),
+                              plan.months,
+                              plan.regularCount,
+                              formatPKR(plan.regularAmount),
+                              formatPKR(plan.lastInstallment)
+                            )}
+                    </p>
+                  ) : null}
+
+                  {currentBalance > 0 && plan.remaining > 0 && (
+                    <p className="text-[11px] font-semibold text-[#991B1B]">
+                      {tg.previousBalanceNotice(
+                        formatPKR(currentBalance),
+                        formatPKR(plan.remaining),
+                        formatPKR(newTotalDue)
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Long Plan Warning (> 36 months) */}
+              {amount > 0 && plan.months > 36 && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#B45309] flex items-start gap-2 leading-snug"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
+                  <span>
+                    {tg.longPlanWarning(
+                      plan.months,
+                      Math.floor(plan.months / 12),
+                      plan.months % 12
+                    )}
+                  </span>
+                </div>
+              )}
+
+              {/* Compact First Due Date Row */}
+              <div className="rounded-xl bg-white border border-[#DDE5E1] px-3 py-2 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-1.5 text-[#4A5D56]">
+                    <Calendar className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                    <span>{tg.firstDueDatePrefix}</span>
+                    <strong className="text-[#0F1F1A]">
+                      {formatDate(firstDueDate, lang)}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowDatePicker((v) => !v)}
+                    className="text-xs font-bold text-[#0B6B4F] hover:underline py-0.5"
+                  >
+                    {showDatePicker ? tg.hideDateLink : tg.changeDateLink}
+                  </button>
+                </div>
+
+                {showDatePicker && (
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={firstDueDate}
+                    onChange={(e) => {
+                      if (e.target.value) setFirstDueDate(e.target.value);
+                    }}
+                    className="w-full min-h-[42px] rounded-lg border border-[#CBD5E1] px-3 text-base font-num"
+                  />
+                )}
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <p
+              className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-bold text-[#B91C1C]"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+
+          {/* On phones/tablets: Save button scrolls with the form so all fields & Save remain accessible */}
+          {isCompactDevice && (
+            <div className="pt-1">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSave}
+                className="w-full min-h-[48px] rounded-full bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.99] text-white font-bold text-base shadow-sm transition disabled:opacity-60"
+              >
+                {saving
+                  ? t.saving
+                  : mode === 'cash'
+                    ? tg.saveCashBtn
+                    : tg.saveInstallmentBtn}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* DESKTOP LAYOUT: Sticky SAVE Button directly above always-visible Keypad */}
+        {!isCompactDevice && (
+          <>
+            <div className="shrink-0 bg-white border-t border-[#DDE5E1] px-3 py-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSave}
+                className="w-full min-h-[46px] rounded-full bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.99] text-white font-bold text-base shadow-sm transition disabled:opacity-60"
+              >
+                {saving
+                  ? t.saving
+                  : mode === 'cash'
+                    ? tg.saveCashBtn
+                    : tg.saveInstallmentBtn}
+              </button>
+            </div>
+
+            <DigiCalculatorKeypad
+              accent="red"
+              activeRawValue={activeRawValue}
+              onKeyPress={handleKeypadPress}
+              onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
+              enableKeyboard={
+                !itemsSheetOpen && !noteFocused && !showDatePicker && !showSaleDatePicker
+              }
+              backspaceAriaLabel={t.pin.backspaceLabel}
+            />
+          </>
+        )}
+
+        {/* PHONE / TABLET HIDEABLE KEYPAD PANEL */}
+        {isCompactDevice && effectiveKeypadOpen && (
+          <div
+            ref={keypadPanelRef}
+            className="absolute inset-x-0 bottom-0 z-30 bg-[#E6ECE9] shadow-[0_-6px_20px_rgba(15,31,26,0.14)]"
+          >
+            <div className="bg-white border-t border-[#CBD5E1] px-2">
+              <button
+                type="button"
+                onClick={hideKeypad}
+                className="w-full min-h-[44px] flex items-center justify-center gap-1.5 text-xs font-bold text-[#334155] hover:text-[#0F1F1A] active:bg-[#F1F5F3] rounded-lg transition"
+              >
+                <ChevronDown className="w-4 h-4 shrink-0" />
+                <span>{t.calculator.hideKeypadBtn}</span>
+              </button>
+            </div>
+            <DigiCalculatorKeypad
+              accent="red"
+              activeRawValue={activeRawValue}
+              onKeyPress={handleKeypadPress}
+              onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
+              enableKeyboard={
+                !itemsSheetOpen && !noteFocused && !showDatePicker && !showSaleDatePicker
+              }
+              backspaceAriaLabel={t.pin.backspaceLabel}
+            />
+          </div>
+        )}
+
+        {/* PHONE / TABLET FLOATING "SHOW KEYPAD" BUTTON WHEN HIDDEN */}
+        {isCompactDevice && !effectiveKeypadOpen && (
+          <button
+            type="button"
+            onClick={showKeypad}
+            className="absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap"
+          >
+            <Calculator className="w-4 h-4 shrink-0" />
+            <span>{t.calculator.showKeypadBtn}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Add Items Sheet */}
+      <AddItemsSheet
+        open={itemsSheetOpen}
+        lang={lang}
+        accent="red"
+        initialItems={items}
+        onSave={(nextItems, applyTotalAsAmount) => {
+          setItems(nextItems);
+          if (applyTotalAsAmount) {
+            const sum = nextItems.reduce((acc, it) => acc + it.total, 0);
+            if (sum > 0) {
+              setAmountRaw(String(Math.round(sum)));
+              setActiveField('amount');
+            }
+          }
+          setItemsSheetOpen(false);
+        }}
+        onClose={() => setItemsSheetOpen(false)}
+      />
+    </div>
+  );
+};
