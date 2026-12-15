@@ -1079,8 +1079,11 @@ export default function App() {
       return null;
     }
     return (
-      <div className="min-h-screen bg-[#F7F3E8] flex flex-col items-center justify-center p-6">
+      <div className="min-h-screen bg-[#0B5D46] flex flex-col items-center justify-center p-6 text-center">
         <Logo size={96} label={t.logoAriaLabel} />
+        <div className="mt-4 text-3xl font-bold text-[#F7F3E8]" lang="ur" dir="rtl">
+          قسط کھاتہ
+        </div>
       </div>
     );
   }

@@ -16,6 +16,7 @@ import {
   BACKUP_REMINDER_ENTRIES,
   isGoogleClientConfigured,
 } from '../config';
+import { Logo } from '../components/Logo';
 import { getTranslations } from '../i18n/translations';
 import type {
   AppSettings,
@@ -179,9 +180,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       <div className="py-4">
         <div className="rounded-2xl bg-white border border-[#DDE5E1] p-6 sm:p-8 max-w-lg mx-auto space-y-5">
           <div className="text-center space-y-2">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-[#ECFDF5] text-[#0B6B4F] flex items-center justify-center">
-              <Building2 className="w-7 h-7" />
-            </div>
+            <Logo size={56} label={t.logoAriaLabel} className="mx-auto" />
             <h1 className="text-2xl font-bold text-[#0F1F1A]">{tb.firstLaunchTitle}</h1>
             <p className="text-sm text-[#4A5D56] leading-relaxed">
               {tb.firstLaunchSubtitle}

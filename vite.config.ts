@@ -16,11 +16,11 @@ export default defineConfig(() => {
         filename: 'sw.js',
         scope: '/',
         includeAssets: [
-          'icon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
+          'icons/favicon-32.png',
+          'icons/icon-192.png',
+          'icons/icon-512.png',
+          'icons/apple-touch-icon-180.png',
+          'icons/icon-maskable-512.png',
         ],
         manifest: {
           id: '/',
@@ -28,7 +28,7 @@ export default defineConfig(() => {
           short_name: 'قسط کھاتہ',
           description: 'آف لائن اقساط کاروبار مینیجر — گاہک، اقساط، وصولی اور محفوظ گوگل ڈرائیو بیک اپ۔',
           theme_color: '#0B5D46',
-          background_color: '#F7F3E8',
+          background_color: '#0B5D46',
           display: 'standalone',
           orientation: 'portrait',
           dir: 'rtl',
@@ -37,19 +37,19 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/icons/icon-192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/icons/icon-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/icons/icon-maskable-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -57,7 +57,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cacheId: 'qist-khata-v2',
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globIgnores: ['icons/source-1024.png', 'assets/aistudio/**'],
           cleanupOutdatedCaches: true,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],

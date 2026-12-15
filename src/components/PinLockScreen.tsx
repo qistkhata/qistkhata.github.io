@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Delete, Lock } from 'lucide-react';
+import { Delete } from 'lucide-react';
+import { Logo } from './Logo';
 import { getTranslations } from '../i18n/translations';
 import type { Language } from '../types/models';
 import { verifyPin } from '../utils/crypto';
@@ -51,9 +52,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({
   return (
     <div className="min-h-[100dvh] pt-safe pb-safe bg-[#F7F9F8] flex flex-col items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-2xl bg-white border border-[#DDE5E1] p-6 text-center">
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-[#0B6B4F] text-white flex items-center justify-center mb-4">
-          <Lock className="w-7 h-7" />
-        </div>
+        <Logo size={56} label={t.logoAriaLabel} className="mx-auto mb-4" />
         <h1 className="text-xl font-bold text-[#0F1F1A]">
           <bdi className="bidi-plain">{shopName}</bdi>
         </h1>
