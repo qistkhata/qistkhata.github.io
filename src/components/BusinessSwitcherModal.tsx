@@ -182,6 +182,7 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
           name: name.trim(),
           phone: phone.trim(),
           updatedAt: now,
+          deletedAt: editingBusiness.deletedAt ?? null,
         }
       : {
           id: generateId('biz'),
@@ -189,6 +190,7 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
           phone: phone.trim(),
           createdAt: now,
           updatedAt: now,
+          deletedAt: null,
         };
     try {
       await onSave(record, !editingBusiness);

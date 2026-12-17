@@ -90,9 +90,61 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function formatReceiptNo(seq: number, _dateISO?: string): string {
+const DEVICE_ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function normalizeDeviceId(raw?: string | null): string | undefined {
+  if (!raw || typeof raw !== 'string') return undefined;
+  const cleaned = raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (cleaned.length < 3 || cleaned.length > 12) return undefined;
+  return cleaned;
+}
+
+export function generateDeviceId(length = 4): string {
+  const chars: string[] = [];
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(length);
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < length; i++) {
+      chars.push(DEVICE_ID_ALPHABET[bytes[i] % DEVICE_ID_ALPHABET.length]);
+    }
+    return chars.join('');
+  }
+  for (let i = 0; i < length; i++) {
+    chars.push(
+      DEVICE_ID_ALPHABET[Math.floor(Math.random() * DEVICE_ID_ALPHABET.length)]
+    );
+  }
+  return chars.join('');
+}
+
+export function formatReceiptNo(
+  seq: number,
+  _dateISO?: string,
+  deviceId?: string
+): string {
   const cleanSeq = Math.max(1, Math.round(seq || 1));
-  return `QK-${String(cleanSeq).padStart(4, '0')}`;
+  const seqStr = String(cleanSeq).padStart(4, '0');
+  const cleanDevice = normalizeDeviceId(deviceId);
+  if (cleanDevice) {
+    return `QK-${cleanDevice}-${seqStr}`;
+  }
+  return `QK-${seqStr}`;
+}
+
+export function parseDeviceReceiptSeq(
+  receiptNo: string | undefined,
+  deviceId?: string
+): number | null {
+  if (!receiptNo) return null;
+  const cleanDevice = normalizeDeviceId(deviceId);
+  if (!cleanDevice) return null;
+  const match = receiptNo
+    .trim()
+    .toUpperCase()
+    .match(new RegExp(`^QK-${cleanDevice}-(\\d+)$`));
+  if (!match) return null;
+  const n = Number(match[1]);
+  return Number.isFinite(n) && n >= 1 ? Math.round(n) : null;
 }
 
 export function formatItemLine(item: EntryItem): string {

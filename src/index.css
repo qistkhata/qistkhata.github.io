@@ -253,10 +253,47 @@ html[lang="ur"]:not([data-urdu-font="simple"]) .calc-compact .calc-tight-line {
     border: 1px solid #cbd5e1 !important;
     break-inside: avoid;
   }
-  body.printing-receipt .print-ledger-only {
+  body.printing-receipt .print-ledger-only,
+  body.printing-receipt .print-only:not(.print-receipt-only) {
     display: none !important;
   }
   body:not(.printing-receipt) .print-receipt-only {
     display: none !important;
+  }
+
+  /* Paper-size layouts for receipt printing */
+  .print-paper-a4 {
+    width: 100%;
+    max-width: 188mm;
+    margin: 0 auto;
+    padding: 6mm;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-paper-80mm {
+    width: 72mm;
+    max-width: 76mm;
+    margin: 0 auto;
+    padding: 2mm 1.5mm;
+    font-size: 11px !important;
+    line-height: 1.45 !important;
+    color: #000000 !important;
+  }
+
+  .print-paper-58mm {
+    width: 48mm;
+    max-width: 52mm;
+    margin: 0 auto;
+    padding: 1.5mm 1mm;
+    font-size: 10px !important;
+    line-height: 1.4 !important;
+    color: #000000 !important;
+  }
+
+  .print-paper-80mm *,
+  .print-paper-58mm * {
+    line-height: 1.45 !important;
+    color: #000000 !important;
   }
 }

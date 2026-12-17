@@ -14,43 +14,117 @@ import type {
   WalletEntry,
   WalletLinkedType,
 } from '../types/models';
+import {
+  generateDeviceId,
+  normalizeDeviceId,
+  parseDeviceReceiptSeq,
+} from '../utils/formatters';
 import { getLocalTodayISO, normalizeLocalDateISO } from '../utils/localDate';
 
 const DB_NAME = 'QistKhataDB';
 const DB_VERSION = 5;
-export const CURRENT_DB_DATA_VERSION = 6;
+export const CURRENT_DB_DATA_VERSION = 8;
 
 export const DEFAULT_WALLET_ACCOUNT_ID = 'wa_cash_default';
 export const WALLET_SYS_CAT_BIZ_COLLECTION = 'wcat_sys_biz_collection';
 export const WALLET_SYS_CAT_BIZ_PAYMENT = 'wcat_sys_biz_payment';
 
+export function isActiveRecord(record: { deletedAt?: string | null }): boolean {
+  return !record.deletedAt;
+}
+
+export function filterActiveRecords<T extends { deletedAt?: string | null }>(
+  records: T[]
+): T[] {
+  return records.filter(isActiveRecord);
+}
+
+function normalizeSyncFields<
+  T extends { createdAt?: string; updatedAt?: string; deletedAt?: string | null },
+>(record: T, fallbackNow: string): T & { updatedAt: string; deletedAt: string | null } {
+  return {
+    ...record,
+    updatedAt: record.updatedAt || record.createdAt || fallbackNow,
+    deletedAt: record.deletedAt === undefined ? null : record.deletedAt,
+  };
+}
+
+export function sanitizeDeviceReceiptSeqs(
+  raw?: Record<string, number>
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const cleanKey = normalizeDeviceId(k);
+    const num = Number(v);
+    if (cleanKey && Number.isFinite(num) && num >= 1) {
+      out[cleanKey] = Math.max(out[cleanKey] ?? 1, Math.round(num));
+    }
+  }
+  return out;
+}
+
+export function getMaxSeqFromEntriesForDevice(
+  entries: ReadonlyArray<{ receiptNo?: string }>,
+  deviceId: string
+): number {
+  let maxSeq = 0;
+  for (const e of entries) {
+    const parsed = parseDeviceReceiptSeq(e.receiptNo, deviceId);
+    if (parsed !== null && parsed > maxSeq) {
+      maxSeq = parsed;
+    }
+  }
+  return maxSeq;
+}
+
+async function ensureLocalDeviceIdInTx(
+  metaStore: IDBObjectStore,
+  fallbackSettingsDeviceId?: string
+): Promise<string> {
+  const existingRecord = await reqToPromise<{ key: string; value: string } | undefined>(
+    metaStore.get('device_id')
+  );
+  const existingClean = normalizeDeviceId(existingRecord?.value);
+  if (existingClean) {
+    return existingClean;
+  }
+  const resolved = normalizeDeviceId(fallbackSettingsDeviceId) || generateDeviceId();
+  metaStore.put({ key: 'device_id', value: resolved });
+  return resolved;
+}
+
 export const DEFAULT_WALLET_CATEGORIES: WalletCategory[] = [
-  { id: 'wcat_in_salary', kind: 'in', name: 'Salary', isDefault: true },
-  { id: 'wcat_in_gift', kind: 'in', name: 'Gift', isDefault: true },
-  { id: 'wcat_in_prize', kind: 'in', name: 'Prize / Reward', isDefault: true },
-  { id: 'wcat_in_business_withdrawal', kind: 'in', name: 'Business withdrawal', isDefault: true },
-  { id: 'wcat_in_other', kind: 'in', name: 'Other', isDefault: true },
+  { id: 'wcat_in_salary', kind: 'in', name: 'Salary', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_in_gift', kind: 'in', name: 'Gift', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_in_prize', kind: 'in', name: 'Prize / Reward', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_in_business_withdrawal', kind: 'in', name: 'Business withdrawal', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_in_other', kind: 'in', name: 'Other', isDefault: true, updatedAt: '', deletedAt: null },
   {
     id: WALLET_SYS_CAT_BIZ_COLLECTION,
     kind: 'in',
     name: 'Business collection',
     isDefault: true,
     isSystem: true,
+    updatedAt: '',
+    deletedAt: null,
   },
-  { id: 'wcat_out_food', kind: 'out', name: 'Food', isDefault: true },
-  { id: 'wcat_out_household', kind: 'out', name: 'Household', isDefault: true },
-  { id: 'wcat_out_bills', kind: 'out', name: 'Bills', isDefault: true },
-  { id: 'wcat_out_fuel', kind: 'out', name: 'Fuel / Transport', isDefault: true },
-  { id: 'wcat_out_education', kind: 'out', name: 'Education', isDefault: true },
-  { id: 'wcat_out_charity', kind: 'out', name: 'Charity (Sadqa)', isDefault: true },
-  { id: 'wcat_out_medical', kind: 'out', name: 'Medical', isDefault: true },
-  { id: 'wcat_out_other', kind: 'out', name: 'Other', isDefault: true },
+  { id: 'wcat_out_food', kind: 'out', name: 'Food', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_out_household', kind: 'out', name: 'Household', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_out_bills', kind: 'out', name: 'Bills', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_out_fuel', kind: 'out', name: 'Fuel / Transport', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_out_education', kind: 'out', name: 'Education', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_out_charity', kind: 'out', name: 'Charity (Sadqa)', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_out_medical', kind: 'out', name: 'Medical', isDefault: true, updatedAt: '', deletedAt: null },
+  { id: 'wcat_out_other', kind: 'out', name: 'Other', isDefault: true, updatedAt: '', deletedAt: null },
   {
     id: WALLET_SYS_CAT_BIZ_PAYMENT,
     kind: 'out',
     name: 'Business purchase / supplier payment',
     isDefault: true,
     isSystem: true,
+    updatedAt: '',
+    deletedAt: null,
   },
 ];
 
@@ -87,6 +161,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   nextReceiptSeq: 1,
   migratedToLedgerV2: true,
   walletLinkBusiness: true,
+  updatedAt: '',
+  deletedAt: null,
 };
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -309,6 +385,7 @@ export function migrateLegacyV1Data(params: {
             phone: (params.shopPhone || '').trim(),
             createdAt: nowISO,
             updatedAt: nowISO,
+            deletedAt: null,
           },
         ];
 
@@ -330,6 +407,8 @@ export function migrateLegacyV1Data(params: {
       advanceAmount: Math.max(0, Math.round(s.advanceAmount || 0)),
       monthlyInstallmentSnapshot: Math.max(0, Math.round(s.monthlyAmount || 0)),
       createdAt: baseCreated,
+      updatedAt: baseCreated,
+      deletedAt: null,
     });
   }
 
@@ -357,6 +436,8 @@ export function migrateLegacyV1Data(params: {
       linkedEntryId: p.isAdvance && p.saleId ? `le_sale_${p.saleId}` : undefined,
       receiptNo: p.receiptNo || undefined,
       createdAt: created,
+      updatedAt: created,
+      deletedAt: null,
     });
   }
 
@@ -384,10 +465,17 @@ export function migrateLegacyV1Data(params: {
       businessId: c.businessId || primaryBusinessId,
       monthlyInstallment: derivedMonthly && derivedMonthly > 0 ? Math.round(derivedMonthly) : undefined,
       nextDueDate: c.nextDueDate || earliestDue || undefined,
+      updatedAt: c.updatedAt || c.createdAt || nowISO,
+      deletedAt: c.deletedAt === undefined ? null : c.deletedAt,
     };
   });
 
-  return { businesses, customers, ledgerEntries, primaryBusinessId };
+  return {
+    businesses: businesses.map((b) => normalizeSyncFields(b, nowISO)),
+    customers,
+    ledgerEntries,
+    primaryBusinessId,
+  };
 }
 
 export async function getStoredDbVersion(): Promise<number> {
@@ -442,6 +530,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     legacyPayments,
     settingsRecord,
     dbVersionRecord,
+    deviceIdRecord,
   ] = await Promise.all([
     reqToPromise<Business[]>(tx.objectStore('businesses').getAll()),
     reqToPromise<Array<Omit<Customer, 'businessId'> & { businessId?: string }>>(
@@ -462,11 +551,23 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     reqToPromise<{ key: string; value: number } | undefined>(
       tx.objectStore('meta').get('db_version')
     ),
+    reqToPromise<{ key: string; value: string } | undefined>(
+      tx.objectStore('meta').get('device_id')
+    ),
   ]);
+
+  const nowISO = new Date().toISOString();
+  const storedDeviceId = normalizeDeviceId(deviceIdRecord?.value);
+  const localDeviceId =
+    storedDeviceId ||
+    normalizeDeviceId(settingsRecord?.value?.deviceId) ||
+    generateDeviceId();
 
   const settings: AppSettings = {
     ...DEFAULT_SETTINGS,
     ...(settingsRecord?.value || {}),
+    updatedAt: settingsRecord?.value?.updatedAt || nowISO,
+    deletedAt: settingsRecord?.value?.deletedAt === undefined ? null : settingsRecord.value.deletedAt,
   };
 
   const storedDbVersion =
@@ -502,7 +603,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
       const snapshotPayload: PreMigrationSnapshot = {
         fromVersion: storedDbVersion,
         toVersion: CURRENT_DB_DATA_VERSION,
-        createdAt: new Date().toISOString(),
+        createdAt: nowISO,
         data: {
           businesses: businesses || [],
           customers: rawCustomers || [],
@@ -558,7 +659,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
         ...nextSettings,
         activeBusinessId:
           nextSettings.activeBusinessId &&
-          migrated.businesses.some((b) => b.id === nextSettings.activeBusinessId)
+          migrated.businesses.some((b) => b.id === nextSettings.activeBusinessId && !b.deletedAt)
             ? nextSettings.activeBusinessId
             : migrated.primaryBusinessId,
         shopName: migrated.businesses[0].name,
@@ -569,7 +670,8 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     }
 
     // Ensure consistent businessId references without dropping any record
-    const fallbackBizId = nextBusinesses[0]?.id;
+    const activeBizList = nextBusinesses.filter((b) => !b.deletedAt);
+    const fallbackBizId = activeBizList[0]?.id || nextBusinesses[0]?.id;
     if (fallbackBizId) {
       nextCustomers = nextCustomers.map((c) =>
         c.businessId ? c : { ...c, businessId: fallbackBizId }
@@ -585,9 +687,9 @@ export async function getAllData(): Promise<AppDataSnapshot> {
       );
       if (
         !nextSettings.activeBusinessId ||
-        !nextBusinesses.some((b) => b.id === nextSettings.activeBusinessId)
+        !activeBizList.some((b) => b.id === nextSettings.activeBusinessId)
       ) {
-        nextSettings.activeBusinessId = fallbackBizId;
+        nextSettings.activeBusinessId = activeBizList[0]?.id || fallbackBizId;
       }
     }
 
@@ -598,7 +700,11 @@ export async function getAllData(): Promise<AppDataSnapshot> {
       if (defCat.isSystem) {
         const existing = existingCatMap.get(defCat.id);
         if (!existing || !existing.isSystem) {
-          const updatedCat = { ...defCat };
+          const updatedCat: WalletCategory = {
+            ...defCat,
+            updatedAt: existing?.updatedAt || nowISO,
+            deletedAt: existing?.deletedAt ?? null,
+          };
           if (existing) {
             const idx = nextWalletCategories.findIndex((c) => c.id === defCat.id);
             if (idx >= 0) nextWalletCategories[idx] = updatedCat;
@@ -609,14 +715,57 @@ export async function getAllData(): Promise<AppDataSnapshot> {
       }
     }
 
-    const nextWalletEntries: WalletEntry[] = (walletEntries || []).map((we) => ({
-      ...we,
-      source: we.source === 'business' ? 'business' : 'manual',
-    }));
+    // 2c. Backfill updatedAt (from createdAt or nowISO) and deletedAt: null on all active data records
+    nextBusinesses = nextBusinesses.map((b) => normalizeSyncFields(b, nowISO));
+    nextCustomers = nextCustomers.map((c) => normalizeSyncFields(c, nowISO));
+    nextLedgerEntries = nextLedgerEntries.map((e) => normalizeSyncFields(e, nowISO));
+    nextSuppliers = nextSuppliers.map((s) => normalizeSyncFields(s, nowISO));
+    nextSupplierEntries = nextSupplierEntries.map((se) => normalizeSyncFields(se, nowISO));
+    const nextWalletAccounts: WalletAccount[] = (walletAccounts || []).map((wa) =>
+      normalizeSyncFields(wa, nowISO)
+    );
+    const normalizedWalletCategories: WalletCategory[] = nextWalletCategories.map((wc) =>
+      normalizeSyncFields(wc, nowISO)
+    );
+    const nextWalletEntries: WalletEntry[] = (walletEntries || []).map((we) =>
+      normalizeSyncFields(
+        {
+          ...we,
+          source: we.source === 'business' ? 'business' : 'manual',
+        },
+        nowISO
+      )
+    );
 
     if (nextSettings.walletLinkBusiness === undefined) {
       nextSettings.walletLinkBusiness = true;
     }
+    const devSeqMap = sanitizeDeviceReceiptSeqs(nextSettings.deviceReceiptSeqs);
+    const maxEntrySeqForDevice = getMaxSeqFromEntriesForDevice(
+      nextLedgerEntries,
+      localDeviceId
+    );
+    const hasExistingSeqForDevice = devSeqMap[localDeviceId] !== undefined;
+    const isSingleDeviceUpgrade = Object.keys(devSeqMap).length === 0;
+    const initialDeviceSeq = Math.max(
+      1,
+      hasExistingSeqForDevice
+        ? devSeqMap[localDeviceId]
+        : isSingleDeviceUpgrade
+          ? nextSettings.nextReceiptSeq || 1
+          : 1,
+      maxEntrySeqForDevice > 0 ? maxEntrySeqForDevice + 1 : 1
+    );
+    devSeqMap[localDeviceId] = initialDeviceSeq;
+    nextSettings = normalizeSyncFields(
+      {
+        ...nextSettings,
+        deviceId: localDeviceId,
+        deviceReceiptSeqs: devSeqMap,
+        nextReceiptSeq: initialDeviceSeq,
+      },
+      nowISO
+    );
 
     // 3. Commit upgraded records + new dbVersion atomically
     const writeTx = db.transaction(
@@ -626,6 +775,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
         'ledgerEntries',
         'suppliers',
         'supplierEntries',
+        'walletAccounts',
         'walletCategories',
         'walletEntries',
         'meta',
@@ -637,6 +787,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     const entryStore = writeTx.objectStore('ledgerEntries');
     const supStore = writeTx.objectStore('suppliers');
     const supEntryStore = writeTx.objectStore('supplierEntries');
+    const wAccStore = writeTx.objectStore('walletAccounts');
     const wCatStore = writeTx.objectStore('walletCategories');
     const wEntryStore = writeTx.objectStore('walletEntries');
     const metaStore = writeTx.objectStore('meta');
@@ -646,9 +797,11 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     for (const e of nextLedgerEntries) entryStore.put(e);
     for (const s of nextSuppliers) supStore.put(s);
     for (const se of nextSupplierEntries) supEntryStore.put(se);
-    for (const wc of nextWalletCategories) wCatStore.put(wc);
+    for (const wa of nextWalletAccounts) wAccStore.put(wa);
+    for (const wc of normalizedWalletCategories) wCatStore.put(wc);
     for (const we of nextWalletEntries) wEntryStore.put(we);
 
+    metaStore.put({ key: 'device_id', value: localDeviceId });
     metaStore.put({ key: 'settings', value: nextSettings });
     metaStore.put({ key: 'db_version', value: CURRENT_DB_DATA_VERSION });
     await txDone(writeTx);
@@ -670,42 +823,85 @@ export async function getAllData(): Promise<AppDataSnapshot> {
       ledgerEntries: nextLedgerEntries,
       suppliers: nextSuppliers,
       supplierEntries: nextSupplierEntries,
-      walletAccounts: walletAccounts || [],
-      walletCategories: nextWalletCategories,
+      walletAccounts: nextWalletAccounts,
+      walletCategories: normalizedWalletCategories,
       walletEntries: nextWalletEntries,
       settings: nextSettings,
     };
   }
 
-  // Ensure activeBusinessId points to an existing business if businesses exist
+  const normalizedBusinesses = (businesses || []).map((b) => normalizeSyncFields(b, nowISO));
+  const activeBusinesses = normalizedBusinesses.filter((b) => !b.deletedAt);
+
+  // Ensure activeBusinessId points to an existing non-deleted business if active businesses exist
   if (
-    businesses.length > 0 &&
-    (!settings.activeBusinessId || !businesses.some((b) => b.id === settings.activeBusinessId))
+    activeBusinesses.length > 0 &&
+    (!settings.activeBusinessId ||
+      !activeBusinesses.some((b) => b.id === settings.activeBusinessId))
   ) {
-    settings.activeBusinessId = businesses[0].id;
+    settings.activeBusinessId = activeBusinesses[0].id;
+  }
+
+  const seqMap = sanitizeDeviceReceiptSeqs(settings.deviceReceiptSeqs);
+  const currentDeviceSeq = Math.max(1, seqMap[localDeviceId] ?? settings.nextReceiptSeq ?? 1);
+  const needsDeviceMetaWrite =
+    !storedDeviceId ||
+    settings.deviceId !== localDeviceId ||
+    seqMap[localDeviceId] !== currentDeviceSeq ||
+    settings.nextReceiptSeq !== currentDeviceSeq;
+
+  if (needsDeviceMetaWrite) {
+    seqMap[localDeviceId] = currentDeviceSeq;
+    settings.deviceId = localDeviceId;
+    settings.deviceReceiptSeqs = seqMap;
+    settings.nextReceiptSeq = currentDeviceSeq;
+    const devTx = db.transaction(['meta'], 'readwrite');
+    const metaStore = devTx.objectStore('meta');
+    metaStore.put({ key: 'device_id', value: localDeviceId });
+    metaStore.put({ key: 'settings', value: settings });
+    await txDone(devTx);
   }
 
   return {
-    businesses: businesses || [],
-    customers: (rawCustomers as Customer[]) || [],
-    ledgerEntries: ledgerEntries || [],
-    suppliers: suppliers || [],
-    supplierEntries: supplierEntries || [],
-    walletAccounts: walletAccounts || [],
-    walletCategories: walletCategories || [],
-    walletEntries: (walletEntries || []).map((we) => ({
-      ...we,
-      source: we.source === 'business' ? 'business' : 'manual',
-    })),
+    businesses: normalizedBusinesses,
+    customers: ((rawCustomers as Customer[]) || []).map((c) => normalizeSyncFields(c, nowISO)),
+    ledgerEntries: (ledgerEntries || []).map((e) => normalizeSyncFields(e, nowISO)),
+    suppliers: (suppliers || []).map((s) => normalizeSyncFields(s, nowISO)),
+    supplierEntries: (supplierEntries || []).map((se) => normalizeSyncFields(se, nowISO)),
+    walletAccounts: (walletAccounts || []).map((wa) => normalizeSyncFields(wa, nowISO)),
+    walletCategories: (walletCategories || []).map((wc) => normalizeSyncFields(wc, nowISO)),
+    walletEntries: (walletEntries || []).map((we) =>
+      normalizeSyncFields(
+        {
+          ...we,
+          source: we.source === 'business' ? 'business' : 'manual',
+        },
+        nowISO
+      )
+    ),
     settings,
   };
 }
 
-export async function saveSettings(settings: AppSettings): Promise<void> {
+export async function saveSettings(settings: AppSettings): Promise<AppSettings> {
   const db = await openDatabase();
   const tx = db.transaction(['meta'], 'readwrite');
-  tx.objectStore('meta').put({ key: 'settings', value: settings });
+  const metaStore = tx.objectStore('meta');
+  const localDeviceId = await ensureLocalDeviceIdInTx(metaStore, settings.deviceId);
+  const seqMap = sanitizeDeviceReceiptSeqs(settings.deviceReceiptSeqs);
+  const currentSeq = Math.max(1, seqMap[localDeviceId] ?? settings.nextReceiptSeq ?? 1);
+  seqMap[localDeviceId] = currentSeq;
+  const nextSettings: AppSettings = {
+    ...settings,
+    deviceId: localDeviceId,
+    deviceReceiptSeqs: seqMap,
+    nextReceiptSeq: currentSeq,
+    updatedAt: new Date().toISOString(),
+    deletedAt: settings.deletedAt === undefined ? null : settings.deletedAt,
+  };
+  metaStore.put({ key: 'settings', value: nextSettings });
   await txDone(tx);
+  return nextSettings;
 }
 
 export async function saveBusiness(
@@ -713,22 +909,30 @@ export async function saveBusiness(
   makeActive = false
 ): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['businesses', 'meta'], 'readwrite');
-  tx.objectStore('businesses').put(business);
+  const savedBiz: Business = {
+    ...business,
+    updatedAt: business.updatedAt || nowISO,
+    deletedAt: business.deletedAt === undefined ? null : business.deletedAt,
+  };
+  tx.objectStore('businesses').put(savedBiz);
 
   const metaStore = tx.objectStore('meta');
   const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
     metaStore.get('settings')
   );
   const cur = { ...DEFAULT_SETTINGS, ...(existing?.value || {}) };
-  const isActive = makeActive || !cur.activeBusinessId || cur.activeBusinessId === business.id;
+  const isActive = makeActive || !cur.activeBusinessId || cur.activeBusinessId === savedBiz.id;
   const nextSettings: AppSettings = {
     ...cur,
-    activeBusinessId: isActive ? business.id : cur.activeBusinessId,
-    shopName: isActive ? business.name : cur.shopName,
-    shopPhone: isActive ? business.phone : cur.shopPhone,
+    activeBusinessId: isActive ? savedBiz.id : cur.activeBusinessId,
+    shopName: isActive ? savedBiz.name : cur.shopName,
+    shopPhone: isActive ? savedBiz.phone : cur.shopPhone,
     onboardingCompleted: true,
     migratedToLedgerV2: true,
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -744,6 +948,7 @@ async function ensureWalletInfraInTx(
   tx: IDBTransaction,
   preferredAccountId?: string | null
 ): Promise<string> {
+  const nowISO = new Date().toISOString();
   const accStore = tx.objectStore('walletAccounts');
   const catStore = tx.objectStore('walletCategories');
   const [accounts, categories] = await Promise.all([
@@ -751,15 +956,28 @@ async function ensureWalletInfraInTx(
     reqToPromise<WalletCategory[]>(catStore.getAll()),
   ]);
 
-  const list = [...(accounts || [])];
+  const list = (accounts || []).filter((a) => !a.deletedAt);
   if (list.length === 0) {
-    const defAcc: WalletAccount = {
-      id: DEFAULT_WALLET_ACCOUNT_ID,
-      name: 'Cash in hand',
-      type: 'cash',
-      openingBalance: 0,
-      createdAt: new Date().toISOString(),
-    };
+    const existingDefault = (accounts || []).find(
+      (a) => a.id === DEFAULT_WALLET_ACCOUNT_ID
+    );
+    const defAcc: WalletAccount = existingDefault
+      ? {
+          ...existingDefault,
+          name: 'Cash in hand',
+          type: 'cash',
+          updatedAt: nowISO,
+          deletedAt: null,
+        }
+      : {
+          id: DEFAULT_WALLET_ACCOUNT_ID,
+          name: 'Cash in hand',
+          type: 'cash',
+          openingBalance: 0,
+          createdAt: nowISO,
+          updatedAt: nowISO,
+          deletedAt: null,
+        };
     accStore.put(defAcc);
     list.push(defAcc);
   }
@@ -767,7 +985,7 @@ async function ensureWalletInfraInTx(
   const existingCatIds = new Set((categories || []).map((c) => c.id));
   for (const defCat of DEFAULT_WALLET_CATEGORIES) {
     if (!existingCatIds.has(defCat.id)) {
-      catStore.put(defCat);
+      catStore.put({ ...defCat, updatedAt: nowISO, deletedAt: null });
     }
   }
 
@@ -798,23 +1016,30 @@ async function findLinkedWalletEntriesInTx(
 }
 
 /**
- * Internal helper: deletes every wallet entry linked to (linkedType, linkedId).
+ * Internal helper: soft-deletes every active wallet entry linked to (linkedType, linkedId).
  */
 async function deleteLinkedWalletEntriesInTx(
   tx: IDBTransaction,
   linkedType: WalletLinkedType,
-  linkedId: string
+  linkedId: string,
+  deletedAtISO: string
 ): Promise<void> {
   const store = tx.objectStore('walletEntries');
   const matches = await findLinkedWalletEntriesInTx(tx, linkedType, linkedId);
   for (const m of matches) {
-    store.delete(m.id);
+    if (!m.deletedAt) {
+      store.put({
+        ...m,
+        updatedAt: deletedAtISO,
+        deletedAt: deletedAtISO,
+      });
+    }
   }
 }
 
 /**
  * Internal helper: upserts at most ONE wallet entry for (linkedType, linkedId).
- * Never creates duplicates; removes any extras if present.
+ * Never creates duplicates; soft-deletes any extras if present.
  */
 async function upsertLinkedWalletEntryInTx(
   tx: IDBTransaction,
@@ -829,6 +1054,7 @@ async function upsertLinkedWalletEntryInTx(
     note: string;
     accountId: string;
     createdAt: string;
+    updatedAt: string;
     preserveExistingAccount?: boolean;
   }
 ): Promise<void> {
@@ -841,14 +1067,28 @@ async function upsertLinkedWalletEntryInTx(
 
   const safeAmount = Math.max(0, Math.round(params.amount || 0));
   if (safeAmount <= 0) {
-    for (const m of matches) store.delete(m.id);
+    for (const m of matches) {
+      if (!m.deletedAt) {
+        store.put({
+          ...m,
+          updatedAt: params.updatedAt,
+          deletedAt: params.updatedAt,
+        });
+      }
+    }
     return;
   }
 
-  const existing = matches[0];
-  // Remove any accidental duplicates
-  for (let i = 1; i < matches.length; i++) {
-    store.delete(matches[i].id);
+  const existing = matches.find((m) => !m.deletedAt) || matches[0];
+  // Soft-delete any accidental duplicates
+  for (const m of matches) {
+    if (existing && m.id !== existing.id && !m.deletedAt) {
+      store.put({
+        ...m,
+        updatedAt: params.updatedAt,
+        deletedAt: params.updatedAt,
+      });
+    }
   }
 
   const nextEntry: WalletEntry = {
@@ -863,6 +1103,8 @@ async function upsertLinkedWalletEntryInTx(
     note: params.note.trim() || undefined,
     date: normalizeLocalDateISO(params.date),
     createdAt: existing?.createdAt || params.createdAt,
+    updatedAt: params.updatedAt,
+    deletedAt: null,
     source: 'business',
     linkedType: params.linkedType,
     linkedId: params.linkedId,
@@ -883,6 +1125,7 @@ export async function deleteBusinessCascade(
   fallbackBusiness: Business | null
 ): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(
     [
       'businesses',
@@ -896,33 +1139,53 @@ export async function deleteBusinessCascade(
     'readwrite'
   );
 
-  tx.objectStore('businesses').delete(businessId);
+  const bizStore = tx.objectStore('businesses');
+  const existingBiz = await reqToPromise<Business | undefined>(bizStore.get(businessId));
+  if (existingBiz && !existingBiz.deletedAt) {
+    bizStore.put({ ...existingBiz, updatedAt: nowISO, deletedAt: nowISO });
+  }
 
   const customers = await reqToPromise<Customer[]>(
     tx.objectStore('customers').index('by_business').getAll(businessId)
   );
-  for (const c of customers) tx.objectStore('customers').delete(c.id);
+  const custStore = tx.objectStore('customers');
+  for (const c of customers) {
+    if (!c.deletedAt) {
+      custStore.put({ ...c, updatedAt: nowISO, deletedAt: nowISO });
+    }
+  }
 
   const entries = await reqToPromise<LedgerEntry[]>(
     tx.objectStore('ledgerEntries').index('by_business').getAll(businessId)
   );
+  const entryStore = tx.objectStore('ledgerEntries');
   for (const e of entries) {
-    tx.objectStore('ledgerEntries').delete(e.id);
-    await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', e.id);
+    if (!e.deletedAt) {
+      entryStore.put({ ...e, updatedAt: nowISO, deletedAt: nowISO });
+    }
+    await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', e.id, nowISO);
   }
 
   const suppliers = await reqToPromise<Supplier[]>(
     tx.objectStore('suppliers').index('by_business').getAll(businessId)
   );
-  for (const s of suppliers) tx.objectStore('suppliers').delete(s.id);
+  const supStore = tx.objectStore('suppliers');
+  for (const s of suppliers) {
+    if (!s.deletedAt) {
+      supStore.put({ ...s, updatedAt: nowISO, deletedAt: nowISO });
+    }
+  }
 
   const supEntries = await reqToPromise<SupplierEntry[]>(
     tx.objectStore('supplierEntries').index('by_business').getAll(businessId)
   );
+  const supEntryStore = tx.objectStore('supplierEntries');
   for (const se of supEntries) {
-    tx.objectStore('supplierEntries').delete(se.id);
-    await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', se.id);
-    await deleteLinkedWalletEntriesInTx(tx, 'purchase', se.id);
+    if (!se.deletedAt) {
+      supEntryStore.put({ ...se, updatedAt: nowISO, deletedAt: nowISO });
+    }
+    await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', se.id, nowISO);
+    await deleteLinkedWalletEntriesInTx(tx, 'purchase', se.id, nowISO);
   }
 
   const metaStore = tx.objectStore('meta');
@@ -936,6 +1199,8 @@ export async function deleteBusinessCascade(
     shopName: fallbackBusiness?.name || DEFAULT_SETTINGS.shopName,
     shopPhone: fallbackBusiness?.phone || '',
     onboardingCompleted: Boolean(fallbackBusiness),
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -948,8 +1213,14 @@ export async function saveCustomer(
   incrementBackupCounter: boolean
 ): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['customers', 'meta'], 'readwrite');
-  tx.objectStore('customers').put(customer);
+  const savedCustomer: Customer = {
+    ...customer,
+    updatedAt: customer.updatedAt || nowISO,
+    deletedAt: customer.deletedAt === undefined ? null : customer.deletedAt,
+  };
+  tx.objectStore('customers').put(savedCustomer);
 
   const metaStore = tx.objectStore('meta');
   const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
@@ -960,6 +1231,8 @@ export async function saveCustomer(
     ...cur,
     onboardingCompleted: true,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + (incrementBackupCounter ? 1 : 0),
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -969,16 +1242,24 @@ export async function saveCustomer(
 
 export async function deleteCustomerCascade(customerId: string): Promise<void> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['customers', 'ledgerEntries', 'walletEntries'], 'readwrite');
 
-  tx.objectStore('customers').delete(customerId);
+  const custStore = tx.objectStore('customers');
+  const existingCustomer = await reqToPromise<Customer | undefined>(custStore.get(customerId));
+  if (existingCustomer && !existingCustomer.deletedAt) {
+    custStore.put({ ...existingCustomer, updatedAt: nowISO, deletedAt: nowISO });
+  }
 
   const entries = await reqToPromise<LedgerEntry[]>(
     tx.objectStore('ledgerEntries').index('by_customer').getAll(customerId)
   );
+  const entryStore = tx.objectStore('ledgerEntries');
   for (const e of entries) {
-    tx.objectStore('ledgerEntries').delete(e.id);
-    await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', e.id);
+    if (!e.deletedAt) {
+      entryStore.put({ ...e, updatedAt: nowISO, deletedAt: nowISO });
+    }
+    await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', e.id, nowISO);
   }
 
   await txDone(tx);
@@ -1000,6 +1281,7 @@ export async function saveLedgerEntriesTransaction(params: {
   };
 }): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(
     [
       'ledgerEntries',
@@ -1014,14 +1296,23 @@ export async function saveLedgerEntriesTransaction(params: {
 
   const entryStore = tx.objectStore('ledgerEntries');
   for (const entry of params.entries) {
-    entryStore.put(entry);
+    entryStore.put({
+      ...entry,
+      updatedAt: entry.updatedAt || nowISO,
+      deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
+    });
   }
-  tx.objectStore('customers').put(params.updatedCustomer);
+  tx.objectStore('customers').put({
+    ...params.updatedCustomer,
+    updatedAt: params.updatedCustomer.updatedAt || nowISO,
+    deletedAt:
+      params.updatedCustomer.deletedAt === undefined ? null : params.updatedCustomer.deletedAt,
+  });
 
   // Sync actual money received (I GOT, cash sale, or advance > 0) into Wallet atomically
   if (params.walletSync?.enabled && params.walletSync.accountId) {
     const cashEntries = params.entries.filter(
-      (e) => (e.type === 'got' || e.type === 'gave_cash') && e.amount > 0
+      (e) => !e.deletedAt && (e.type === 'got' || e.type === 'gave_cash') && e.amount > 0
     );
     if (cashEntries.length > 0) {
       const targetAccountId = await ensureWalletInfraInTx(
@@ -1040,6 +1331,7 @@ export async function saveLedgerEntriesTransaction(params: {
           note: buildLinkedWalletNote(params.walletSync.customerName, ce.note),
           accountId: targetAccountId,
           createdAt: ce.createdAt,
+          updatedAt: ce.updatedAt || nowISO,
         });
       }
     }
@@ -1050,11 +1342,20 @@ export async function saveLedgerEntriesTransaction(params: {
     metaStore.get('settings')
   );
   const cur = { ...DEFAULT_SETTINGS, ...(existing?.value || {}) };
+  const localDeviceId = await ensureLocalDeviceIdInTx(metaStore, cur.deviceId);
+  const seqMap = sanitizeDeviceReceiptSeqs(cur.deviceReceiptSeqs);
+  const baseSeq = Math.max(1, seqMap[localDeviceId] ?? cur.nextReceiptSeq ?? 1);
+  const nextSeq = baseSeq + Math.max(0, Math.round(params.receiptCountDelta || 0));
+  seqMap[localDeviceId] = nextSeq;
   const nextSettings: AppSettings = {
     ...cur,
     onboardingCompleted: true,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + 1,
-    nextReceiptSeq: cur.nextReceiptSeq + params.receiptCountDelta,
+    deviceId: localDeviceId,
+    deviceReceiptSeqs: seqMap,
+    nextReceiptSeq: nextSeq,
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -1064,11 +1365,15 @@ export async function saveLedgerEntriesTransaction(params: {
 
 export async function deleteLedgerEntry(entryIds: string[]): Promise<void> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['ledgerEntries', 'walletEntries'], 'readwrite');
   const store = tx.objectStore('ledgerEntries');
   for (const id of entryIds) {
-    store.delete(id);
-    await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', id);
+    const existing = await reqToPromise<LedgerEntry | undefined>(store.get(id));
+    if (existing && !existing.deletedAt) {
+      store.put({ ...existing, updatedAt: nowISO, deletedAt: nowISO });
+    }
+    await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', id, nowISO);
   }
   await txDone(tx);
 }
@@ -1082,51 +1387,62 @@ export async function updateLedgerEntry(
   }
 ): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(
     ['ledgerEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'],
     'readwrite'
   );
-  tx.objectStore('ledgerEntries').put(entry);
+  const savedEntry: LedgerEntry = {
+    ...entry,
+    updatedAt: nowISO,
+    deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
+  };
+  tx.objectStore('ledgerEntries').put(savedEntry);
 
   const isCashReceiving =
-    (entry.type === 'got' || entry.type === 'gave_cash') && entry.amount > 0;
-  const existingLinked = await findLinkedWalletEntriesInTx(tx, 'ledgerEntry', entry.id);
+    !savedEntry.deletedAt &&
+    (savedEntry.type === 'got' || savedEntry.type === 'gave_cash') &&
+    savedEntry.amount > 0;
+  const allLinked = await findLinkedWalletEntriesInTx(tx, 'ledgerEntry', savedEntry.id);
+  const existingActiveLinked = allLinked.filter((e) => !e.deletedAt);
 
-  if (existingLinked.length > 0) {
+  if (existingActiveLinked.length > 0) {
     if (isCashReceiving) {
       const fallbackAccId = await ensureWalletInfraInTx(
         tx,
-        existingLinked[0].accountId || walletSync?.defaultAccountId
+        existingActiveLinked[0].accountId || walletSync?.defaultAccountId
       );
       await upsertLinkedWalletEntryInTx(tx, {
         linkedType: 'ledgerEntry',
-        linkedId: entry.id,
-        businessId: entry.businessId,
+        linkedId: savedEntry.id,
+        businessId: savedEntry.businessId,
         kind: 'in',
         categoryId: WALLET_SYS_CAT_BIZ_COLLECTION,
-        amount: entry.amount,
-        date: entry.date,
-        note: buildLinkedWalletNote(walletSync?.customerName || '', entry.note),
+        amount: savedEntry.amount,
+        date: savedEntry.date,
+        note: buildLinkedWalletNote(walletSync?.customerName || '', savedEntry.note),
         accountId: fallbackAccId,
-        createdAt: entry.createdAt,
+        createdAt: savedEntry.createdAt,
+        updatedAt: nowISO,
         preserveExistingAccount: true,
       });
     } else {
-      await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', entry.id);
+      await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', savedEntry.id, nowISO);
     }
   } else if (isCashReceiving && walletSync?.linkEnabled) {
     const targetAccountId = await ensureWalletInfraInTx(tx, walletSync.defaultAccountId);
     await upsertLinkedWalletEntryInTx(tx, {
       linkedType: 'ledgerEntry',
-      linkedId: entry.id,
-      businessId: entry.businessId,
+      linkedId: savedEntry.id,
+      businessId: savedEntry.businessId,
       kind: 'in',
       categoryId: WALLET_SYS_CAT_BIZ_COLLECTION,
-      amount: entry.amount,
-      date: entry.date,
-      note: buildLinkedWalletNote(walletSync.customerName, entry.note),
+      amount: savedEntry.amount,
+      date: savedEntry.date,
+      note: buildLinkedWalletNote(walletSync.customerName, savedEntry.note),
       accountId: targetAccountId,
-      createdAt: entry.createdAt,
+      createdAt: savedEntry.createdAt,
+      updatedAt: nowISO,
     });
   }
 
@@ -1138,6 +1454,8 @@ export async function updateLedgerEntry(
   const nextSettings: AppSettings = {
     ...cur,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + 1,
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -1150,8 +1468,14 @@ export async function saveSupplier(
   incrementBackupCounter: boolean
 ): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['suppliers', 'meta'], 'readwrite');
-  tx.objectStore('suppliers').put(supplier);
+  const savedSupplier: Supplier = {
+    ...supplier,
+    updatedAt: supplier.updatedAt || nowISO,
+    deletedAt: supplier.deletedAt === undefined ? null : supplier.deletedAt,
+  };
+  tx.objectStore('suppliers').put(savedSupplier);
 
   const metaStore = tx.objectStore('meta');
   const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
@@ -1162,6 +1486,8 @@ export async function saveSupplier(
     ...cur,
     onboardingCompleted: true,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + (incrementBackupCounter ? 1 : 0),
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -1171,17 +1497,25 @@ export async function saveSupplier(
 
 export async function deleteSupplierCascade(supplierId: string): Promise<void> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['suppliers', 'supplierEntries', 'walletEntries'], 'readwrite');
 
-  tx.objectStore('suppliers').delete(supplierId);
+  const supStore = tx.objectStore('suppliers');
+  const existingSupplier = await reqToPromise<Supplier | undefined>(supStore.get(supplierId));
+  if (existingSupplier && !existingSupplier.deletedAt) {
+    supStore.put({ ...existingSupplier, updatedAt: nowISO, deletedAt: nowISO });
+  }
 
   const entries = await reqToPromise<SupplierEntry[]>(
     tx.objectStore('supplierEntries').index('by_supplier').getAll(supplierId)
   );
+  const supEntryStore = tx.objectStore('supplierEntries');
   for (const e of entries) {
-    tx.objectStore('supplierEntries').delete(e.id);
-    await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', e.id);
-    await deleteLinkedWalletEntriesInTx(tx, 'purchase', e.id);
+    if (!e.deletedAt) {
+      supEntryStore.put({ ...e, updatedAt: nowISO, deletedAt: nowISO });
+    }
+    await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', e.id, nowISO);
+    await deleteLinkedWalletEntriesInTx(tx, 'purchase', e.id, nowISO);
   }
 
   await txDone(tx);
@@ -1196,31 +1530,39 @@ export async function saveSupplierEntry(
   }
 ): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(
     ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'],
     'readwrite'
   );
-  tx.objectStore('supplierEntries').put(entry);
+  const savedEntry: SupplierEntry = {
+    ...entry,
+    updatedAt: entry.updatedAt || nowISO,
+    deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
+  };
+  tx.objectStore('supplierEntries').put(savedEntry);
 
   // Only actual money paid (supplier payment) creates a Wallet Money Out entry; credit purchases create nothing.
   if (
-    entry.type === 'payment' &&
-    entry.amount > 0 &&
+    !savedEntry.deletedAt &&
+    savedEntry.type === 'payment' &&
+    savedEntry.amount > 0 &&
     walletSync?.enabled &&
     walletSync.accountId
   ) {
     const targetAccountId = await ensureWalletInfraInTx(tx, walletSync.accountId);
     await upsertLinkedWalletEntryInTx(tx, {
       linkedType: 'supplierPayment',
-      linkedId: entry.id,
-      businessId: entry.businessId,
+      linkedId: savedEntry.id,
+      businessId: savedEntry.businessId,
       kind: 'out',
       categoryId: WALLET_SYS_CAT_BIZ_PAYMENT,
-      amount: entry.amount,
-      date: entry.date,
-      note: buildLinkedWalletNote(walletSync.supplierName, entry.note),
+      amount: savedEntry.amount,
+      date: savedEntry.date,
+      note: buildLinkedWalletNote(walletSync.supplierName, savedEntry.note),
       accountId: targetAccountId,
-      createdAt: entry.createdAt,
+      createdAt: savedEntry.createdAt,
+      updatedAt: savedEntry.updatedAt,
     });
   }
 
@@ -1233,6 +1575,8 @@ export async function saveSupplierEntry(
     ...cur,
     onboardingCompleted: true,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + 1,
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -1249,54 +1593,63 @@ export async function updateSupplierEntry(
   }
 ): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(
     ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'],
     'readwrite'
   );
-  tx.objectStore('supplierEntries').put(entry);
+  const savedEntry: SupplierEntry = {
+    ...entry,
+    updatedAt: nowISO,
+    deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
+  };
+  tx.objectStore('supplierEntries').put(savedEntry);
 
-  const isPayment = entry.type === 'payment' && entry.amount > 0;
-  const existingPaymentLinks = await findLinkedWalletEntriesInTx(
+  const isPayment = !savedEntry.deletedAt && savedEntry.type === 'payment' && savedEntry.amount > 0;
+  const allPaymentLinks = await findLinkedWalletEntriesInTx(
     tx,
     'supplierPayment',
-    entry.id
+    savedEntry.id
   );
+  const existingActivePaymentLinks = allPaymentLinks.filter((e) => !e.deletedAt);
 
-  if (existingPaymentLinks.length > 0) {
+  if (existingActivePaymentLinks.length > 0) {
     if (isPayment) {
       const fallbackAccId = await ensureWalletInfraInTx(
         tx,
-        existingPaymentLinks[0].accountId || walletSync?.defaultAccountId
+        existingActivePaymentLinks[0].accountId || walletSync?.defaultAccountId
       );
       await upsertLinkedWalletEntryInTx(tx, {
         linkedType: 'supplierPayment',
-        linkedId: entry.id,
-        businessId: entry.businessId,
+        linkedId: savedEntry.id,
+        businessId: savedEntry.businessId,
         kind: 'out',
         categoryId: WALLET_SYS_CAT_BIZ_PAYMENT,
-        amount: entry.amount,
-        date: entry.date,
-        note: buildLinkedWalletNote(walletSync?.supplierName || '', entry.note),
+        amount: savedEntry.amount,
+        date: savedEntry.date,
+        note: buildLinkedWalletNote(walletSync?.supplierName || '', savedEntry.note),
         accountId: fallbackAccId,
-        createdAt: entry.createdAt,
+        createdAt: savedEntry.createdAt,
+        updatedAt: nowISO,
         preserveExistingAccount: true,
       });
     } else {
-      await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', entry.id);
+      await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', savedEntry.id, nowISO);
     }
   } else if (isPayment && walletSync?.linkEnabled) {
     const targetAccountId = await ensureWalletInfraInTx(tx, walletSync.defaultAccountId);
     await upsertLinkedWalletEntryInTx(tx, {
       linkedType: 'supplierPayment',
-      linkedId: entry.id,
-      businessId: entry.businessId,
+      linkedId: savedEntry.id,
+      businessId: savedEntry.businessId,
       kind: 'out',
       categoryId: WALLET_SYS_CAT_BIZ_PAYMENT,
-      amount: entry.amount,
-      date: entry.date,
-      note: buildLinkedWalletNote(walletSync.supplierName, entry.note),
+      amount: savedEntry.amount,
+      date: savedEntry.date,
+      note: buildLinkedWalletNote(walletSync.supplierName, savedEntry.note),
       accountId: targetAccountId,
-      createdAt: entry.createdAt,
+      createdAt: savedEntry.createdAt,
+      updatedAt: nowISO,
     });
   }
 
@@ -1308,6 +1661,8 @@ export async function updateSupplierEntry(
   const nextSettings: AppSettings = {
     ...cur,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + 1,
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -1317,10 +1672,15 @@ export async function updateSupplierEntry(
 
 export async function deleteSupplierEntry(entryId: string): Promise<void> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['supplierEntries', 'walletEntries'], 'readwrite');
-  tx.objectStore('supplierEntries').delete(entryId);
-  await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', entryId);
-  await deleteLinkedWalletEntriesInTx(tx, 'purchase', entryId);
+  const supEntryStore = tx.objectStore('supplierEntries');
+  const existing = await reqToPromise<SupplierEntry | undefined>(supEntryStore.get(entryId));
+  if (existing && !existing.deletedAt) {
+    supEntryStore.put({ ...existing, updatedAt: nowISO, deletedAt: nowISO });
+  }
+  await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', entryId, nowISO);
+  await deleteLinkedWalletEntriesInTx(tx, 'purchase', entryId, nowISO);
   await txDone(tx);
 }
 
@@ -1333,6 +1693,7 @@ export async function ensureWalletDefaults(): Promise<{
   walletCategories: WalletCategory[];
 }> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['walletAccounts', 'walletCategories'], 'readwrite');
   const accStore = tx.objectStore('walletAccounts');
   const catStore = tx.objectStore('walletCategories');
@@ -1342,25 +1703,46 @@ export async function ensureWalletDefaults(): Promise<{
     reqToPromise<WalletCategory[]>(catStore.getAll()),
   ]);
 
-  const accounts = [...(existingAccounts || [])];
-  if (accounts.length === 0) {
-    const defaultAccount: WalletAccount = {
-      id: DEFAULT_WALLET_ACCOUNT_ID,
-      name: 'Cash in hand',
-      type: 'cash',
-      openingBalance: 0,
-      createdAt: new Date().toISOString(),
-    };
+  const accounts = (existingAccounts || []).map((a) => normalizeSyncFields(a, nowISO));
+  if (accounts.filter((a) => !a.deletedAt).length === 0) {
+    const existingDefault = accounts.find((a) => a.id === DEFAULT_WALLET_ACCOUNT_ID);
+    const defaultAccount: WalletAccount = existingDefault
+      ? {
+          ...existingDefault,
+          name: 'Cash in hand',
+          type: 'cash',
+          updatedAt: nowISO,
+          deletedAt: null,
+        }
+      : {
+          id: DEFAULT_WALLET_ACCOUNT_ID,
+          name: 'Cash in hand',
+          type: 'cash',
+          openingBalance: 0,
+          createdAt: nowISO,
+          updatedAt: nowISO,
+          deletedAt: null,
+        };
     accStore.put(defaultAccount);
-    accounts.push(defaultAccount);
+    if (existingDefault) {
+      const idx = accounts.findIndex((a) => a.id === DEFAULT_WALLET_ACCOUNT_ID);
+      if (idx >= 0) accounts[idx] = defaultAccount;
+    } else {
+      accounts.push(defaultAccount);
+    }
   }
 
-  const categories = [...(existingCategories || [])];
+  const categories = (existingCategories || []).map((c) => normalizeSyncFields(c, nowISO));
   const existingCatIds = new Set(categories.map((c) => c.id));
   for (const defCat of DEFAULT_WALLET_CATEGORIES) {
     if (!existingCatIds.has(defCat.id)) {
-      catStore.put(defCat);
-      categories.push(defCat);
+      const seededCat: WalletCategory = {
+        ...defCat,
+        updatedAt: nowISO,
+        deletedAt: null,
+      };
+      catStore.put(seededCat);
+      categories.push(seededCat);
     }
   }
 
@@ -1373,8 +1755,14 @@ export async function saveWalletAccount(
   incrementBackupCounter = false
 ): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['walletAccounts', 'meta'], 'readwrite');
-  tx.objectStore('walletAccounts').put(account);
+  const savedAccount: WalletAccount = {
+    ...account,
+    updatedAt: account.updatedAt || nowISO,
+    deletedAt: account.deletedAt === undefined ? null : account.deletedAt,
+  };
+  tx.objectStore('walletAccounts').put(savedAccount);
 
   const metaStore = tx.objectStore('meta');
   const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
@@ -1384,6 +1772,8 @@ export async function saveWalletAccount(
   const nextSettings: AppSettings = {
     ...cur,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + (incrementBackupCounter ? 1 : 0),
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -1391,11 +1781,21 @@ export async function saveWalletAccount(
   return nextSettings;
 }
 
-export async function deleteWalletAccount(accountId: string): Promise<void> {
+export async function deleteWalletAccount(
+  accountId: string
+): Promise<{ updatedAt: string; deletedAt: string } | null> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['walletAccounts'], 'readwrite');
-  tx.objectStore('walletAccounts').delete(accountId);
+  const store = tx.objectStore('walletAccounts');
+  const existing = await reqToPromise<WalletAccount | undefined>(store.get(accountId));
+  let result: { updatedAt: string; deletedAt: string } | null = null;
+  if (existing && !existing.deletedAt) {
+    store.put({ ...existing, updatedAt: nowISO, deletedAt: nowISO });
+    result = { updatedAt: nowISO, deletedAt: nowISO };
+  }
   await txDone(tx);
+  return result;
 }
 
 export async function saveWalletCategory(category: WalletCategory): Promise<void> {
@@ -1407,28 +1807,49 @@ export async function saveWalletCategory(category: WalletCategory): Promise<void
     return;
   }
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['walletCategories'], 'readwrite');
-  tx.objectStore('walletCategories').put(category);
+  tx.objectStore('walletCategories').put({
+    ...category,
+    updatedAt: category.updatedAt || nowISO,
+    deletedAt: category.deletedAt === undefined ? null : category.deletedAt,
+  });
   await txDone(tx);
 }
 
-export async function deleteWalletCategory(categoryId: string): Promise<void> {
+export async function deleteWalletCategory(
+  categoryId: string
+): Promise<{ updatedAt: string; deletedAt: string } | null> {
   if (
     categoryId === WALLET_SYS_CAT_BIZ_COLLECTION ||
     categoryId === WALLET_SYS_CAT_BIZ_PAYMENT
   ) {
-    return;
+    return null;
   }
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['walletCategories'], 'readwrite');
-  tx.objectStore('walletCategories').delete(categoryId);
+  const store = tx.objectStore('walletCategories');
+  const existing = await reqToPromise<WalletCategory | undefined>(store.get(categoryId));
+  let result: { updatedAt: string; deletedAt: string } | null = null;
+  if (existing && !existing.isSystem && !existing.deletedAt) {
+    store.put({ ...existing, updatedAt: nowISO, deletedAt: nowISO });
+    result = { updatedAt: nowISO, deletedAt: nowISO };
+  }
   await txDone(tx);
+  return result;
 }
 
 export async function saveWalletEntry(entry: WalletEntry): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['walletEntries', 'meta'], 'readwrite');
-  tx.objectStore('walletEntries').put(entry);
+  const savedEntry: WalletEntry = {
+    ...entry,
+    updatedAt: entry.updatedAt || nowISO,
+    deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
+  };
+  tx.objectStore('walletEntries').put(savedEntry);
 
   const metaStore = tx.objectStore('meta');
   const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
@@ -1438,6 +1859,8 @@ export async function saveWalletEntry(entry: WalletEntry): Promise<AppSettings> 
   const nextSettings: AppSettings = {
     ...cur,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + 1,
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
 
@@ -1445,17 +1868,25 @@ export async function saveWalletEntry(entry: WalletEntry): Promise<AppSettings> 
   return nextSettings;
 }
 
-export async function deleteWalletEntry(entryId: string): Promise<void> {
+export async function deleteWalletEntry(
+  entryId: string
+): Promise<{ updatedAt: string; deletedAt: string } | null> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(['walletEntries'], 'readwrite');
   const store = tx.objectStore('walletEntries');
   const existing = await reqToPromise<WalletEntry | undefined>(store.get(entryId));
   if (existing && existing.source === 'business') {
     await txDone(tx);
-    return;
+    return null;
   }
-  store.delete(entryId);
+  let result: { updatedAt: string; deletedAt: string } | null = null;
+  if (existing && !existing.deletedAt) {
+    store.put({ ...existing, updatedAt: nowISO, deletedAt: nowISO });
+    result = { updatedAt: nowISO, deletedAt: nowISO };
+  }
   await txDone(tx);
+  return result;
 }
 
 /**
@@ -1474,6 +1905,7 @@ export async function replaceAllData(data: {
   settingsPatch?: Partial<AppSettings>;
 }): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(
     [
       'businesses',
@@ -1504,33 +1936,76 @@ export async function replaceAllData(data: {
   tx.objectStore('installments').clear();
   tx.objectStore('payments').clear();
 
-  for (const b of data.businesses) tx.objectStore('businesses').put(b);
-  for (const c of data.customers) tx.objectStore('customers').put(c);
-  for (const e of data.ledgerEntries) tx.objectStore('ledgerEntries').put(e);
-  for (const s of data.suppliers || []) tx.objectStore('suppliers').put(s);
-  for (const se of data.supplierEntries || []) tx.objectStore('supplierEntries').put(se);
-  for (const wa of data.walletAccounts || []) tx.objectStore('walletAccounts').put(wa);
-  for (const wc of data.walletCategories || []) tx.objectStore('walletCategories').put(wc);
-  for (const we of data.walletEntries || []) tx.objectStore('walletEntries').put(we);
+  const normalizedBusinesses = data.businesses.map((b) => normalizeSyncFields(b, nowISO));
+  for (const b of normalizedBusinesses) tx.objectStore('businesses').put(b);
+  for (const c of data.customers) {
+    tx.objectStore('customers').put(normalizeSyncFields(c, nowISO));
+  }
+  for (const e of data.ledgerEntries) {
+    tx.objectStore('ledgerEntries').put(normalizeSyncFields(e, nowISO));
+  }
+  for (const s of data.suppliers || []) {
+    tx.objectStore('suppliers').put(normalizeSyncFields(s, nowISO));
+  }
+  for (const se of data.supplierEntries || []) {
+    tx.objectStore('supplierEntries').put(normalizeSyncFields(se, nowISO));
+  }
+  for (const wa of data.walletAccounts || []) {
+    tx.objectStore('walletAccounts').put(normalizeSyncFields(wa, nowISO));
+  }
+  for (const wc of data.walletCategories || []) {
+    tx.objectStore('walletCategories').put(normalizeSyncFields(wc, nowISO));
+  }
+  for (const we of data.walletEntries || []) {
+    tx.objectStore('walletEntries').put(normalizeSyncFields(we, nowISO));
+  }
 
   const metaStore = tx.objectStore('meta');
   const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
     metaStore.get('settings')
   );
+  const localDeviceId = await ensureLocalDeviceIdInTx(metaStore, existing?.value?.deviceId);
+  const existingSeqs = sanitizeDeviceReceiptSeqs(existing?.value?.deviceReceiptSeqs);
+  const incomingSeqs = sanitizeDeviceReceiptSeqs(data.settingsPatch?.deviceReceiptSeqs);
+  const mergedSeqs: Record<string, number> = { ...incomingSeqs };
+  for (const [dev, seq] of Object.entries(existingSeqs)) {
+    mergedSeqs[dev] = Math.max(mergedSeqs[dev] ?? 1, seq);
+  }
+  const maxEntrySeqForDevice = getMaxSeqFromEntriesForDevice(
+    data.ledgerEntries,
+    localDeviceId
+  );
+  const nextDeviceSeq = Math.max(
+    1,
+    mergedSeqs[localDeviceId] ?? 1,
+    existingSeqs[localDeviceId] ?? 1,
+    maxEntrySeqForDevice > 0 ? maxEntrySeqForDevice + 1 : 1
+  );
+  mergedSeqs[localDeviceId] = nextDeviceSeq;
+
+  const activeBusinesses = normalizedBusinesses.filter((b) => !b.deletedAt);
   const activeBiz =
-    data.businesses.find((b) => b.id === data.settingsPatch?.activeBusinessId) ||
-    data.businesses[0];
+    activeBusinesses.find((b) => b.id === data.settingsPatch?.activeBusinessId) ||
+    activeBusinesses[0];
 
   const nextSettings: AppSettings = {
     ...DEFAULT_SETTINGS,
     ...(existing?.value || {}),
     ...(data.settingsPatch || {}),
+    deviceId: localDeviceId,
+    deviceReceiptSeqs: mergedSeqs,
+    nextReceiptSeq: nextDeviceSeq,
     activeBusinessId: activeBiz?.id,
     shopName: activeBiz?.name || data.settingsPatch?.shopName || DEFAULT_SETTINGS.shopName,
     shopPhone: activeBiz?.phone ?? data.settingsPatch?.shopPhone ?? '',
     onboardingCompleted: true,
     migratedToLedgerV2: true,
     entriesSinceLastBackup: 0,
+    updatedAt: data.settingsPatch?.updatedAt || existing?.value?.updatedAt || nowISO,
+    deletedAt:
+      data.settingsPatch?.deletedAt === undefined
+        ? existing?.value?.deletedAt ?? null
+        : data.settingsPatch.deletedAt,
   };
   metaStore.put({ key: 'settings', value: nextSettings });
   metaStore.put({ key: 'db_version', value: CURRENT_DB_DATA_VERSION });
@@ -1540,12 +2015,112 @@ export async function replaceAllData(data: {
 }
 
 /**
+ * Atomically saves a fully merged multi-device snapshot into IndexedDB,
+ * preserving the persistent local `device_id` and keeping all tombstones intact.
+ */
+export async function saveMergedSyncSnapshot(
+  merged: AppDataSnapshot
+): Promise<AppSettings> {
+  const db = await openDatabase();
+  const nowISO = new Date().toISOString();
+  const tx = db.transaction(
+    [
+      'businesses',
+      'customers',
+      'ledgerEntries',
+      'suppliers',
+      'supplierEntries',
+      'walletAccounts',
+      'walletCategories',
+      'walletEntries',
+      'meta',
+    ],
+    'readwrite'
+  );
+
+  tx.objectStore('businesses').clear();
+  tx.objectStore('customers').clear();
+  tx.objectStore('ledgerEntries').clear();
+  tx.objectStore('suppliers').clear();
+  tx.objectStore('supplierEntries').clear();
+  tx.objectStore('walletAccounts').clear();
+  tx.objectStore('walletCategories').clear();
+  tx.objectStore('walletEntries').clear();
+
+  for (const b of merged.businesses) {
+    tx.objectStore('businesses').put(normalizeSyncFields(b, nowISO));
+  }
+  for (const c of merged.customers) {
+    tx.objectStore('customers').put(normalizeSyncFields(c, nowISO));
+  }
+  for (const e of merged.ledgerEntries) {
+    tx.objectStore('ledgerEntries').put(normalizeSyncFields(e, nowISO));
+  }
+  for (const s of merged.suppliers) {
+    tx.objectStore('suppliers').put(normalizeSyncFields(s, nowISO));
+  }
+  for (const se of merged.supplierEntries) {
+    tx.objectStore('supplierEntries').put(normalizeSyncFields(se, nowISO));
+  }
+  for (const wa of merged.walletAccounts) {
+    tx.objectStore('walletAccounts').put(normalizeSyncFields(wa, nowISO));
+  }
+  for (const wc of merged.walletCategories) {
+    tx.objectStore('walletCategories').put(normalizeSyncFields(wc, nowISO));
+  }
+  for (const we of merged.walletEntries) {
+    tx.objectStore('walletEntries').put(normalizeSyncFields(we, nowISO));
+  }
+
+  const metaStore = tx.objectStore('meta');
+  const existingSettingsRec = await reqToPromise<
+    { key: string; value: AppSettings } | undefined
+  >(metaStore.get('settings'));
+  const localDeviceId = await ensureLocalDeviceIdInTx(
+    metaStore,
+    existingSettingsRec?.value?.deviceId || merged.settings.deviceId
+  );
+
+  const seqMap = sanitizeDeviceReceiptSeqs(merged.settings.deviceReceiptSeqs);
+  const maxForLocal = getMaxSeqFromEntriesForDevice(merged.ledgerEntries, localDeviceId);
+  const nextLocalSeq = Math.max(
+    1,
+    seqMap[localDeviceId] ?? merged.settings.nextReceiptSeq ?? 1,
+    maxForLocal > 0 ? maxForLocal + 1 : 1
+  );
+  seqMap[localDevOrFallback(localDeviceId)] = nextLocalSeq;
+
+  const finalSettings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...merged.settings,
+    deviceId: localDeviceId,
+    deviceReceiptSeqs: seqMap,
+    nextReceiptSeq: nextLocalSeq,
+    migratedToLedgerV2: true,
+    updatedAt: merged.settings.updatedAt || nowISO,
+    deletedAt: merged.settings.deletedAt === undefined ? null : merged.settings.deletedAt,
+  };
+
+  metaStore.put({ key: 'device_id', value: localDeviceId });
+  metaStore.put({ key: 'settings', value: finalSettings });
+  metaStore.put({ key: 'db_version', value: CURRENT_DB_DATA_VERSION });
+
+  await txDone(tx);
+  return finalSettings;
+}
+
+function localDevOrFallback(id: string): string {
+  return id;
+}
+
+/**
  * Completely wipes all local business, customer, supplier, ledger, and wallet data
  * so the user can start a completely fresh ledger (0 customers, 0 suppliers, Rs. 0).
- * Preserves only the user's chosen UI language and Urdu font preference.
+ * Preserves only the user's chosen UI language, Urdu font preference, and persistent deviceId.
  */
 export async function resetAllLocalData(): Promise<AppSettings> {
   const db = await openDatabase();
+  const nowISO = new Date().toISOString();
   const tx = db.transaction(
     [
       'businesses',
@@ -1580,12 +2155,18 @@ export async function resetAllLocalData(): Promise<AppSettings> {
   const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
     metaStore.get('settings')
   );
+  const localDeviceId = await ensureLocalDeviceIdInTx(metaStore, existing?.value?.deviceId);
   metaStore.delete('oauth_intent');
 
   const freshSettings: AppSettings = {
     ...DEFAULT_SETTINGS,
     language: existing?.value?.language || DEFAULT_SETTINGS.language,
     urduFont: existing?.value?.urduFont || DEFAULT_SETTINGS.urduFont,
+    deviceId: localDeviceId,
+    deviceReceiptSeqs: { [localDeviceId]: 1 },
+    nextReceiptSeq: 1,
+    updatedAt: nowISO,
+    deletedAt: null,
   };
   metaStore.put({ key: 'settings', value: freshSettings });
   metaStore.put({ key: 'db_version', value: CURRENT_DB_DATA_VERSION });

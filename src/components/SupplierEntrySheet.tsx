@@ -207,6 +207,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       return;
     }
 
+    const nowISO = new Date().toISOString();
     const entry: SupplierEntry = {
       id: generateId(isPurchase ? 'sup_pur' : 'sup_pay'),
       businessId: business.id,
@@ -217,7 +218,9 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       note: note.trim() || undefined,
       items: items.length > 0 ? items : undefined,
       method: isPurchase ? undefined : method,
-      createdAt: new Date().toISOString(),
+      createdAt: nowISO,
+      updatedAt: nowISO,
+      deletedAt: null,
     };
 
     setSaving(true);

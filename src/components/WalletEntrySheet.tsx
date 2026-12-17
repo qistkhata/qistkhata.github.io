@@ -280,6 +280,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       return;
     }
 
+    const nowISO = new Date().toISOString();
     const entry: WalletEntry = {
       id: editingEntry?.id || generateId('we'),
       kind: effectiveKind,
@@ -289,7 +290,9 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       categoryId: effectiveKind === 'transfer' ? undefined : categoryId,
       note: note.trim() || undefined,
       date: normalizeLocalDateISO(date),
-      createdAt: editingEntry?.createdAt || new Date().toISOString(),
+      createdAt: editingEntry?.createdAt || nowISO,
+      updatedAt: nowISO,
+      deletedAt: editingEntry?.deletedAt ?? null,
       source: editingEntry?.source || 'manual',
     };
 

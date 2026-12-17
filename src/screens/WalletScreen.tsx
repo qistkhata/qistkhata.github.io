@@ -264,12 +264,15 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
     try {
       const isNew = !accountModal.editing;
       const shouldSetAsBusinessDefault = Boolean(accountModal.forBusinessDefault && isNew);
+      const nowISO = new Date().toISOString();
       const account: WalletAccount = {
         id: accountModal.editing?.id || generateId('wa'),
         name: trimmed,
         type: accType,
         openingBalance: safeOpening,
-        createdAt: accountModal.editing?.createdAt || new Date().toISOString(),
+        createdAt: accountModal.editing?.createdAt || nowISO,
+        updatedAt: nowISO,
+        deletedAt: accountModal.editing?.deletedAt ?? null,
       };
       await onSaveAccount(account, isNew);
       if (shouldSetAsBusinessDefault) {
@@ -338,6 +341,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       kind,
       name: name.trim(),
       isDefault: false,
+      updatedAt: new Date().toISOString(),
+      deletedAt: null,
     };
     await onSaveCategory(created, true);
     onShowToast(tw.categorySaved);
@@ -361,7 +366,15 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       onShowToast(tw.categoryNameRequired, true);
       return;
     }
-    await onSaveCategory({ ...cat, name: trimmed }, false);
+    await onSaveCategory(
+      {
+        ...cat,
+        name: trimmed,
+        updatedAt: new Date().toISOString(),
+        deletedAt: cat.deletedAt ?? null,
+      },
+      false
+    );
     setEditingCatId(null);
     setEditingCatName('');
     onShowToast(tw.categorySaved);

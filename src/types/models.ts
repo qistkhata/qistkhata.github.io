@@ -17,6 +17,7 @@ export interface Business {
   address?: string;
   createdAt: string;
   updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface Customer {
@@ -34,6 +35,7 @@ export interface Customer {
   nextDueDate?: string; // YYYY-MM-DD
   createdAt: string;
   updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface EntryItem {
@@ -66,6 +68,8 @@ export interface LedgerEntry {
   markupAmount?: number;
   installmentMonths?: number;
   createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface Supplier {
@@ -77,6 +81,7 @@ export interface Supplier {
   notes?: string;
   createdAt: string;
   updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface SupplierEntry {
@@ -90,6 +95,8 @@ export interface SupplierEntry {
   items?: EntryItem[];
   method?: PaymentMethod;
   createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
 export type WalletAccountType = 'cash' | 'bank' | 'mobile' | 'other';
@@ -100,6 +107,8 @@ export interface WalletAccount {
   type: WalletAccountType;
   openingBalance: number;
   createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
 export type WalletCategoryKind = 'in' | 'out';
@@ -110,6 +119,8 @@ export interface WalletCategory {
   name: string;
   isDefault: boolean;
   isSystem?: boolean;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
 export type WalletEntryKind = 'in' | 'out' | 'transfer';
@@ -128,6 +139,8 @@ export interface WalletEntry {
   note?: string;
   date: string; // local YYYY-MM-DD
   createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
   source: WalletEntrySource;
   linkedType?: WalletLinkedType;
   linkedId?: string;
@@ -196,9 +209,13 @@ export interface AppSettings {
   remindEvery20Entries: boolean;
   onboardingCompleted: boolean;
   nextReceiptSeq: number;
+  deviceId?: string;
+  deviceReceiptSeqs?: Record<string, number>;
   migratedToLedgerV2?: boolean;
   walletLinkBusiness?: boolean;
   walletDefaultBusinessAccountId?: string;
+  updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface AppDataSnapshot {
@@ -235,8 +252,11 @@ export interface BackupPayloadV2 {
       | 'urduFont'
       | 'remindEvery20Entries'
       | 'nextReceiptSeq'
+      | 'deviceReceiptSeqs'
       | 'walletLinkBusiness'
       | 'walletDefaultBusinessAccountId'
+      | 'updatedAt'
+      | 'deletedAt'
     >;
   };
 }
@@ -275,7 +295,12 @@ export interface DriveBackupFile {
   id: string;
   name: string;
   createdTime: string;
+  modifiedTime?: string;
   size: number;
+  version?: string;
+  headRevisionId?: string;
+  etag?: string;
+  isCanonical?: boolean;
 }
 
 export type ActiveTab =

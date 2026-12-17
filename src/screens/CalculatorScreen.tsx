@@ -53,6 +53,7 @@ interface CalculatorScreenProps {
   customers: Customer[];
   ledgerEntries: LedgerEntry[];
   nextReceiptSeq: number;
+  deviceId?: string;
   initialCustomerId?: string | null;
   onBack: () => void;
   onSaveEntries: (params: {
@@ -75,6 +76,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
   customers,
   ledgerEntries,
   nextReceiptSeq,
+  deviceId,
   initialCustomerId,
   onBack,
   onSaveEntries,
@@ -415,13 +417,16 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       monthlyInstallmentSnapshot:
         calc.monthlyAmount > 0 ? calc.monthlyAmount : selectedCustomer.monthlyInstallment,
       createdAt: nowISO,
+      updatedAt: nowISO,
+      deletedAt: null,
     };
 
     const entries: LedgerEntry[] = [gaveEntry];
     let receiptNo: string | undefined;
 
     if (calc.advanceVal > 0) {
-      receiptNo = formatReceiptNo(nextReceiptSeq, today);
+      receiptNo = formatReceiptNo(nextReceiptSeq, today, deviceId);
+      const advNowISO = new Date(nowMs + 500).toISOString();
       entries.push({
         id: generateId('le_adv'),
         businessId: business.id,
@@ -434,7 +439,9 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
         linkedEntryId: gaveId,
         receiptNo,
         note: itemNote.trim() || undefined,
-        createdAt: new Date(nowMs + 500).toISOString(),
+        createdAt: advNowISO,
+        updatedAt: advNowISO,
+        deletedAt: null,
       });
     }
 
@@ -459,6 +466,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       firstDueDate: newFirstDueDate,
       nextDueDate: nextDue,
       updatedAt: nowISO,
+      deletedAt: selectedCustomer.deletedAt ?? null,
     };
 
     const billSummary: BillSummaryParams = {

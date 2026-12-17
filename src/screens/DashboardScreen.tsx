@@ -10,6 +10,7 @@ import {
   Truck,
   UserPlus,
   Wallet,
+  WifiOff,
 } from 'lucide-react';
 import {
   BACKUP_REMINDER_DAYS,
@@ -53,6 +54,8 @@ interface DashboardScreenProps {
   allLedgerEntries: LedgerEntry[];
   settings: AppSettings;
   backupBusy: boolean;
+  isOnline: boolean;
+  syncError?: string | null;
   onCreateFirstBusiness: (name: string) => Promise<void>;
   onBackupNow: () => void;
   onStartGoogleRestore: () => void;
@@ -78,6 +81,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   allLedgerEntries,
   settings,
   backupBusy,
+  isOnline,
+  syncError,
   onCreateFirstBusiness,
   onBackupNow,
   onStartGoogleRestore,
@@ -234,6 +239,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               </svg>
               <span>{backupBusy ? td.checkingDrive : td.restoreFromGoogleBtn}</span>
             </button>
+            {syncError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#991B1B] flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{syncError}</span>
+              </div>
+            )}
+            {!isOnline && !syncError && (
+              <div className="rounded-xl border border-[#F59E0B]/60 bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#92400E] flex items-center gap-2">
+                <WifiOff className="w-4 h-4 shrink-0" />
+                <span>{td.syncStatusOffline}</span>
+              </div>
+            )}
             {!clientConfigured && (
               <p className="text-xs text-[#64748B] text-center leading-relaxed">
                 {t.settings.clientIdMissingNote}
@@ -353,32 +373,49 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <span className="truncate">{td.searchCustomersLabel}</span>
         </button>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-[#4A5D56]">
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="shrink-0">{td.lastBackupLabel}</span>
-              <span className="font-semibold text-[#0F1F1A] truncate">
-                {formatDateTime(settings.lastBackupAt, lang)}
-              </span>
-            </div>
-            {(settings.googleAccountEmail || settings.googleAccountName) && (
-              <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-[#0B6B4F]">
-                <span className="shrink-0">{td.connectedAsLabel}</span>
-                <span className="font-semibold truncate" dir="ltr">
-                  {settings.googleAccountEmail || settings.googleAccountName}
+        <div className="space-y-1.5 px-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A5D56]">
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="shrink-0">{td.lastBackupLabel}</span>
+                <span className="font-semibold text-[#0F1F1A] truncate">
+                  {formatDateTime(settings.lastBackupAt, lang)}
                 </span>
               </div>
-            )}
+              {(settings.googleAccountEmail || settings.googleAccountName) && (
+                <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-[#0B6B4F]">
+                  <span className="shrink-0">{td.connectedAsLabel}</span>
+                  <span className="font-semibold truncate" dir="ltr">
+                    {settings.googleAccountEmail || settings.googleAccountName}
+                  </span>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onBackupNow}
+              disabled={backupBusy || !clientConfigured}
+              className="min-h-[32px] inline-flex items-center gap-1.5 text-xs font-bold text-[#0B6B4F] hover:underline disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${backupBusy ? 'animate-spin' : ''}`} />
+              <span>{backupBusy ? td.backupRunning : td.backupNow}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onBackupNow}
-            disabled={backupBusy || !clientConfigured}
-            className="min-h-[32px] inline-flex items-center gap-1.5 text-xs font-bold text-[#0B6B4F] hover:underline disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${backupBusy ? 'animate-spin' : ''}`} />
-            <span>{backupBusy ? td.backupRunning : td.backupNow}</span>
-          </button>
+
+          {syncError ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#991B1B] flex items-start gap-2"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#B91C1C]" />
+              <span>{syncError}</span>
+            </div>
+          ) : !isOnline ? (
+            <div className="rounded-xl border border-[#F59E0B]/60 bg-[#FFFBEB] px-3 py-1.5 text-[11px] font-semibold text-[#92400E] flex items-center gap-2">
+              <WifiOff className="w-3.5 h-3.5 shrink-0 text-[#B45309]" />
+              <span>{td.syncStatusOffline}</span>
+            </div>
+          ) : null}
         </div>
       </div>
 

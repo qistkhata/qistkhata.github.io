@@ -20,6 +20,7 @@ import {
   Trash2,
   Upload,
   UserCheck,
+  WifiOff,
 } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
@@ -54,6 +55,8 @@ interface SettingsScreenProps {
   activeBusiness: Business | null;
   storagePersisted: boolean | null;
   backupBusy: boolean;
+  isOnline: boolean;
+  syncError?: string | null;
   onChangeLanguage: (lang: Language) => void;
   onSaveSettings: (next: AppSettings) => Promise<void>;
   onAddBusiness: () => void;
@@ -85,6 +88,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   activeBusiness,
   storagePersisted,
   backupBusy,
+  isOnline,
+  syncError,
   onChangeLanguage,
   onSaveSettings,
   onAddBusiness,
@@ -424,6 +429,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
               <div className="rounded-xl bg-[#F7F9F8] p-3.5 text-sm space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#4A5D56]">{ts.syncStatusLabel}</span>
+                  {backupBusy ? (
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B6B4F]">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      <span>{t.dashboard.backupRunning}</span>
+                    </span>
+                  ) : syncError ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#B91C1C] text-end">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate max-w-[180px] sm:max-w-[260px]">
+                        {syncError}
+                      </span>
+                    </span>
+                  ) : !isOnline ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#B45309] text-end">
+                      <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t.dashboard.syncStatusOffline}</span>
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-[#0B6B4F] text-end">
+                      {settings.lastBackupAt
+                        ? t.dashboard.syncStatusSynced
+                        : ts.syncStatusReady}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-[#4A5D56]">{ts.lastBackupLabel}</span>
                   <span className="font-semibold text-[#0F1F1A] text-end">
                     {formatDateTime(settings.lastBackupAt, lang)}
@@ -447,6 +479,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
               </div>
 
+              {syncError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-3 text-xs font-semibold text-[#991B1B] flex items-start gap-2 leading-relaxed"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B91C1C]" />
+                  <span>{syncError}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
@@ -454,7 +496,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onClick={onBackupNow}
                   className="min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <CloudUpload className="w-4 h-4 shrink-0" />
+                  {backupBusy ? (
+                    <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                  ) : (
+                    <CloudUpload className="w-4 h-4 shrink-0" />
+                  )}
                   <span>{backupBusy ? t.dashboard.backupRunning : ts.backupNowBtn}</span>
                 </button>
 

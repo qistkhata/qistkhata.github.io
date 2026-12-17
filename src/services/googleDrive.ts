@@ -72,10 +72,24 @@ declare global {
   }
 }
 
+export const CANONICAL_SYNC_FILE = 'qistkhata-sync.json';
+export const CANONICAL_SYNC_ENC_FILE = 'qistkhata-sync.enc.json';
+
+export function isCanonicalSyncFileName(name?: string): boolean {
+  return name === CANONICAL_SYNC_FILE || name === CANONICAL_SYNC_ENC_FILE;
+}
+
 export class OAuthRedirectInitiatedError extends Error {
   constructor() {
     super('OAUTH_REDIRECT_INITIATED');
     this.name = 'OAuthRedirectInitiatedError';
+  }
+}
+
+export class DriveSyncConflictError extends Error {
+  constructor() {
+    super('DRIVE_SYNC_CONFLICT');
+    this.name = 'DriveSyncConflictError';
   }
 }
 
@@ -329,8 +343,11 @@ export function buildBackupPayload(snapshot: AppDataSnapshot): BackupPayloadV2 {
         urduFont: snapshot.settings.urduFont || 'nastaliq',
         remindEvery20Entries: snapshot.settings.remindEvery20Entries,
         nextReceiptSeq: snapshot.settings.nextReceiptSeq,
+        deviceReceiptSeqs: snapshot.settings.deviceReceiptSeqs,
         walletLinkBusiness: snapshot.settings.walletLinkBusiness,
         walletDefaultBusinessAccountId: snapshot.settings.walletDefaultBusinessAccountId,
+        updatedAt: snapshot.settings.updatedAt,
+        deletedAt: snapshot.settings.deletedAt ?? null,
       },
     },
   };
@@ -350,39 +367,71 @@ export function normalizeBackupPayload(payload: BackupPayload): {
   walletEntries: WalletEntry[];
   settingsPatch: Partial<AppSettings>;
 } {
+  const fallbackNow = payload.exportedAt || new Date().toISOString();
+
   if (payload.schemaVersion === 2 && 'ledgerEntries' in payload.data) {
-    const businesses = payload.data.businesses || [];
-    const fallbackBiz: Business = businesses[0] || {
-      id: 'biz_restored_1',
-      name: payload.data.settings?.shopName || 'قسط کھاتہ',
-      phone: payload.data.settings?.shopPhone || '',
-      createdAt: payload.exportedAt || new Date().toISOString(),
-      updatedAt: payload.exportedAt || new Date().toISOString(),
-    };
-    const finalBusinesses = businesses.length > 0 ? businesses : [fallbackBiz];
+    const businesses: Business[] = (payload.data.businesses || []).map((b) => ({
+      ...b,
+      updatedAt: b.updatedAt || b.createdAt || fallbackNow,
+      deletedAt: b.deletedAt === undefined ? null : b.deletedAt,
+    }));
+    const hasBusinessScopedOrphans =
+      businesses.length === 0 &&
+      ((payload.data.customers || []).length > 0 ||
+        (payload.data.ledgerEntries || []).length > 0 ||
+        (payload.data.suppliers || []).length > 0 ||
+        (payload.data.supplierEntries || []).length > 0);
+    const fallbackBiz: Business | undefined =
+      businesses.find((b) => !b.deletedAt) ||
+      businesses[0] ||
+      (hasBusinessScopedOrphans
+        ? {
+            id: 'biz_restored_1',
+            name: payload.data.settings?.shopName || 'قسط کھاتہ',
+            phone: payload.data.settings?.shopPhone || '',
+            createdAt: fallbackNow,
+            updatedAt: fallbackNow,
+            deletedAt: null,
+          }
+        : undefined);
+    const finalBusinesses =
+      businesses.length > 0 ? businesses : fallbackBiz ? [fallbackBiz] : [];
+    const activeBusinesses = finalBusinesses.filter((b) => !b.deletedAt);
+    const defaultActiveBizId = (activeBusinesses[0] || fallbackBiz)?.id || '';
+
     return {
       businesses: finalBusinesses,
       customers: (payload.data.customers || []).map((c) => ({
         ...c,
-        businessId: c.businessId || fallbackBiz.id,
+        businessId: c.businessId || defaultActiveBizId,
+        updatedAt: c.updatedAt || c.createdAt || fallbackNow,
+        deletedAt: c.deletedAt === undefined ? null : c.deletedAt,
       })),
       ledgerEntries: (payload.data.ledgerEntries || []).map((e) => ({
         ...e,
-        businessId: e.businessId || fallbackBiz.id,
+        businessId: e.businessId || defaultActiveBizId,
+        updatedAt: e.updatedAt || e.createdAt || fallbackNow,
+        deletedAt: e.deletedAt === undefined ? null : e.deletedAt,
       })),
       suppliers: (payload.data.suppliers || []).map((s) => ({
         ...s,
-        businessId: s.businessId || fallbackBiz.id,
+        businessId: s.businessId || defaultActiveBizId,
+        updatedAt: s.updatedAt || s.createdAt || fallbackNow,
+        deletedAt: s.deletedAt === undefined ? null : s.deletedAt,
       })),
       supplierEntries: (payload.data.supplierEntries || []).map((se) => ({
         ...se,
-        businessId: se.businessId || fallbackBiz.id,
+        businessId: se.businessId || defaultActiveBizId,
+        updatedAt: se.updatedAt || se.createdAt || fallbackNow,
+        deletedAt: se.deletedAt === undefined ? null : se.deletedAt,
       })),
       walletAccounts: (payload.data.walletAccounts || []).map((wa) => ({
         ...wa,
         openingBalance: Number.isFinite(Number(wa.openingBalance))
           ? Math.round(Number(wa.openingBalance))
           : 0,
+        updatedAt: wa.updatedAt || wa.createdAt || fallbackNow,
+        deletedAt: wa.deletedAt === undefined ? null : wa.deletedAt,
       })),
       walletCategories: (payload.data.walletCategories || []).map((wc) => {
         const isSystem =
@@ -393,6 +442,8 @@ export function normalizeBackupPayload(payload: BackupPayload): {
           ...wc,
           isDefault: Boolean(wc.isDefault) || isSystem,
           isSystem: isSystem || undefined,
+          updatedAt: wc.updatedAt || fallbackNow,
+          deletedAt: wc.deletedAt === undefined ? null : wc.deletedAt,
         };
       }),
       walletEntries: (payload.data.walletEntries || []).map((we) => ({
@@ -408,17 +459,25 @@ export function normalizeBackupPayload(payload: BackupPayload): {
             : undefined,
         linkedId: we.linkedId || undefined,
         businessId: we.businessId || undefined,
+        updatedAt: we.updatedAt || we.createdAt || fallbackNow,
+        deletedAt: we.deletedAt === undefined ? null : we.deletedAt,
       })),
-      settingsPatch: {
-        ...payload.data.settings,
-        walletLinkBusiness: payload.data.settings?.walletLinkBusiness ?? true,
-        walletDefaultBusinessAccountId: payload.data.settings?.walletDefaultBusinessAccountId,
-        activeBusinessId:
-          payload.data.settings?.activeBusinessId &&
-          finalBusinesses.some((b) => b.id === payload.data.settings.activeBusinessId)
-            ? payload.data.settings.activeBusinessId
-            : finalBusinesses[0].id,
-      },
+      settingsPatch: (() => {
+        const rawSettings = payload.data.settings as Partial<AppSettings> | undefined;
+        const { deviceId: _remoteDeviceId, ...restSettings } = rawSettings || {};
+        return {
+          ...restSettings,
+          walletLinkBusiness: rawSettings?.walletLinkBusiness ?? true,
+          walletDefaultBusinessAccountId: rawSettings?.walletDefaultBusinessAccountId,
+          activeBusinessId:
+            rawSettings?.activeBusinessId &&
+            activeBusinesses.some((b) => b.id === rawSettings.activeBusinessId)
+              ? rawSettings.activeBusinessId
+              : defaultActiveBizId,
+          updatedAt: rawSettings?.updatedAt || fallbackNow,
+          deletedAt: rawSettings?.deletedAt === undefined ? null : rawSettings.deletedAt,
+        };
+      })(),
     };
   }
 
@@ -445,11 +504,37 @@ export function normalizeBackupPayload(payload: BackupPayload): {
     settingsPatch: {
       ...legacyPayload.data.settings,
       activeBusinessId: migrated.primaryBusinessId,
+      updatedAt: fallbackNow,
+      deletedAt: null,
     },
   };
 }
 
-export async function listDriveBackups(
+interface DriveRawFile {
+  id: string;
+  name: string;
+  createdTime: string;
+  modifiedTime?: string;
+  size?: string;
+  version?: string;
+  headRevisionId?: string;
+}
+
+function mapDriveRawFile(f: DriveRawFile, etag?: string): DriveBackupFile {
+  return {
+    id: f.id,
+    name: f.name,
+    createdTime: f.createdTime,
+    modifiedTime: f.modifiedTime,
+    size: Number(f.size || 0),
+    version: f.version,
+    headRevisionId: f.headRevisionId,
+    etag,
+    isCanonical: isCanonicalSyncFileName(f.name),
+  };
+}
+
+export async function findCanonicalSyncFiles(
   accessToken: string,
   lang: Language
 ): Promise<DriveBackupFile[]> {
@@ -458,10 +543,10 @@ export async function listDriveBackups(
     'https://www.googleapis.com/drive/v3/files?' +
     new URLSearchParams({
       spaces: 'appDataFolder',
-      fields: 'files(id,name,createdTime,size)',
-      orderBy: 'createdTime desc',
-      pageSize: '20',
-      q: "name contains 'qistkhata-backup-' and trashed = false",
+      fields: 'files(id,name,createdTime,modifiedTime,size,version,headRevisionId)',
+      orderBy: 'modifiedTime desc',
+      pageSize: '10',
+      q: `(name = '${CANONICAL_SYNC_FILE}' or name = '${CANONICAL_SYNC_ENC_FILE}') and trashed = false`,
     }).toString();
 
   const res = await fetch(url, {
@@ -478,16 +563,41 @@ export async function listDriveBackups(
     throw new Error(errText.listFailed(res.status));
   }
 
-  const json = (await res.json()) as {
-    files?: Array<{ id: string; name: string; createdTime: string; size?: string }>;
-  };
+  const json = (await res.json()) as { files?: DriveRawFile[] };
+  return (json.files || []).map((f) => mapDriveRawFile(f));
+}
 
-  return (json.files || []).map((f) => ({
-    id: f.id,
-    name: f.name,
-    createdTime: f.createdTime,
-    size: Number(f.size || 0),
-  }));
+export async function listDriveBackups(
+  accessToken: string,
+  lang: Language
+): Promise<DriveBackupFile[]> {
+  const errText = getTranslations(lang).driveErrors;
+  const url =
+    'https://www.googleapis.com/drive/v3/files?' +
+    new URLSearchParams({
+      spaces: 'appDataFolder',
+      fields: 'files(id,name,createdTime,modifiedTime,size,version,headRevisionId)',
+      orderBy: 'modifiedTime desc',
+      pageSize: '25',
+      q: `(name = '${CANONICAL_SYNC_FILE}' or name = '${CANONICAL_SYNC_ENC_FILE}' or name contains 'qistkhata-backup-') and trashed = false`,
+    }).toString();
+
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (res.status === 401) {
+    cachedAccessToken = null;
+    cachedTokenExpiry = 0;
+    throw new Error(errText.sessionExpired);
+  }
+
+  if (!res.ok) {
+    throw new Error(errText.listFailed(res.status));
+  }
+
+  const json = (await res.json()) as { files?: DriveRawFile[] };
+  return (json.files || []).map((f) => mapDriveRawFile(f));
 }
 
 export async function deleteDriveBackupFiles(
@@ -500,6 +610,200 @@ export async function deleteDriveBackupFiles(
       headers: { Authorization: `Bearer ${accessToken}` },
     });
   }
+}
+
+export async function upsertCanonicalSyncFile(params: {
+  accessToken: string;
+  snapshot: AppDataSnapshot;
+  lang: Language;
+  encryptionPassword?: string;
+  existingFileId?: string;
+  expectedEtag?: string;
+  expectedHeadRevisionId?: string;
+  expectedVersion?: string;
+  obsoleteCanonicalIds?: string[];
+}): Promise<{
+  uploaded: DriveBackupFile;
+  encrypted: boolean;
+}> {
+  const errText = getTranslations(params.lang).driveErrors;
+  const payload = buildBackupPayload(params.snapshot);
+  let bodyObject: BackupPayload | EncryptedBackupEnvelope = payload;
+  let encrypted = false;
+
+  if (params.encryptionPassword && params.encryptionPassword.trim().length > 0) {
+    bodyObject = await encryptBackupPayload(payload, params.encryptionPassword);
+    encrypted = true;
+  }
+
+  const fileName = encrypted ? CANONICAL_SYNC_ENC_FILE : CANONICAL_SYNC_FILE;
+  const jsonContent = JSON.stringify(bodyObject);
+  const boundary = `qistkhata_sync_${Date.now()}`;
+
+  if (params.existingFileId) {
+    // Optimistic concurrency check before PATCH if ETag was unavailable from CORS headers
+    if (!params.expectedEtag && (params.expectedHeadRevisionId || params.expectedVersion)) {
+      const checkRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+          params.existingFileId
+        )}?fields=headRevisionId,version`,
+        {
+          headers: { Authorization: `Bearer ${params.accessToken}` },
+        }
+      );
+      if (checkRes.status === 401) {
+        cachedAccessToken = null;
+        cachedTokenExpiry = 0;
+        throw new Error(errText.sessionExpired);
+      }
+      if (checkRes.status === 404) {
+        throw new DriveSyncConflictError();
+      }
+      if (checkRes.ok) {
+        const latestMeta = (await checkRes.json()) as {
+          headRevisionId?: string;
+          version?: string;
+        };
+        if (
+          (params.expectedHeadRevisionId &&
+            latestMeta.headRevisionId &&
+            latestMeta.headRevisionId !== params.expectedHeadRevisionId) ||
+          (params.expectedVersion &&
+            latestMeta.version &&
+            latestMeta.version !== params.expectedVersion)
+        ) {
+          throw new DriveSyncConflictError();
+        }
+      }
+    }
+
+    const patchMetadata = {
+      name: fileName,
+      mimeType: 'application/json',
+    };
+    const multipartPatchBody =
+      `--${boundary}\r\n` +
+      `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+      `${JSON.stringify(patchMetadata)}\r\n` +
+      `--${boundary}\r\n` +
+      `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+      `${jsonContent}\r\n` +
+      `--${boundary}--`;
+
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${params.accessToken}`,
+      'Content-Type': `multipart/related; boundary=${boundary}`,
+    };
+    if (params.expectedEtag) {
+      headers['If-Match'] = params.expectedEtag;
+    }
+
+    const patchRes = await fetch(
+      `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(
+        params.existingFileId
+      )}?uploadType=multipart&fields=id,name,createdTime,modifiedTime,size,version,headRevisionId`,
+      {
+        method: 'PATCH',
+        headers,
+        body: multipartPatchBody,
+      }
+    );
+
+    if (patchRes.status === 401) {
+      cachedAccessToken = null;
+      cachedTokenExpiry = 0;
+      throw new Error(errText.sessionExpired);
+    }
+
+    if (patchRes.status === 412 || patchRes.status === 404) {
+      throw new DriveSyncConflictError();
+    }
+
+    if (!patchRes.ok) {
+      throw new Error(errText.uploadFailed(patchRes.status));
+    }
+
+    const updatedRaw = (await patchRes.json()) as DriveRawFile;
+    const uploaded = mapDriveRawFile(
+      {
+        ...updatedRaw,
+        size: updatedRaw.size || String(new Blob([jsonContent]).size),
+      },
+      patchRes.headers.get('etag') || undefined
+    );
+
+    const extraIds = (params.obsoleteCanonicalIds || []).filter(
+      (id) => id && id !== uploaded.id
+    );
+    if (extraIds.length > 0) {
+      try {
+        await deleteDriveBackupFiles(params.accessToken, extraIds);
+      } catch {
+        // Non-fatal cleanup
+      }
+    }
+
+    return { uploaded, encrypted };
+  }
+
+  // Create initial canonical sync file inside appDataFolder
+  const createMetadata = {
+    name: fileName,
+    parents: ['appDataFolder'],
+    mimeType: 'application/json',
+  };
+  const multipartCreateBody =
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${JSON.stringify(createMetadata)}\r\n` +
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${jsonContent}\r\n` +
+    `--${boundary}--`;
+
+  const uploadRes = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,createdTime,modifiedTime,size,version,headRevisionId',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: multipartCreateBody,
+    }
+  );
+
+  if (uploadRes.status === 401) {
+    cachedAccessToken = null;
+    cachedTokenExpiry = 0;
+    throw new Error(errText.sessionExpired);
+  }
+
+  if (!uploadRes.ok) {
+    throw new Error(errText.uploadFailed(uploadRes.status));
+  }
+
+  const createdRaw = (await uploadRes.json()) as DriveRawFile;
+  const uploaded = mapDriveRawFile(
+    {
+      ...createdRaw,
+      size: createdRaw.size || String(new Blob([jsonContent]).size),
+    },
+    uploadRes.headers.get('etag') || undefined
+  );
+
+  const extraIds = (params.obsoleteCanonicalIds || []).filter(
+    (id) => id && id !== uploaded.id
+  );
+  if (extraIds.length > 0) {
+    try {
+      await deleteDriveBackupFiles(params.accessToken, extraIds);
+    } catch {
+      // Non-fatal cleanup
+    }
+  }
+
+  return { uploaded, encrypted };
 }
 
 export async function uploadBackupToDrive(params: {
@@ -546,7 +850,7 @@ export async function uploadBackupToDrive(params: {
     `--${boundary}--`;
 
   const uploadRes = await fetch(
-    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,createdTime,size',
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,createdTime,modifiedTime,size,version,headRevisionId',
     {
       method: 'POST',
       headers: {
@@ -567,26 +871,27 @@ export async function uploadBackupToDrive(params: {
     throw new Error(errText.uploadFailed(uploadRes.status));
   }
 
-  const created = (await uploadRes.json()) as {
-    id: string;
-    name: string;
-    createdTime: string;
-    size?: string;
-  };
-
-  const allBackups = await listDriveBackups(params.accessToken, params.lang);
-  const olderFilesToPrune = allBackups.slice(MAX_DRIVE_BACKUPS);
+  const created = (await uploadRes.json()) as DriveRawFile;
+  const allLegacyBackups = (await listDriveBackups(params.accessToken, params.lang)).filter(
+    (f) => !isCanonicalSyncFileName(f.name)
+  );
+  const olderFilesToPrune = allLegacyBackups.slice(MAX_DRIVE_BACKUPS);
 
   return {
-    uploaded: {
-      id: created.id,
-      name: created.name,
-      createdTime: created.createdTime || new Date().toISOString(),
-      size: Number(created.size || new Blob([jsonContent]).size),
-    },
+    uploaded: mapDriveRawFile({
+      ...created,
+      size: created.size || String(new Blob([jsonContent]).size),
+    }),
     olderFilesToPrune,
     encrypted,
   };
+}
+
+export interface DriveDownloadRevision {
+  etag?: string;
+  headRevisionId?: string;
+  version?: string;
+  modifiedTime?: string;
 }
 
 export async function downloadDriveBackup(
@@ -594,31 +899,58 @@ export async function downloadDriveBackup(
   fileId: string,
   lang: Language
 ): Promise<
-  | { encrypted: false; payload: BackupPayload }
-  | { encrypted: true; envelope: EncryptedBackupEnvelope }
+  | { encrypted: false; payload: BackupPayload; revision: DriveDownloadRevision }
+  | {
+      encrypted: true;
+      envelope: EncryptedBackupEnvelope;
+      revision: DriveDownloadRevision;
+    }
 > {
   const errText = getTranslations(lang).driveErrors;
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
-    {
+  const encodedId = encodeURIComponent(fileId);
+  const [metaRes, mediaRes] = await Promise.all([
+    fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodedId}?fields=id,name,createdTime,modifiedTime,size,version,headRevisionId`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    ),
+    fetch(`https://www.googleapis.com/drive/v3/files/${encodedId}?alt=media`, {
       headers: { Authorization: `Bearer ${accessToken}` },
-    }
-  );
+    }),
+  ]);
 
-  if (res.status === 401) {
+  if (metaRes.status === 401 || mediaRes.status === 401) {
     cachedAccessToken = null;
     cachedTokenExpiry = 0;
     throw new Error(errText.sessionExpired);
   }
 
-  if (!res.ok) {
-    throw new Error(errText.downloadFailed(res.status));
+  if (!mediaRes.ok) {
+    throw new Error(errText.downloadFailed(mediaRes.status));
   }
 
-  const parsed: unknown = await res.json();
+  let revision: DriveDownloadRevision = {
+    etag: metaRes.headers.get('etag') || undefined,
+  };
+  if (metaRes.ok) {
+    try {
+      const metaJson = (await metaRes.json()) as DriveRawFile;
+      revision = {
+        etag: metaRes.headers.get('etag') || undefined,
+        headRevisionId: metaJson.headRevisionId,
+        version: metaJson.version,
+        modifiedTime: metaJson.modifiedTime || metaJson.createdTime,
+      };
+    } catch {
+      // ignore non-critical metadata parse error
+    }
+  }
+
+  const parsed: unknown = await mediaRes.json();
 
   if (isEncryptedEnvelope(parsed)) {
-    return { encrypted: true, envelope: parsed };
+    return { encrypted: true, envelope: parsed, revision };
   }
 
   const payload = parsed as BackupPayload;
@@ -626,7 +958,7 @@ export async function downloadDriveBackup(
     throw new Error(errText.invalidFormat);
   }
 
-  return { encrypted: false, payload };
+  return { encrypted: false, payload, revision };
 }
 
 export async function unlockEncryptedBackup(

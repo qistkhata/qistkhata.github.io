@@ -55,6 +55,7 @@ interface IGaveSheetProps {
   currentBalance: number;
   existingSalesCount: number;
   nextReceiptSeq: number;
+  deviceId?: string;
   walletLinkEnabled?: boolean;
   walletAccounts?: WalletAccount[];
   defaultWalletAccountId?: string;
@@ -79,6 +80,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   currentBalance,
   existingSalesCount,
   nextReceiptSeq,
+  deviceId,
   walletLinkEnabled = false,
   walletAccounts = [],
   defaultWalletAccountId,
@@ -336,11 +338,14 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         items: savedItems,
         previousBalance: currentBalance,
         createdAt: nowISO,
+        updatedAt: nowISO,
+        deletedAt: null,
       };
 
       const updatedCustomer: Customer = {
         ...customer,
         updatedAt: nowISO,
+        deletedAt: customer.deletedAt ?? null,
       };
 
       const billSummary: BillSummaryParams = {
@@ -412,13 +417,16 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       advanceAmount: finalAdvance,
       monthlyInstallmentSnapshot: finalMonthly > 0 ? finalMonthly : customer.monthlyInstallment,
       createdAt: nowISO,
+      updatedAt: nowISO,
+      deletedAt: null,
     };
 
     const entries: LedgerEntry[] = [gaveEntry];
     let receiptNo: string | undefined;
 
     if (finalAdvance > 0) {
-      receiptNo = formatReceiptNo(nextReceiptSeq, effectiveSaleDate);
+      receiptNo = formatReceiptNo(nextReceiptSeq, effectiveSaleDate, deviceId);
+      const advNowISO = new Date(nowMs + 500).toISOString();
       const advEntry: LedgerEntry = {
         id: generateId('le_adv'),
         businessId: business.id,
@@ -431,7 +439,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         linkedEntryId: gaveId,
         receiptNo,
         note: note.trim() || undefined,
-        createdAt: new Date(nowMs + 500).toISOString(),
+        createdAt: advNowISO,
+        updatedAt: advNowISO,
+        deletedAt: null,
       };
       entries.push(advEntry);
     }
@@ -447,6 +457,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
           : customer.firstDueDate,
       nextDueDate: remaining > 0 ? firstDueDate : customer.nextDueDate,
       updatedAt: nowISO,
+      deletedAt: customer.deletedAt ?? null,
     };
 
     const billSummary: BillSummaryParams = {

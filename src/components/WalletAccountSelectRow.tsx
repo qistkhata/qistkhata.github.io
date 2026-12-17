@@ -33,6 +33,8 @@ export const WalletAccountSelectRow: React.FC<WalletAccountSelectRowProps> = ({
             type: 'cash',
             openingBalance: 0,
             createdAt: '',
+            updatedAt: '',
+            deletedAt: null,
           },
         ];
 

@@ -10,10 +10,15 @@ import {
   formatDate,
   formatItemLine,
   formatMonthLabel,
+  formatNumber,
   formatPKR,
   getTodayISO,
 } from './formatters';
 import { type ShareOrDownloadOutcome, shareOrDownloadFile } from './shareFile';
+import {
+  type ReceiptPaperSize,
+  renderThermalReceiptCanvas,
+} from './thermalPrinter';
 
 function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -86,9 +91,14 @@ export async function ensureUrduFontsLoaded(): Promise<void> {
  * Previous balance / This sale / Payment received / Total due now.
  */
 export async function generateBillReceiptImage(
-  params: BillSummaryParams & { lang: Language }
+  params: BillSummaryParams & { lang: Language; paperSize?: ReceiptPaperSize }
 ): Promise<{ blob: Blob; dataUrl: string }> {
   await ensureUrduFontsLoaded();
+  if (params.paperSize === '80mm' || params.paperSize === '58mm') {
+    const thermalCanvas = renderThermalReceiptCanvas(params, params.paperSize);
+    const blob = await canvasToBlob(thermalCanvas);
+    return { blob, dataUrl: thermalCanvas.toDataURL('image/png') };
+  }
   const SYSTEM_UI_FONT = getCanvasUiFont();
   const t = getTranslations(params.lang);
   const tr = t.canvasReceipt;
@@ -186,13 +196,13 @@ export async function generateBillReceiptImage(
     });
   }
 
-  const itemLines =
+  const validItems =
     params.items && params.items.length > 0
-      ? params.items.map((it) => formatItemLine(it))
+      ? params.items.filter((it) => (it.name || '').trim().length > 0 || it.total > 0)
       : [];
-  const itemLineStep = isRtl && isNastaliqEnabled() ? 42 : 34;
+  const itemLineStep = isRtl && isNastaliqEnabled() ? 46 : 38;
   const itemsBlockHeight =
-    itemLines.length > 0 ? 48 + itemLines.length * itemLineStep + 26 : 0;
+    validItems.length > 0 ? 58 + validItems.length * itemLineStep + 26 : 0;
 
   const hasShopAddress = Boolean(params.shopAddress?.trim());
   const rowStep = isRtl && isNastaliqEnabled() ? 66 : 58;
@@ -300,8 +310,8 @@ export async function generateBillReceiptImage(
   ctx.font = `700 44px ${SYSTEM_NUM_FONT}`;
   ctx.fillText(formatPKR(heroAmount), width / 2, y + 102);
 
-  // Optional itemized list (one item per line: "Item x qty = Rs. 1,500")
-  if (itemLines.length > 0) {
+  // Optional structured itemized table (Item | Qty x Rate | Total)
+  if (validItems.length > 0) {
     y += 154;
     const boxH = itemsBlockHeight - 20;
     drawRoundedRect(ctx, 68, y, width - 136, boxH, 14);
@@ -311,17 +321,52 @@ export async function generateBillReceiptImage(
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
+    const colNameX = startX;
+    const colQtyX = isRtl ? 255 : width - 255;
+    const colTotalX = endX;
+
     ctx.direction = isRtl ? 'rtl' : 'ltr';
     ctx.textAlign = startAlign;
     ctx.fillStyle = '#4A5D56';
-    ctx.font = `700 18px ${SYSTEM_UI_FONT}`;
-    ctx.fillText(tr.items, startX, y + 32, width - 172);
+    ctx.font = `700 17px ${SYSTEM_UI_FONT}`;
+    ctx.fillText(tr.items, colNameX, y + 32, 260);
+    ctx.textAlign = 'center';
+    ctx.fillText(`${t.itemsSheet.qtyLabel} × ${t.itemsSheet.unitPriceLabel}`, colQtyX, y + 32, 170);
+    ctx.textAlign = endAlign;
+    ctx.fillText(t.itemsSheet.lineTotalLabel, colTotalX, y + 32, 140);
 
-    let itemY = y + 66;
-    ctx.fillStyle = '#0F1F1A';
-    ctx.font = `600 19px ${SYSTEM_UI_FONT}`;
-    for (const line of itemLines) {
-      ctx.fillText(line, startX, itemY, width - 172);
+    ctx.strokeStyle = '#DDE5E1';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(84, y + 46);
+    ctx.lineTo(width - 84, y + 46);
+    ctx.stroke();
+
+    let itemY = y + 76;
+    for (const it of validItems) {
+      const itemName = (it.name || '').trim() || 'Item';
+      ctx.direction = isRtl ? 'rtl' : 'ltr';
+      ctx.textAlign = startAlign;
+      ctx.fillStyle = '#0F1F1A';
+      ctx.font = `600 18px ${SYSTEM_UI_FONT}`;
+      ctx.fillText(itemName, colNameX, itemY, 270);
+
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#4A5D56';
+      ctx.font = `500 16px ${SYSTEM_NUM_FONT}`;
+      ctx.fillText(
+        `${formatNumber(it.qty)} × ${formatPKR(it.unitPrice)}`,
+        colQtyX,
+        itemY,
+        165
+      );
+
+      ctx.textAlign = endAlign;
+      ctx.fillStyle = '#0F1F1A';
+      ctx.font = `700 18px ${SYSTEM_NUM_FONT}`;
+      ctx.fillText(formatPKR(it.total), colTotalX, itemY, 150);
+
       itemY += itemLineStep;
     }
 

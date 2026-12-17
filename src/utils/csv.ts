@@ -1,6 +1,7 @@
 import {
   WALLET_SYS_CAT_BIZ_COLLECTION,
   WALLET_SYS_CAT_BIZ_PAYMENT,
+  filterActiveRecords,
   migrateLegacyV1Data,
 } from '../db/indexedDb';
 import { getTranslations } from '../i18n/translations';
@@ -82,7 +83,7 @@ function rowToLine(cells: Array<string | number | boolean | undefined | null>): 
 export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
   const lines: string[] = [CSV_HEADERS.join(',')];
 
-  for (const b of snapshot.businesses) {
+  for (const b of filterActiveRecords(snapshot.businesses)) {
     lines.push(
       rowToLine([
         'BUSINESS',
@@ -109,7 +110,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
     );
   }
 
-  for (const c of snapshot.customers) {
+  for (const c of filterActiveRecords(snapshot.customers)) {
     lines.push(
       rowToLine([
         'CUSTOMER',
@@ -136,7 +137,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
     );
   }
 
-  for (const e of snapshot.ledgerEntries) {
+  for (const e of filterActiveRecords(snapshot.ledgerEntries)) {
     lines.push(
       rowToLine([
         'LEDGER',
@@ -166,7 +167,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
     );
   }
 
-  for (const s of snapshot.suppliers || []) {
+  for (const s of filterActiveRecords(snapshot.suppliers || [])) {
     lines.push(
       rowToLine([
         'SUPPLIER',
@@ -195,7 +196,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
     );
   }
 
-  for (const se of snapshot.supplierEntries || []) {
+  for (const se of filterActiveRecords(snapshot.supplierEntries || [])) {
     lines.push(
       rowToLine([
         'SUPPLIER_ENTRY',
@@ -225,9 +226,9 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
     );
   }
 
-  const walletAccounts = snapshot.walletAccounts || [];
-  const walletCategories = snapshot.walletCategories || [];
-  const walletEntries = snapshot.walletEntries || [];
+  const walletAccounts = filterActiveRecords(snapshot.walletAccounts || []);
+  const walletCategories = filterActiveRecords(snapshot.walletCategories || []);
+  const walletEntries = filterActiveRecords(snapshot.walletEntries || []);
 
   if (walletAccounts.length > 0) {
     lines.push(rowToLine(['WALLET_SECTION', 'ACCOUNTS']));
@@ -504,6 +505,7 @@ export function parseCsvBackup(
           address: r[7] || '',
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
+          deletedAt: null,
         });
       } else if (type === 'CUSTOMER') {
         const monthly = Number(r[14] || 0);
@@ -520,6 +522,7 @@ export function parseCsvBackup(
           nextDueDate: r[15] ? normalizeLocalDateISO(r[15], '') || undefined : undefined,
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
+          deletedAt: null,
           whatsappPhone: r[19] || undefined,
         });
       } else if (type === 'LEDGER') {
@@ -562,6 +565,8 @@ export function parseCsvBackup(
           type: entryType,
           isAdvance: isAdvance || undefined,
           createdAt: r[18] || nowISO,
+          updatedAt: r[18] || nowISO,
+          deletedAt: null,
           costPrice: r[20] !== '' && r[20] !== undefined ? Number(r[20]) : undefined,
           markupAmount: r[21] !== '' && r[21] !== undefined ? Number(r[21]) : undefined,
         });
@@ -575,6 +580,7 @@ export function parseCsvBackup(
           notes: r[8] || undefined,
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
+          deletedAt: null,
         });
       } else if (type === 'SUPPLIER_ENTRY') {
         const rawType = (r[17] || '').trim();
@@ -604,6 +610,8 @@ export function parseCsvBackup(
           items: parsedItems,
           method,
           createdAt: r[18] || nowISO,
+          updatedAt: r[18] || nowISO,
+          deletedAt: null,
         });
       } else if (type === 'WALLET_ACCOUNT') {
         const rawAccType = (r[17] || '').trim();
@@ -620,6 +628,8 @@ export function parseCsvBackup(
           type: accType,
           openingBalance: Number.isFinite(Number(r[11])) ? Math.round(Number(r[11])) : 0,
           createdAt: r[18] || nowISO,
+          updatedAt: r[18] || nowISO,
+          deletedAt: null,
         });
       } else if (type === 'WALLET_CATEGORY') {
         const rawKind = (r[17] || '').trim();
@@ -635,6 +645,8 @@ export function parseCsvBackup(
           name: r[5] || 'Other',
           isDefault: isSystem || flag === 'default',
           isSystem: isSystem || undefined,
+          updatedAt: nowISO,
+          deletedAt: null,
         });
       } else if (type === 'WALLET_ENTRY') {
         const rawKind = (r[17] || '').trim();
@@ -663,6 +675,8 @@ export function parseCsvBackup(
           amount: Math.max(0, Math.round(Number(r[11] || 0))),
           date: normalizeLocalDateISO(r[15], todayLocal),
           createdAt: r[18] || nowISO,
+          updatedAt: r[18] || nowISO,
+          deletedAt: null,
         });
       }
     }
@@ -675,6 +689,7 @@ export function parseCsvBackup(
         phone: '',
         createdAt: nowISO,
         updatedAt: nowISO,
+        deletedAt: null,
       });
     }
     const defaultBizId = businesses[0].id;
@@ -733,6 +748,7 @@ export function parseCsvBackup(
         guarantorPhone: r[10] || '',
         createdAt: r[18] || nowISO,
         updatedAt: r[18] || nowISO,
+        deletedAt: null,
       });
     } else if (type === 'SALE') {
       const cashPrice = Number(r[11] || 0);

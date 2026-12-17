@@ -70,6 +70,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
       notes: notes.trim() || undefined,
       createdAt: editingSupplier ? editingSupplier.createdAt : now,
       updatedAt: now,
+      deletedAt: editingSupplier?.deletedAt ?? null,
     };
 
     setSaving(true);

@@ -56,6 +56,7 @@ interface IGotSheetProps {
   firstDueDate?: string;
   nonAdvancePaidInCycle: number;
   nextReceiptSeq: number;
+  deviceId?: string;
   walletLinkEnabled?: boolean;
   walletAccounts?: WalletAccount[];
   defaultWalletAccountId?: string;
@@ -81,6 +82,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
   firstDueDate,
   nonAdvancePaidInCycle,
   nextReceiptSeq,
+  deviceId,
   walletLinkEnabled = false,
   walletAccounts = [],
   defaultWalletAccountId,
@@ -258,7 +260,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
           : undefined;
 
     const nowISO = new Date().toISOString();
-    const receiptNo = formatReceiptNo(nextReceiptSeq, date);
+    const receiptNo = formatReceiptNo(nextReceiptSeq, date, deviceId);
 
     const savedItems = items.length > 0 ? items : undefined;
 
@@ -275,6 +277,8 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
       receiptNo,
       previousBalance: currentBalance,
       createdAt: nowISO,
+      updatedAt: nowISO,
+      deletedAt: null,
     };
 
     const updatedCustomer: Customer = {
@@ -282,6 +286,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
       firstDueDate: finalBalanceAfter <= 0 ? undefined : anchorFirstDue,
       nextDueDate: finalNextDueDate,
       updatedAt: nowISO,
+      deletedAt: customer.deletedAt ?? null,
     };
 
     const billSummary: BillSummaryParams = {

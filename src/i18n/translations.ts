@@ -152,6 +152,8 @@ export interface TranslationStrings {
     backupNow: string;
     backupRunning: string;
     savingBackup: string;
+    syncStatusOffline: string;
+    syncStatusSynced: string;
     noBackupYetTitle: string;
     daysSinceBackupTitle: (days: number) => string;
     backupWarningBody: string;
@@ -435,6 +437,30 @@ export interface TranslationStrings {
     preparingReceipt: string;
     feedbackShared: string;
     feedbackDownloaded: string;
+    paperSizeLabel: string;
+    paperA4: string;
+    paper80mm: string;
+    paper58mm: string;
+    printPdfBtn: string;
+    printPdfShort: string;
+    invoiceBadgeSale: string;
+    invoiceBadgePayment: string;
+    colItem: string;
+    colQtyRate: string;
+    colTotal: string;
+    thermalPrinterTitle: string;
+    connectBluetoothBtn: string;
+    connectUsbBtn: string;
+    disconnectPrinterBtn: string;
+    printThermalBtn: string;
+    printingThermalBtn: string;
+    printerConnectedStatus: (name: string) => string;
+    printerUnsupportedFallback: string;
+    printerNoWritableService: string;
+    printerConnectFailed: string;
+    printerPrintSuccess: string;
+    printerPrintFailed: string;
+    printFallbackToImage: string;
   };
 
   itemsSheet: {
@@ -737,6 +763,8 @@ export interface TranslationStrings {
     exportCsvShareHint: string;
     backupNowBtn: string;
     restoreDriveBtn: string;
+    syncStatusLabel: string;
+    syncStatusReady: string;
     remind20Label: string;
     encryptionTitle: string;
     encryptionWarning: string;
@@ -995,6 +1023,7 @@ export interface TranslationStrings {
     downloadFailed: (status: number) => string;
     invalidFormat: string;
     wrongPassword: string;
+    syncConflict: string;
   };
 
   csvErrors: {
@@ -1128,7 +1157,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     delete: 'حذف کریں',
     understood: 'سمجھ گیا',
     noneDash: '—',
-    neverBackedUp: 'ابھی تک کوئی بیک اپ نہیں',
+    neverBackedUp: 'ابھی تک سنک نہیں ہوا',
 
     months: [
       'جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون',
@@ -1234,21 +1263,23 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     dashboard: {
-      restoreFromGoogleBtn: 'گوگل سے سائن ان کر کے پرانا ڈیٹا واپس لائیں',
+      restoreFromGoogleBtn: 'گوگل سے سائن ان کر کے ڈیٹا سنک / بحال کریں',
       checkingDrive: 'گوگل ڈرائیو چیک ہو رہی ہے...',
-      lastBackupLabel: 'آخری بیک اپ:',
+      lastBackupLabel: 'آخری سنک:',
       connectedAsLabel: 'گوگل اکاؤنٹ:',
-      backupNow: 'ابھی بیک اپ لیں',
-      backupRunning: 'بیک اپ جاری ہے...',
-      savingBackup: 'محفوظ ہو رہا ہے...',
-      noBackupYetTitle: 'ابھی تک کوئی گوگل ڈرائیو بیک اپ نہیں لیا گیا',
-      daysSinceBackupTitle: (days) => `آخری بیک اپ کو ${days} دن گزر چکے ہیں`,
+      backupNow: 'ابھی سنک کریں',
+      backupRunning: 'سنک ہو رہا ہے...',
+      savingBackup: 'سنک ہو رہا ہے...',
+      syncStatusOffline: 'آف لائن — انٹرنیٹ آنے پر سنک کریں',
+      syncStatusSynced: 'سنک مکمل',
+      noBackupYetTitle: 'ابھی تک گوگل ڈرائیو کے ساتھ سنک نہیں ہوا',
+      daysSinceBackupTitle: (days) => `آخری سنک کو ${days} دن گزر چکے ہیں`,
       backupWarningBody:
-        'فون خراب یا گم ہونے کی صورت میں اپنا کاروباری ڈیٹا محفوظ رکھنے کے لیے بیک اپ لیں۔',
+        'فون خراب یا گم ہونے کی صورت میں اپنا کاروباری ڈیٹا محفوظ اور تمام آلات پر یکساں رکھنے کے لیے سنک کریں۔',
       entriesReminderTitle: (count) =>
-        `آخری بیک اپ کے بعد ${count} نئے اندراجات ہو چکے ہیں`,
+        `آخری سنک کے بعد ${count} نئے اندراجات ہو چکے ہیں`,
       entriesReminderBody:
-        'تازہ ڈیٹا کو گوگل ڈرائیو میں محفوظ کرنے کے لیے بیک اپ لے لیں۔',
+        'تازہ ڈیٹا گوگل ڈرائیو میں محفوظ اور سنک کرنے کے لیے ابھی سنک کریں۔',
       searchCustomersLabel: 'گاہک تلاش کریں...',
       addNewCustomer: 'نیا گاہک شامل کریں',
       viewCustomersBtn: 'تمام گاہک دیکھیں',
@@ -1527,6 +1558,33 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       preparingReceipt: 'رسید تیار ہو رہی ہے...',
       feedbackShared: 'رسید شیئر کے لیے تیار ہے',
       feedbackDownloaded: 'رسید فون میں محفوظ ہو گئی',
+      paperSizeLabel: 'کاغذ / پرنٹر سائز:',
+      paperA4: 'معیاری A4 / پرنٹ',
+      paper80mm: '80mm تھرمل',
+      paper58mm: '58mm تھرمل',
+      printPdfBtn: 'پرنٹ / PDF محفوظ کریں',
+      printPdfShort: 'پرنٹ / PDF',
+      invoiceBadgeSale: 'فروخت کا بل (INVOICE)',
+      invoiceBadgePayment: 'وصولی کی رسید',
+      colItem: 'آئٹم',
+      colQtyRate: 'تعداد × ریٹ',
+      colTotal: 'رقم',
+      thermalPrinterTitle: 'تھرمل پرنٹر کنکشن',
+      connectBluetoothBtn: 'بلوٹوتھ پرنٹر جوڑیں',
+      connectUsbBtn: 'USB / سیریل پرنٹر',
+      disconnectPrinterBtn: 'منقطع کریں',
+      printThermalBtn: 'تھرمل پرنٹر پر پرنٹ کریں',
+      printingThermalBtn: 'پرنٹ ہو رہا ہے...',
+      printerConnectedStatus: (name) => `منسلک: ${name}`,
+      printerUnsupportedFallback:
+        'اس براؤزر یا ڈیوائس پر براہِ راست بلوٹوتھ/USB تھرمل کنکشن دستیاب نہیں۔ اوپر 58mm یا 80mm منتخب کر کے "پرنٹ / PDF" یا "تصویر" استعمال کریں۔',
+      printerNoWritableService:
+        'اس ڈیوائس میں پرنٹ سروس نہیں ملی۔ براہِ کرم "پرنٹ / PDF" استعمال کریں۔',
+      printerConnectFailed: 'پرنٹر سے رابطہ نہیں ہو سکا۔ پرنٹر آن کر کے دوبارہ کوشش کریں۔',
+      printerPrintSuccess: 'تھرمل پرنٹر پر پرنٹ بھیج دیا گیا',
+      printerPrintFailed:
+        'تھرمل پرنٹ مکمل نہیں ہو سکا۔ براہِ کرم "پرنٹ / PDF" یا "تصویر" استعمال کریں۔',
+      printFallbackToImage: 'پرنٹ سہولت دستیاب نہ ہونے پر رسید کی تصویر شیئر/محفوظ کی جا رہی ہے',
     },
 
     itemsSheet: {
@@ -1838,31 +1896,33 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'اردو تحریر کے لیے نستعلیق یا سادہ فونٹ منتخب کریں۔ انگریزی حروف اور اعداد ہمیشہ سادہ فونٹ میں رہتے ہیں۔',
       urduFontNastaliq: 'نستعلیق',
       urduFontSimple: 'سادہ',
-      driveTitle: 'گوگل ڈرائیو بیک اپ',
+      driveTitle: 'گوگل ڈرائیو سنک اور بیک اپ',
       signOutBtn: 'اکاؤنٹ منقطع کریں',
       switchAccountBtn: 'گوگل اکاؤنٹ بدلیں',
       connectedAccountLabel: 'منسلک گوگل اکاؤنٹ:',
       notConnectedAccount: 'ابھی کوئی گوگل اکاؤنٹ منسلک نہیں',
       driveDesc:
-        'آپ کے تمام کاروبار کا ڈیٹا صرف آپ کے ذاتی گوگل ڈرائیو کے خفیہ ایپ فولڈر (drive.appdata) میں محفوظ ہوتا ہے (تازہ ترین 5 بیک اپ)۔ ہر صارف اپنے ذاتی گوگل اکاؤنٹ سے سائن ان کر سکتا ہے۔',
+        'آپ کے تمام کاروبار اور والٹ کا ڈیٹا صرف آپ کے ذاتی گوگل ڈرائیو کے خفیہ ایپ فولڈر (drive.appdata) میں دو طرفہ سنک (Two-way Merge Sync) ہوتا ہے تاکہ فون اور کمپیوٹر دونوں پر تازہ ڈیٹا رہے۔ پرانے بیک اپ بھی ضم کیے جا سکتے ہیں۔',
       clientIdMissingNote:
-        'اس ورژن میں گوگل ڈرائیو بیک اپ ابھی دستیاب نہیں ہے۔ براہِ کرم CSV بیک اپ استعمال کریں۔',
-      lastBackupLabel: 'آخری بیک اپ:',
-      entriesSinceLabel: 'آخری بیک اپ کے بعد نئے اندراجات:',
+        'اس ورژن میں گوگل ڈرائیو سنک ابھی دستیاب نہیں ہے۔ براہِ کرم CSV بیک اپ استعمال کریں۔',
+      lastBackupLabel: 'آخری سنک:',
+      entriesSinceLabel: 'آخری سنک کے بعد نئی تبدیلیاں:',
       persistentStorageLabel: 'فون کی مستقل اسٹوریج:',
       storageGranted: 'محفوظ (فعال)',
       storageStandard: 'معیاری',
       storageUnsupported: 'براؤزر کے زیرِ انتظام',
       iosStorageWarningTitle: 'آئی فون براؤزر ڈیٹا انتباہ',
       iosStorageWarningBody:
-        'یہ ایپ ابھی سفاری براؤزر میں چل رہی ہے (ہوم اسکرین پر شامل نہیں)۔ اگر چند دن استعمال نہ ہو تو iOS براؤزر ڈیٹا مٹا سکتا ہے۔ ایپ کو ہوم اسکرین پر شامل کریں اور اکثر بیک اپ لیں۔',
+        'یہ ایپ ابھی سفاری براؤزر میں چل رہی ہے (ہوم اسکرین پر شامل نہیں)۔ اگر چند دن استعمال نہ ہو تو iOS براؤزر ڈیٹا مٹا سکتا ہے۔ ایپ کو ہوم اسکرین پر شامل کریں اور اکثر سنک کریں۔',
       iosStandaloneDriveNote:
         'آئی فون ہوم اسکرین موڈ میں گوگل سائن ان مکمل صفحے پر کھل کر خود واپس آتا ہے۔ اگر مسئلہ آئے تو نیچے ایکسل (CSV) بیک اپ استعمال کریں۔',
       exportCsvShareHint:
         'ایکسپورٹ آپ کے آلے پر CSV فائل ڈاؤن لوڈ کرتا ہے، اور "CSV شیئر کریں" (صرف فون پر) فائل شیئر کرتا ہے۔',
-      backupNowBtn: 'ابھی بیک اپ لیں',
-      restoreDriveBtn: 'ڈرائیو سے بحال کریں',
-      remind20Label: 'ہر 20 نئے اندراجات کے بعد بیک اپ کی یاد دہانی دکھائیں',
+      backupNowBtn: 'ابھی سنک کریں',
+      restoreDriveBtn: 'ڈرائیو فائلز / بیک اپ ضم کریں',
+      syncStatusLabel: 'سنک کی صورتحال:',
+      syncStatusReady: 'سنک کے لیے تیار',
+      remind20Label: 'ہر 20 نئے اندراجات کے بعد سنک کی یاد دہانی دکھائیں',
       encryptionTitle: 'بیک اپ پاس ورڈ (AES-GCM انکرپشن)',
       encryptionWarning:
         'اہم انتباہ: اگر آپ بیک اپ پاس ورڈ سیٹ کریں اور بعد میں بھول جائیں تو انکرپٹڈ بیک اپ کو کسی صورت واپس نہیں کھولا جا سکے گا۔ پاس ورڈ محفوظ جگہ لکھ لیں۔',
@@ -2178,19 +2238,20 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     modals: {
-      restoreTitle: 'کیا یہ بیک اپ بحال کریں؟',
-      latestFound: 'تازہ ترین بیک اپ مل گیا:',
+      restoreTitle: 'گوگل ڈرائیو فائل ضم (Merge) کریں؟',
+      latestFound: 'منتخب فائل:',
       dateLabel: 'تاریخ:',
       sizeLabel: 'سائز:',
-      availableBackups: (count) => `دستیاب بیک اپ (${count}):`,
-      overwriteWarning: 'بحال کرنے سے فون میں موجود پرانا ڈیٹا اس بیک اپ سے تبدیل ہو جائے گا۔',
-      confirmRestoreBtn: 'ہاں، بحال کریں',
-      restoringBtn: 'بحال ہو رہا ہے...',
+      availableBackups: (count) => `دستیاب سنک اور بیک اپ فائلیں (${count}):`,
+      overwriteWarning:
+        'اسمارٹ مرج: ہر ریکارڈ تازہ ترین ترمیم (updatedAt) کے مطابق دونوں طرف سے ملایا جائے گا اور حذف شدہ اندراجات حذف ہی رہیں گے — نیا مقامی ڈیٹا ضائع نہیں ہوگا۔',
+      confirmRestoreBtn: 'ہاں، ضم اور سنک کریں',
+      restoringBtn: 'ضم ہو رہا ہے...',
       decryptTitle: 'بیک اپ پاس ورڈ درج کریں',
       decryptBody:
-        'یہ بیک اپ فائل AES-GCM سے محفوظ (Encrypted) ہے۔ ڈیٹا بحال کرنے کے لیے اپنا بیک اپ پاس ورڈ درج کریں۔',
+        'یہ سنک / بیک اپ فائل AES-GCM سے محفوظ (Encrypted) ہے۔ ڈیٹا ان لاک کر کے سنک کرنے کے لیے اپنا بیک اپ پاس ورڈ درج کریں۔',
       decryptPlaceholder: 'بیک اپ پاس ورڈ',
-      decryptSubmitBtn: 'ان لاک اور بحال کریں',
+      decryptSubmitBtn: 'ان لاک اور سنک کریں',
       decryptingBtn: 'کھول رہا ہے...',
       pruneTitle: 'پرانے بیک اپ حذف کریں؟',
       pruneBody: (count) =>
@@ -2222,15 +2283,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       planUpdated: 'ماہانہ قسط اور تاریخ محفوظ ہو گئی',
       allDataReset: 'تمام مقامی ڈیٹا صاف ہو گیا — نیا کھاتہ شروع کریں',
       driveAccountConnected: (account) => `گوگل اکاؤنٹ منسلک ہو گیا: ${account}`,
-      backupEncryptedSuccess: 'انکرپٹڈ بیک اپ گوگل ڈرائیو میں محفوظ ہو گیا!',
-      backupSuccess: 'بیک اپ گوگل ڈرائیو میں کامیابی سے محفوظ ہو گیا!',
-      backupError: 'بیک اپ کے دوران خرابی پیش آئی۔',
+      backupEncryptedSuccess: 'ڈیٹا انکرپٹڈ طریقے سے گوگل ڈرائیو کے ساتھ سنک ہو گیا!',
+      backupSuccess: 'گوگل ڈرائیو کے ساتھ دو طرفہ سنک کامیابی سے مکمل ہو گیا!',
+      backupError: 'سنک کے دوران خرابی پیش آئی۔',
       prunedSuccess: (count) => `${count} پرانے بیک اپ حذف کر دیے گئے (تازہ ترین 5 محفوظ ہیں)`,
       pruneError: 'پرانے بیک اپ حذف کرنے میں خرابی آئی۔',
-      noBackupFound: 'گوگل ڈرائیو میں کوئی پرانا بیک اپ نہیں ملا — آپ نیا کاروبار شروع کر سکتے ہیں۔',
+      noBackupFound: 'گوگل ڈرائیو میں کوئی سنک یا بیک اپ فائل نہیں ملی — آپ نیا کاروبار شروع کر سکتے ہیں۔',
       driveConnectError: 'گوگل ڈرائیو سے رابطہ نہیں ہو سکا۔',
-      restoreSuccess: 'بیک اپ کامیابی سے بحال ہو گیا!',
-      restoreError: 'بیک اپ بحال کرنے میں خرابی پیش آئی۔',
+      restoreSuccess: 'ڈرائیو ڈیٹا کامیابی سے ضم اور سنک ہو گیا!',
+      restoreError: 'ڈرائیو ڈیٹا ضم کرنے میں خرابی پیش آئی۔',
       wrongDecryptPassword: 'غلط پاس ورڈ',
       csvRestored: 'CSV سے تمام ڈیٹا کامیابی سے بحال ہو گیا!',
       csvExported: 'فائل ڈاؤن لوڈ ہو گئی۔ اپنا Downloads فولڈر چیک کریں۔',
@@ -2256,7 +2317,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     driveErrors: {
-      offline: 'انٹرنیٹ کنکشن دستیاب نہیں ہے۔ گوگل ڈرائیو بیک اپ کے لیے آن لائن ہونا ضروری ہے۔',
+      offline: 'انٹرنیٹ کنکشن دستیاب نہیں ہے۔ گوگل ڈرائیو سنک کے لیے آن لائن ہونا ضروری ہے۔',
       clientIdMissing:
         'اس ورژن میں گوگل ڈرائیو بیک اپ ابھی دستیاب نہیں ہے۔ براہِ کرم CSV بیک اپ استعمال کریں۔',
       gisNotLoaded:
@@ -2269,10 +2330,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       redirectError: 'گوگل سائن ان واپس آنے میں مسئلہ پیش آیا۔ دوبارہ کوشش کریں یا CSV بیک اپ لیں۔',
       sessionExpired: 'گوگل سیشن ختم ہو گیا ہے۔ براہِ کرم دوبارہ سائن ان کریں۔',
       listFailed: (status) => `بیک اپ فہرست حاصل کرنے میں ناکامی (${status})`,
-      uploadFailed: (status) => `بیک اپ اپلوڈ ناکام (${status})`,
-      downloadFailed: (status) => `بیک اپ ڈاؤن لوڈ ناکام (${status})`,
-      invalidFormat: 'یہ درست قسط کھاتہ بیک اپ فائل نہیں ہے۔',
+      uploadFailed: (status) => `سنک اپلوڈ ناکام (${status})`,
+      downloadFailed: (status) => `سنک ڈاؤن لوڈ ناکام (${status})`,
+      invalidFormat: 'یہ درست قسط کھاتہ سنک/بیک اپ فائل نہیں ہے۔',
       wrongPassword: 'غلط بیک اپ پاس ورڈ — ڈیٹا ان لاک نہیں ہو سکا۔',
+      syncConflict: 'دوسرے آلے پر ابھی تبدیلی ہوئی تھی — براہِ کرم دوبارہ "ابھی سنک کریں" دبائیں۔',
     },
 
     csvErrors: {
@@ -2424,7 +2486,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     delete: 'Delete',
     understood: 'Samajh Gaya',
     noneDash: '—',
-    neverBackedUp: 'Abhi tak koi backup nahi',
+    neverBackedUp: 'Abhi tak sync nahi hua',
 
     months: [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -2530,20 +2592,22 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     dashboard: {
-      restoreFromGoogleBtn: 'Google se Sign in kar ke data bahal karein',
+      restoreFromGoogleBtn: 'Google se Sign in kar ke data sync / bahal karein',
       checkingDrive: 'Google Drive check ho rahi hai...',
-      lastBackupLabel: 'Aakhri Backup:',
+      lastBackupLabel: 'Aakhri Sync:',
       connectedAsLabel: 'Google Account:',
-      backupNow: 'Abhi Backup Lein',
-      backupRunning: 'Backup jaari hai...',
-      savingBackup: 'Save ho raha hai...',
-      noBackupYetTitle: 'Abhi tak koi Google Drive backup nahi liya gaya',
-      daysSinceBackupTitle: (days) => `Aakhri backup ko ${days} din guzar chuke hain`,
+      backupNow: 'Abhi Sync Karein',
+      backupRunning: 'Sync ho raha hai...',
+      savingBackup: 'Sync ho raha hai...',
+      syncStatusOffline: 'Offline — internet aane par sync karein',
+      syncStatusSynced: 'Synced',
+      noBackupYetTitle: 'Abhi tak Google Drive ke saath sync nahi hua',
+      daysSinceBackupTitle: (days) => `Aakhri sync ko ${days} din guzar chuke hain`,
       backupWarningBody:
-        'Phone kharab ya gum hone ki soorat mein apna data bachane ke liye backup lein.',
+        'Phone kharab ya gum hone ki soorat mein apna data mehfooz aur sab devices par yaksan rakhne ke liye sync karein.',
       entriesReminderTitle: (count) =>
-        `Aakhri backup ke baad ${count} naye indraj ho chuke hain`,
-      entriesReminderBody: 'Taaza data Google Drive mein mehfooz karne ke liye backup lein.',
+        `Aakhri sync ke baad ${count} naye indraj ho chuke hain`,
+      entriesReminderBody: 'Taaza data Google Drive mein mehfooz aur sync karne ke liye Abhi Sync Karein.',
       searchCustomersLabel: 'Customer talash karein...',
       addNewCustomer: 'Naya Customer Shamil Karein',
       viewCustomersBtn: 'Sab Customers Dekhein',
@@ -2822,6 +2886,32 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       preparingReceipt: 'Raseed tayyar ho rahi hai...',
       feedbackShared: 'Raseed share ke liye tayyar hai',
       feedbackDownloaded: 'Raseed phone mein save ho gayi',
+      paperSizeLabel: 'Paper / Printer Size:',
+      paperA4: 'Standard A4',
+      paper80mm: '80mm Thermal',
+      paper58mm: '58mm Thermal',
+      printPdfBtn: 'Print / PDF Save Karein',
+      printPdfShort: 'Print / PDF',
+      invoiceBadgeSale: 'SALE INVOICE',
+      invoiceBadgePayment: 'WASOOLI RASEED',
+      colItem: 'Item',
+      colQtyRate: 'Qty × Rate',
+      colTotal: 'Kul',
+      thermalPrinterTitle: 'Thermal Printer Connection',
+      connectBluetoothBtn: 'Bluetooth Printer Jodein',
+      connectUsbBtn: 'USB / Serial Printer',
+      disconnectPrinterBtn: 'Disconnect',
+      printThermalBtn: 'Thermal Par Print Karein',
+      printingThermalBtn: 'Print ho raha hai...',
+      printerConnectedStatus: (name) => `Connected: ${name}`,
+      printerUnsupportedFallback:
+        'Is browser ya device par direct Bluetooth/USB thermal printer support nahi hai. Upar 58mm ya 80mm chunein aur "Print / PDF" ya "Image" istemal karein.',
+      printerNoWritableService:
+        'Is device par thermal print service nahi mili. "Print / PDF" istemal karein.',
+      printerConnectFailed: 'Printer connect nahi ho saka. Printer on kar ke dobara koshish karein.',
+      printerPrintSuccess: 'Thermal printer par print bhej diya gaya',
+      printerPrintFailed: 'Thermal print nahi ho saka. "Print / PDF" ya "Image" istemal karein.',
+      printFallbackToImage: 'Print support na hone par raseed ki image save/share ki ja rahi hai',
     },
 
     itemsSheet: {
@@ -3133,31 +3223,33 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'Urdu likhai ke liye Nastaliq ya Simple font chunein. English huroof aur numbers hamesha simple font mein rehte hain.',
       urduFontNastaliq: 'Nastaliq',
       urduFontSimple: 'Simple',
-      driveTitle: 'Google Drive Backup',
+      driveTitle: 'Google Drive Sync aur Backup',
       signOutBtn: 'Disconnect',
       switchAccountBtn: 'Google Account Badlein',
       connectedAccountLabel: 'Connected Google Account:',
       notConnectedAccount: 'Abhi koi Google account connected nahi',
       driveDesc:
-        'Tamam karobar ka data sirf aap ke zati Google Drive ke hidden app folder (drive.appdata) mein mehfooz hota hai (latest 5 backups). Har user apna personal Google account use kar sakta hai.',
+        'Tamam karobar aur wallet ka data aap ke zati Google Drive ke hidden app folder (drive.appdata) mein two-way merge sync hota hai taake phone aur computer dono par taaza data rahe. Purane backups bhi merge kiye ja sakte hain.',
       clientIdMissingNote:
-        'Is version mein Google Drive backup abhi dastiyab nahi hai. Barahe karam CSV backup istemal karein.',
-      lastBackupLabel: 'Aakhri Backup:',
-      entriesSinceLabel: 'Aakhri backup ke baad naye indraj:',
+        'Is version mein Google Drive sync abhi dastiyab nahi hai. Barahe karam CSV backup istemal karein.',
+      lastBackupLabel: 'Aakhri Sync:',
+      entriesSinceLabel: 'Aakhri sync ke baad nayi tabdeeliyan:',
       persistentStorageLabel: 'Phone Persistent Storage:',
       storageGranted: 'Mehfooz (Active)',
       storageStandard: 'Standard',
       storageUnsupported: 'Browser managed',
       iosStorageWarningTitle: 'iPhone Browser Data Warning',
       iosStorageWarningBody:
-        'Yeh app abhi Safari tab mein chal rahi hai (Home Screen par add nahi). Kuch din istemal na hone par iOS data delete kar sakta hai. Home Screen par add karein aur aksar backup lein.',
+        'Yeh app abhi Safari tab mein chal rahi hai (Home Screen par add nahi). Kuch din istemal na hone par iOS data delete kar sakta hai. Home Screen par add karein aur aksar sync karein.',
       iosStandaloneDriveNote:
         'iPhone Home Screen mode mein Google Sign-In poore page par khul kar khud wapas aata hai. Koi masla aaye to neeche Excel (CSV) backup istemal karein.',
       exportCsvShareHint:
         'Export aap ke device par CSV file download karta hai, aur "CSV Share Karein" (sirf phone par) file share karta hai.',
-      backupNowBtn: 'Abhi Backup Lein',
-      restoreDriveBtn: 'Drive se Bahal Karein',
-      remind20Label: 'Har 20 naye indraj ke baad backup ki yaad dehani dikhayein',
+      backupNowBtn: 'Abhi Sync Karein',
+      restoreDriveBtn: 'Drive Files / Backup Merge Karein',
+      syncStatusLabel: 'Sync Status:',
+      syncStatusReady: 'Sync ke liye tayyar',
+      remind20Label: 'Har 20 naye indraj ke baad sync ki yaad dehani dikhayein',
       encryptionTitle: 'Backup Password (AES-GCM Encryption)',
       encryptionWarning:
         'Aham Intibah: Agar aap backup password set kar ke bhool jayein to encrypted backup kisi soorat wapas nahi khul sakega. Password mehfooz jagah likh lein.',
@@ -3474,20 +3566,20 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     modals: {
-      restoreTitle: 'Kya Yeh Backup Bahal Karein?',
-      latestFound: 'Taaza tareen backup mil gaya:',
+      restoreTitle: 'Google Drive File Merge Karein?',
+      latestFound: 'Muntakhab file:',
       dateLabel: 'Tarikh:',
       sizeLabel: 'Size:',
-      availableBackups: (count) => `Maujood Backups (${count}):`,
+      availableBackups: (count) => `Maujood Sync / Backup Files (${count}):`,
       overwriteWarning:
-        'Bahal karne se phone mein maujood purana data is backup se tabdeel ho jayega.',
-      confirmRestoreBtn: 'Haan, Bahal Karein',
-      restoringBtn: 'Bahal ho raha hai...',
+        'Smart Merge: Har record aakhri tarmeem (updatedAt) ke mutabiq dono taraf se merge hoga aur delete ki gayi entries delete hi rahengi — naya local data zaya nahi hoga.',
+      confirmRestoreBtn: 'Haan, Merge Karein',
+      restoringBtn: 'Merge ho raha hai...',
       decryptTitle: 'Backup Password Darj Karein',
       decryptBody:
-        'Yeh backup file AES-GCM se encrypted hai. Data bahal karne ke liye apna backup password darj karein.',
+        'Yeh sync / backup file AES-GCM se encrypted hai. Data unlock kar ke sync karne ke liye apna backup password darj karein.',
       decryptPlaceholder: 'Backup password',
-      decryptSubmitBtn: 'Unlock aur Bahal Karein',
+      decryptSubmitBtn: 'Unlock aur Sync Karein',
       decryptingBtn: 'Unlock ho raha hai...',
       pruneTitle: 'Purane Backups Delete Karein?',
       pruneBody: (count) =>
@@ -3519,15 +3611,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       planUpdated: 'Mahana qist aur tarikh save ho gayi',
       allDataReset: 'Tamam local data saaf ho gaya — naya khata shuru karein',
       driveAccountConnected: (account) => `Google account connect ho gaya: ${account}`,
-      backupEncryptedSuccess: 'Encrypted backup Google Drive mein save ho gaya!',
-      backupSuccess: 'Backup Google Drive mein kamyabi se save ho gaya!',
-      backupError: 'Backup ke dauran kharabi aayi.',
+      backupEncryptedSuccess: 'Data encrypted tarike se Google Drive ke saath sync ho gaya!',
+      backupSuccess: 'Google Drive ke saath two-way sync kamyabi se mukammal ho gaya!',
+      backupError: 'Sync ke dauran kharabi aayi.',
       prunedSuccess: (count) => `${count} purane backups delete ho gaye (latest 5 mehfooz hain)`,
       pruneError: 'Purane backups delete karne mein kharabi aayi.',
-      noBackupFound: 'Google Drive mein koi purana backup nahi mila — aap naya shuru kar sakte hain.',
+      noBackupFound: 'Google Drive mein koi sync ya backup file nahi mili — aap naya shuru kar sakte hain.',
       driveConnectError: 'Google Drive se rabta nahi ho saka.',
-      restoreSuccess: 'Backup kamyabi se bahal ho gaya!',
-      restoreError: 'Backup bahal karne mein kharabi aayi.',
+      restoreSuccess: 'Drive data kamyabi se merge aur sync ho gaya!',
+      restoreError: 'Drive data merge karne mein kharabi aayi.',
       wrongDecryptPassword: 'Galat password',
       csvRestored: 'CSV se tamam data kamyabi se bahal ho gaya!',
       csvExported: 'File download ho gayi. Apna Downloads folder check karein.',
@@ -3553,7 +3645,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     driveErrors: {
-      offline: 'Internet connection nahi hai. Google Drive backup ke liye online hona zaroori hai.',
+      offline: 'Internet connection nahi hai. Google Drive sync ke liye online hona zaroori hai.',
       clientIdMissing:
         'Is version mein Google Drive backup abhi dastiyab nahi hai. Barahe karam CSV backup istemal karein.',
       gisNotLoaded:
@@ -3566,10 +3658,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       redirectError: 'Google Sign-In wapas aane mein masla aaya. Dobara try karein ya CSV backup lein.',
       sessionExpired: 'Google session khatam ho gaya hai. Dobara Sign In karein.',
       listFailed: (status) => `Backups ki list nahi mil saki (${status})`,
-      uploadFailed: (status) => `Backup upload nakam (${status})`,
-      downloadFailed: (status) => `Backup download nakam (${status})`,
-      invalidFormat: 'Yeh durust Qist Khata backup file nahi hai.',
+      uploadFailed: (status) => `Sync upload nakam (${status})`,
+      downloadFailed: (status) => `Sync download nakam (${status})`,
+      invalidFormat: 'Yeh durust Qist Khata sync/backup file nahi hai.',
       wrongPassword: 'Galat backup password — data unlock nahi ho saka.',
+      syncConflict: 'Doosre device par abhi tabdeeli hui thi — barah-e-karam dobara "Abhi Sync Karein" dabayein.',
     },
 
     csvErrors: {
@@ -3721,7 +3814,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     delete: 'Delete',
     understood: 'Got it',
     noneDash: '—',
-    neverBackedUp: 'No backup yet',
+    neverBackedUp: 'Never synced',
 
     months: [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -3827,20 +3920,22 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     dashboard: {
-      restoreFromGoogleBtn: 'Sign in with Google to restore your data',
+      restoreFromGoogleBtn: 'Sign in with Google to sync & restore',
       checkingDrive: 'Checking Google Drive...',
-      lastBackupLabel: 'Last backup:',
+      lastBackupLabel: 'Last synced:',
       connectedAsLabel: 'Google Account:',
-      backupNow: 'Backup now',
-      backupRunning: 'Backing up...',
-      savingBackup: 'Saving...',
-      noBackupYetTitle: 'No Google Drive backup has been created yet',
-      daysSinceBackupTitle: (days) => `It has been ${days} days since your last backup`,
+      backupNow: 'Sync Now',
+      backupRunning: 'Syncing...',
+      savingBackup: 'Syncing...',
+      syncStatusOffline: 'Offline — connect to internet to sync',
+      syncStatusSynced: 'Synced',
+      noBackupYetTitle: 'Not synced with Google Drive yet',
+      daysSinceBackupTitle: (days) => `It has been ${days} days since your last sync`,
       backupWarningBody:
-        'Back up now so your business records stay safe if your phone is lost or damaged.',
+        'Sync now so your business records stay safe and up to date across your devices.',
       entriesReminderTitle: (count) =>
-        `${count} new entries recorded since your last backup`,
-      entriesReminderBody: 'Take a quick backup to save your latest entries to Google Drive.',
+        `${count} new changes recorded since your last sync`,
+      entriesReminderBody: 'Tap Sync Now to merge and save your latest entries to Google Drive.',
       searchCustomersLabel: 'Search customers...',
       addNewCustomer: 'Add Customer',
       viewCustomersBtn: 'View All Customers',
@@ -4125,6 +4220,32 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       preparingReceipt: 'Generating receipt...',
       feedbackShared: 'Receipt ready to share',
       feedbackDownloaded: 'Receipt image saved',
+      paperSizeLabel: 'Paper / Printer Size:',
+      paperA4: 'Standard A4',
+      paper80mm: '80mm Thermal',
+      paper58mm: '58mm Thermal',
+      printPdfBtn: 'Print / Save PDF',
+      printPdfShort: 'Print / PDF',
+      invoiceBadgeSale: 'SALE INVOICE',
+      invoiceBadgePayment: 'PAYMENT RECEIPT',
+      colItem: 'Item',
+      colQtyRate: 'Qty × Rate',
+      colTotal: 'Total',
+      thermalPrinterTitle: 'Thermal Printer Connection',
+      connectBluetoothBtn: 'Connect Bluetooth Printer',
+      connectUsbBtn: 'USB / Serial Printer',
+      disconnectPrinterBtn: 'Disconnect',
+      printThermalBtn: 'Print on Thermal Printer',
+      printingThermalBtn: 'Printing...',
+      printerConnectedStatus: (name) => `Connected: ${name}`,
+      printerUnsupportedFallback:
+        'Direct Bluetooth/USB thermal printer connection is not supported in this browser. Select 58mm or 80mm above and use "Print / Save PDF" or "Share Image".',
+      printerNoWritableService:
+        'No printable thermal service found on this device. Please use "Print / Save PDF" instead.',
+      printerConnectFailed: 'Could not connect to printer. Make sure it is turned on and try again.',
+      printerPrintSuccess: 'Sent to thermal printer',
+      printerPrintFailed: 'Thermal print failed. Please use "Print / Save PDF" or "Share Image".',
+      printFallbackToImage: 'System print is unavailable here — exporting receipt image instead',
     },
 
     itemsSheet: {
@@ -4438,31 +4559,33 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'Choose Nastaliq or Simple font for Urdu script. English letters and numbers always stay in the normal system font.',
       urduFontNastaliq: 'Nastaliq',
       urduFontSimple: 'Simple',
-      driveTitle: 'Google Drive Backup',
+      driveTitle: 'Google Drive Sync & Backup',
       signOutBtn: 'Disconnect',
       switchAccountBtn: 'Switch Google Account',
       connectedAccountLabel: 'Connected Google Account:',
       notConnectedAccount: 'No Google account connected yet',
       driveDesc:
-        'All businesses are backed up privately in your personal Google Drive hidden app folder (drive.appdata). Keeps the latest 5 backups. Every user signs in with their own Google account.',
+        'All your businesses and wallet records use two-way merge sync in your personal Google Drive hidden app folder (drive.appdata) so phone and computer stay in sync without losing edits. Legacy backups can also be merged anytime.',
       clientIdMissingNote:
-        'Google Drive backup is not available in this version yet. Please use the CSV backup.',
-      lastBackupLabel: 'Last backup:',
-      entriesSinceLabel: 'New entries since last backup:',
+        'Google Drive sync is not available in this version yet. Please use the CSV backup.',
+      lastBackupLabel: 'Last synced:',
+      entriesSinceLabel: 'Changes since last sync:',
       persistentStorageLabel: 'Persistent Storage:',
       storageGranted: 'Protected (Granted)',
       storageStandard: 'Standard',
       storageUnsupported: 'Managed by browser',
       iosStorageWarningTitle: 'iPhone Browser Storage Warning',
       iosStorageWarningBody:
-        'This app is currently open in a Safari browser tab (not installed to Home Screen). iOS can automatically clear browser storage after inactivity. Add it to your Home Screen and back up often.',
+        'This app is currently open in a Safari browser tab (not installed to Home Screen). iOS can automatically clear browser storage after inactivity. Add it to your Home Screen and sync often.',
       iosStandaloneDriveNote:
         'In iPhone Home Screen mode, Google Sign-In uses a full-page redirect and returns automatically. If sign-in does not work, use Excel (CSV) backup below.',
       exportCsvShareHint:
         'Export downloads a CSV file to your device. "Share CSV" (phones only) shares the file.',
-      backupNowBtn: 'Backup Now',
-      restoreDriveBtn: 'Restore from Drive',
-      remind20Label: 'Show backup reminder after every 20 new entries',
+      backupNowBtn: 'Sync Now',
+      restoreDriveBtn: 'Merge / Import from Drive',
+      syncStatusLabel: 'Sync status:',
+      syncStatusReady: 'Ready to sync',
+      remind20Label: 'Show sync reminder after every 20 new changes',
       encryptionTitle: 'Backup Password (AES-GCM Encryption)',
       encryptionWarning:
         'Important warning: If you set a backup password and forget it, your encrypted backup can NEVER be recovered. Write it down safely.',
@@ -4778,19 +4901,20 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     modals: {
-      restoreTitle: 'Restore This Backup?',
-      latestFound: 'Latest backup found:',
+      restoreTitle: 'Merge This Drive File?',
+      latestFound: 'Selected file:',
       dateLabel: 'Date:',
       sizeLabel: 'Size:',
-      availableBackups: (count) => `Available backups (${count}):`,
-      overwriteWarning: 'Restoring will replace existing data on this phone with this backup.',
-      confirmRestoreBtn: 'Yes, Restore',
-      restoringBtn: 'Restoring...',
+      availableBackups: (count) => `Available sync & backup files (${count}):`,
+      overwriteWarning:
+        'Smart merge: Records from Drive and this device are merged by newest edit (deleted items stay deleted) without wiping newer local changes.',
+      confirmRestoreBtn: 'Yes, Merge & Sync',
+      restoringBtn: 'Merging...',
       decryptTitle: 'Enter Backup Password',
       decryptBody:
-        'This backup is encrypted with AES-GCM. Enter your backup password to unlock and restore.',
+        'This sync / backup file is encrypted with AES-GCM. Enter your backup password to unlock and merge.',
       decryptPlaceholder: 'Backup password',
-      decryptSubmitBtn: 'Unlock & Restore',
+      decryptSubmitBtn: 'Unlock & Sync',
       decryptingBtn: 'Unlocking...',
       pruneTitle: 'Delete Older Backups?',
       pruneBody: (count) =>
@@ -4822,15 +4946,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       planUpdated: 'Installment plan updated',
       allDataReset: 'All local data wiped — ready for a fresh start',
       driveAccountConnected: (account) => `Connected Google account: ${account}`,
-      backupEncryptedSuccess: 'Encrypted backup uploaded to Google Drive!',
-      backupSuccess: 'Backup uploaded to Google Drive!',
-      backupError: 'Backup failed. Please try again.',
+      backupEncryptedSuccess: 'Synced with Google Drive (encrypted)!',
+      backupSuccess: 'Two-way sync with Google Drive completed!',
+      backupError: 'Sync failed. Please try again.',
       prunedSuccess: (count) => `Deleted ${count} older backups (latest 5 kept)`,
       pruneError: 'Failed to delete older backups.',
-      noBackupFound: 'No previous backup found in Google Drive — you can start fresh.',
+      noBackupFound: 'No sync or backup file found in Google Drive — you can start fresh.',
       driveConnectError: 'Could not connect to Google Drive.',
-      restoreSuccess: 'Backup restored successfully!',
-      restoreError: 'Failed to restore backup.',
+      restoreSuccess: 'Drive data merged and synced successfully!',
+      restoreError: 'Failed to merge Drive data.',
       wrongDecryptPassword: 'Incorrect password',
       csvRestored: 'All data restored from CSV successfully!',
       csvExported: 'File downloaded. Check your Downloads folder.',
@@ -4856,7 +4980,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     },
 
     driveErrors: {
-      offline: 'No internet connection. Google Drive backup requires an internet connection.',
+      offline: 'No internet connection. Google Drive sync requires an internet connection.',
       clientIdMissing:
         'Google Drive backup is not available in this version yet. Please use the CSV backup.',
       gisNotLoaded:
@@ -4869,10 +4993,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       redirectError: 'Could not complete Google Sign-In redirect. Please try again or use CSV backup.',
       sessionExpired: 'Google session expired. Please sign in again.',
       listFailed: (status) => `Failed to list Drive backups (${status})`,
-      uploadFailed: (status) => `Failed to upload backup (${status})`,
-      downloadFailed: (status) => `Failed to download backup (${status})`,
-      invalidFormat: 'This is not a valid Qist Khata backup file.',
+      uploadFailed: (status) => `Failed to upload sync file (${status})`,
+      downloadFailed: (status) => `Failed to download sync file (${status})`,
+      invalidFormat: 'This is not a valid Qist Khata sync/backup file.',
       wrongPassword: 'Incorrect backup password — unable to decrypt data.',
+      syncConflict: 'Another device just updated Drive at the same time. Please tap Sync Now again.',
     },
 
     csvErrors: {

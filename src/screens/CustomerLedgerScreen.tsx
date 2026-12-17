@@ -336,6 +336,8 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       amount,
       note: editNote.trim() || undefined,
       date: editDate || editingEntry.date,
+      updatedAt: new Date().toISOString(),
+      deletedAt: editingEntry.deletedAt ?? null,
     };
     setSavingEdit(true);
     try {

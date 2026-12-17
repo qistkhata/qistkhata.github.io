@@ -219,6 +219,8 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
         amount: nextAmount,
         note: editNote.trim() || undefined,
         date: editDate || editingEntry.date,
+        updatedAt: new Date().toISOString(),
+        deletedAt: editingEntry.deletedAt ?? null,
       });
       setEditingEntry(null);
     } finally {

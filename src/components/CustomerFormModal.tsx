@@ -108,6 +108,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           guarantorName: form.guarantorName.trim(),
           guarantorPhone: form.guarantorPhone.trim(),
           updatedAt: now,
+          deletedAt: editingCustomer.deletedAt ?? null,
         }
       : {
           id: generateId('cust'),
@@ -120,6 +121,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           guarantorPhone: form.guarantorPhone.trim(),
           createdAt: now,
           updatedAt: now,
+          deletedAt: null,
         };
 
     try {

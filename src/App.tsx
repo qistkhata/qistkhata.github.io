@@ -40,6 +40,7 @@ import {
   deleteWalletCategory,
   deleteWalletEntry,
   ensureWalletDefaults,
+  filterActiveRecords,
   getAllData,
   replaceAllData,
   requestPersistentStorage,
@@ -47,6 +48,7 @@ import {
   saveBusiness,
   saveCustomer,
   saveLedgerEntriesTransaction,
+  saveMergedSyncSnapshot,
   saveSettings,
   saveSupplier,
   saveSupplierEntry,
@@ -68,17 +70,19 @@ import { SupplierLedgerScreen } from './screens/SupplierLedgerScreen';
 import { SuppliersScreen } from './screens/SuppliersScreen';
 import { WalletScreen } from './screens/WalletScreen';
 import {
+  DriveSyncConflictError,
   OAuthRedirectInitiatedError,
   checkOAuthRedirectCallback,
   clearDriveSession,
   deleteDriveBackupFiles,
   downloadDriveBackup,
   fetchDriveAccountInfo,
+  findCanonicalSyncFiles,
   listDriveBackups,
   normalizeBackupPayload,
   requestDriveAccessToken,
   unlockEncryptedBackup,
-  uploadBackupToDrive,
+  upsertCanonicalSyncFile,
 } from './services/googleDrive';
 import type {
   ActiveTab,
@@ -115,6 +119,7 @@ import {
 } from './utils/formatters';
 import { dismissStartupSplash, hasStartupSplash } from './utils/splash';
 import { applySwUpdate, subscribeSwUpdate } from './utils/swUpdater';
+import { mergeSyncData } from './utils/syncMerge';
 import { getDefaultBusinessWalletAccountId } from './utils/wallet';
 
 const VALID_TABS: ReadonlySet<ActiveTab> = new Set<ActiveTab>([
@@ -234,8 +239,9 @@ export default function App() {
 
   const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
 
-  // Google Drive Backup/Restore state
+  // Google Drive Sync / Restore state
   const [backupBusy, setBackupBusy] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [driveBackupsList, setDriveBackupsList] = useState<{
     token: string;
     files: DriveBackupFile[];
@@ -245,6 +251,9 @@ export default function App() {
   const [encryptedRestorePrompt, setEncryptedRestorePrompt] = useState<{
     envelope: EncryptedBackupEnvelope;
     file: DriveBackupFile;
+    mode: 'restore' | 'sync';
+    token: string;
+    obsoleteCanonicalIds?: string[];
   } | null>(null);
   const [decryptPassword, setDecryptPassword] = useState('');
   const [decryptError, setDecryptError] = useState('');
@@ -261,44 +270,68 @@ export default function App() {
   const t = getTranslations(lang);
   const dir = getLanguageDir(lang);
 
+  useEffect(() => {
+    if (isOnline && syncError === t.driveErrors.offline) {
+      setSyncError(null);
+    }
+  }, [isOnline, syncError, t.driveErrors.offline]);
+
+  // Active (non-soft-deleted) view for UI lists, balances, reports, and CSV export.
+  // Full `snapshot` (including tombstones where deletedAt != null) is kept for sync/Drive backup.
+  const activeSnapshot: AppDataSnapshot = useMemo(
+    () => ({
+      businesses: filterActiveRecords(snapshot.businesses),
+      customers: filterActiveRecords(snapshot.customers),
+      ledgerEntries: filterActiveRecords(snapshot.ledgerEntries),
+      suppliers: filterActiveRecords(snapshot.suppliers),
+      supplierEntries: filterActiveRecords(snapshot.supplierEntries),
+      walletAccounts: filterActiveRecords(snapshot.walletAccounts),
+      walletCategories: filterActiveRecords(snapshot.walletCategories),
+      walletEntries: filterActiveRecords(snapshot.walletEntries),
+      settings: snapshot.settings,
+    }),
+    [snapshot]
+  );
+
   // Active business resolution
   const activeBusiness: Business | null = useMemo(() => {
-    if (snapshot.businesses.length === 0) return null;
+    if (activeSnapshot.businesses.length === 0) return null;
     return (
-      snapshot.businesses.find((b) => b.id === snapshot.settings.activeBusinessId) ||
-      snapshot.businesses[0]
+      activeSnapshot.businesses.find(
+        (b) => b.id === activeSnapshot.settings.activeBusinessId
+      ) || activeSnapshot.businesses[0]
     );
-  }, [snapshot.businesses, snapshot.settings.activeBusinessId]);
+  }, [activeSnapshot.businesses, activeSnapshot.settings.activeBusinessId]);
 
   // Business-scoped customers, ledger entries, suppliers & supplier entries
   const businessCustomers = useMemo(() => {
     if (!activeBusiness) return [];
-    return snapshot.customers.filter((c) => c.businessId === activeBusiness.id);
-  }, [snapshot.customers, activeBusiness]);
+    return activeSnapshot.customers.filter((c) => c.businessId === activeBusiness.id);
+  }, [activeSnapshot.customers, activeBusiness]);
 
   const businessEntries = useMemo(() => {
     if (!activeBusiness) return [];
-    return snapshot.ledgerEntries.filter((e) => e.businessId === activeBusiness.id);
-  }, [snapshot.ledgerEntries, activeBusiness]);
+    return activeSnapshot.ledgerEntries.filter((e) => e.businessId === activeBusiness.id);
+  }, [activeSnapshot.ledgerEntries, activeBusiness]);
 
   const businessSuppliers = useMemo(() => {
     if (!activeBusiness) return [];
-    return snapshot.suppliers.filter((s) => s.businessId === activeBusiness.id);
-  }, [snapshot.suppliers, activeBusiness]);
+    return activeSnapshot.suppliers.filter((s) => s.businessId === activeBusiness.id);
+  }, [activeSnapshot.suppliers, activeBusiness]);
 
   const businessSupplierEntries = useMemo(() => {
     if (!activeBusiness) return [];
-    return snapshot.supplierEntries.filter((e) => e.businessId === activeBusiness.id);
-  }, [snapshot.supplierEntries, activeBusiness]);
+    return activeSnapshot.supplierEntries.filter((e) => e.businessId === activeBusiness.id);
+  }, [activeSnapshot.supplierEntries, activeBusiness]);
 
-  const walletLinkEnabled = snapshot.settings.walletLinkBusiness !== false;
+  const walletLinkEnabled = activeSnapshot.settings.walletLinkBusiness !== false;
   const defaultBusinessWalletAccountId = useMemo(
     () =>
       getDefaultBusinessWalletAccountId(
-        snapshot.walletAccounts,
-        snapshot.settings.walletDefaultBusinessAccountId
+        activeSnapshot.walletAccounts,
+        activeSnapshot.settings.walletDefaultBusinessAccountId
       ),
-    [snapshot.walletAccounts, snapshot.settings.walletDefaultBusinessAccountId]
+    [activeSnapshot.walletAccounts, activeSnapshot.settings.walletDefaultBusinessAccountId]
   );
 
   // Automatically sync HTML dir, lang, and Urdu font preference on every change
@@ -349,59 +382,220 @@ export default function App() {
   }, []);
 
   const executeDriveBackupWithToken = useCallback(
-    async (token: string, activeLang: Language) => {
+    async (
+      token: string,
+      activeLang: Language,
+      providedPassword?: string,
+      attempt = 0
+    ): Promise<void> => {
       const tr = getTranslations(activeLang);
-      const current = await getAllData();
-      const [result, accountInfo] = await Promise.all([
-        uploadBackupToDrive({
-          accessToken: token,
-          snapshot: current,
-          lang: activeLang,
-          encryptionPassword: current.settings.backupPasswordEnabled
-            ? current.settings.backupPassword
-            : undefined,
-        }),
-        fetchDriveAccountInfo(token),
+      if (attempt === 0) {
+        setSyncError(null);
+      }
+
+      const [canonicalFiles, accountInfo] = await Promise.all([
+        findCanonicalSyncFiles(token, activeLang),
+        attempt === 0 ? fetchDriveAccountInfo(token) : Promise.resolve(null),
       ]);
 
+      const current = await getAllData();
+      const primaryFile = canonicalFiles[0];
+      const obsoleteCanonicalIds = canonicalFiles.slice(1).map((f) => f.id);
+      let primaryRevision:
+        | {
+            etag?: string;
+            headRevisionId?: string;
+            version?: string;
+            modifiedTime?: string;
+          }
+        | undefined;
+      let adoptedPassword: string | undefined;
+
+      if (primaryFile) {
+        const downloaded = await downloadDriveBackup(token, primaryFile.id, activeLang);
+        primaryRevision = downloaded.revision;
+
+        const candidatePassword =
+          providedPassword !== undefined
+            ? providedPassword
+            : current.settings.backupPasswordEnabled
+              ? current.settings.backupPassword
+              : undefined;
+
+        let primaryPayload: BackupPayload;
+        if (downloaded.encrypted) {
+          if (!candidatePassword || !candidatePassword.trim()) {
+            setEncryptedRestorePrompt({
+              envelope: downloaded.envelope,
+              file: primaryFile,
+              mode: 'sync',
+              token,
+              obsoleteCanonicalIds,
+            });
+            setDecryptPassword('');
+            setDecryptError('');
+            return;
+          }
+
+          try {
+            primaryPayload = await unlockEncryptedBackup(
+              downloaded.envelope,
+              candidatePassword,
+              activeLang
+            );
+            if (!current.settings.backupPasswordEnabled) {
+              adoptedPassword = candidatePassword;
+            }
+          } catch (err) {
+            const msg =
+              err instanceof Error ? err.message : tr.driveErrors.wrongPassword;
+            setSyncError(msg);
+            setEncryptedRestorePrompt({
+              envelope: downloaded.envelope,
+              file: primaryFile,
+              mode: 'sync',
+              token,
+              obsoleteCanonicalIds,
+            });
+            setDecryptPassword('');
+            setDecryptError(msg);
+            return;
+          }
+        } else {
+          primaryPayload = downloaded.payload;
+        }
+
+        // If race-created duplicate canonical files exist, fold readable ones in before merging primary
+        let baseLocal = current;
+        for (const extraFile of canonicalFiles.slice(1)) {
+          try {
+            const extraDownloaded = await downloadDriveBackup(
+              token,
+              extraFile.id,
+              activeLang
+            );
+            let extraPayload: BackupPayload | null = null;
+            if (!extraDownloaded.encrypted) {
+              extraPayload = extraDownloaded.payload;
+            } else if (candidatePassword && candidatePassword.trim()) {
+              extraPayload = await unlockEncryptedBackup(
+                extraDownloaded.envelope,
+                candidatePassword,
+                activeLang
+              );
+            }
+            if (extraPayload) {
+              const extraNorm = normalizeBackupPayload(extraPayload);
+              baseLocal = mergeSyncData(baseLocal, extraNorm, {
+                localDeviceId: current.settings.deviceId,
+              }).merged;
+            }
+          } catch {
+            // Skip unreadable secondary canonical duplicate
+          }
+        }
+
+        const normalizedPrimary = normalizeBackupPayload(primaryPayload);
+        const { merged } = mergeSyncData(baseLocal, normalizedPrimary, {
+          localDeviceId: current.settings.deviceId,
+        });
+
+        const preparedSettings: AppSettings = {
+          ...merged.settings,
+          ...(adoptedPassword
+            ? { backupPasswordEnabled: true, backupPassword: adoptedPassword }
+            : {}),
+          googleAccountEmail: accountInfo?.email ?? merged.settings.googleAccountEmail,
+          googleAccountName: accountInfo?.name ?? merged.settings.googleAccountName,
+        };
+
+        await saveMergedSyncSnapshot({ ...merged, settings: preparedSettings });
+        await reloadData();
+      }
+
+      const latestSnapshot = await getAllData();
+      const uploadPassword = latestSnapshot.settings.backupPasswordEnabled
+        ? latestSnapshot.settings.backupPassword
+        : adoptedPassword || providedPassword;
+
+      let uploadRes: { uploaded: DriveBackupFile; encrypted: boolean };
+      try {
+        uploadRes = await upsertCanonicalSyncFile({
+          accessToken: token,
+          snapshot: latestSnapshot,
+          lang: activeLang,
+          encryptionPassword: uploadPassword,
+          existingFileId: primaryFile?.id,
+          expectedEtag: primaryRevision?.etag,
+          expectedHeadRevisionId: primaryRevision?.headRevisionId,
+          expectedVersion: primaryRevision?.version,
+          obsoleteCanonicalIds,
+        });
+      } catch (err) {
+        if (err instanceof DriveSyncConflictError) {
+          if (attempt === 0) {
+            return executeDriveBackupWithToken(
+              token,
+              activeLang,
+              adoptedPassword || providedPassword,
+              1
+            );
+          }
+          throw new Error(tr.driveErrors.syncConflict);
+        }
+        throw err;
+      }
+
+      const syncedAt =
+        uploadRes.uploaded.modifiedTime ||
+        uploadRes.uploaded.createdTime ||
+        new Date().toISOString();
+
       const updatedSettings: AppSettings = {
-        ...current.settings,
-        lastBackupAt: result.uploaded.createdTime,
-        googleAccountEmail: accountInfo?.email ?? current.settings.googleAccountEmail,
-        googleAccountName: accountInfo?.name ?? current.settings.googleAccountName,
+        ...latestSnapshot.settings,
+        lastBackupAt: syncedAt,
+        googleAccountEmail:
+          accountInfo?.email ?? latestSnapshot.settings.googleAccountEmail,
+        googleAccountName: accountInfo?.name ?? latestSnapshot.settings.googleAccountName,
         entriesSinceLastBackup: 0,
       };
-      await saveSettings(updatedSettings);
-      setSnapshot((prev) => ({ ...prev, settings: updatedSettings }));
+      const savedSettings = await saveSettings(updatedSettings);
+      setSnapshot((prev) => ({ ...prev, settings: savedSettings }));
+      setSyncError(null);
 
       showToast(
-        result.encrypted ? tr.toasts.backupEncryptedSuccess : tr.toasts.backupSuccess
+        uploadRes.encrypted ? tr.toasts.backupEncryptedSuccess : tr.toasts.backupSuccess
       );
-
-      if (result.olderFilesToPrune.length > 0) {
-        setPrunePrompt({ token, files: result.olderFilesToPrune });
-      }
     },
-    [showToast]
+    [reloadData, showToast]
   );
 
   const executeDriveRestoreWithToken = useCallback(
     async (token: string, activeLang: Language) => {
       const tr = getTranslations(activeLang);
-      const [files, accountInfo] = await Promise.all([
+      setSyncError(null);
+
+      const [files, canonicalFiles, accountInfo] = await Promise.all([
         listDriveBackups(token, activeLang),
+        findCanonicalSyncFiles(token, activeLang),
         fetchDriveAccountInfo(token),
       ]);
 
+      const current = await getAllData();
       if (accountInfo?.email || accountInfo?.name) {
-        const current = await getAllData();
         const updatedSettings: AppSettings = {
           ...current.settings,
           googleAccountEmail: accountInfo.email ?? current.settings.googleAccountEmail,
           googleAccountName: accountInfo.name ?? current.settings.googleAccountName,
         };
-        await saveSettings(updatedSettings);
-        setSnapshot((prev) => ({ ...prev, settings: updatedSettings }));
+        const savedSettings = await saveSettings(updatedSettings);
+        setSnapshot((prev) => ({ ...prev, settings: savedSettings }));
+      }
+
+      const hasLocalBusiness = current.businesses.some((b) => !b.deletedAt);
+      if (!hasLocalBusiness && canonicalFiles.length > 0) {
+        await executeDriveBackupWithToken(token, activeLang);
+        return;
       }
 
       if (files.length === 0) {
@@ -412,7 +606,7 @@ export default function App() {
       setDriveBackupsList({ token, files });
       setSelectedBackupToRestore(files[0]);
     },
-    [showToast]
+    [executeDriveBackupWithToken, showToast]
   );
 
   useEffect(() => {
@@ -446,11 +640,13 @@ export default function App() {
             }
           } catch (err) {
             if (mounted) {
+              const errMsg =
+                err instanceof Error
+                  ? err.message
+                  : getTranslations(activeLang).toasts.driveConnectError;
+              setSyncError(errMsg);
               setDriveFallbackModal({
-                message:
-                  err instanceof Error
-                    ? err.message
-                    : getTranslations(activeLang).toasts.driveConnectError,
+                message: errMsg,
                 action: redirectRes.action,
               });
             }
@@ -458,6 +654,7 @@ export default function App() {
             if (mounted) setBackupBusy(false);
           }
         } else if (redirectRes.status === 'error') {
+          setSyncError(redirectRes.message);
           setDriveFallbackModal({
             message: redirectRes.message,
             action: 'backup',
@@ -479,8 +676,8 @@ export default function App() {
 
   // Core IndexedDB mutations
   const handleSaveSettings = async (next: AppSettings) => {
-    await saveSettings(next);
-    setSnapshot((prev) => ({ ...prev, settings: next }));
+    const saved = await saveSettings(next);
+    setSnapshot((prev) => ({ ...prev, settings: saved }));
   };
 
   const handleChangeLanguage = async (nextLang: Language) => {
@@ -489,8 +686,8 @@ export default function App() {
       ...snapshot.settings,
       language: nextLang,
     };
-    await saveSettings(nextSettings);
-    setSnapshot((prev) => ({ ...prev, settings: nextSettings }));
+    const saved = await saveSettings(nextSettings);
+    setSnapshot((prev) => ({ ...prev, settings: saved }));
     showToast(getTranslations(nextLang).toasts.languageSaved);
   };
 
@@ -503,6 +700,7 @@ export default function App() {
       phone: '',
       createdAt: now,
       updatedAt: now,
+      deletedAt: null,
     };
     const nextSettings = await saveBusiness(biz, true);
     setSnapshot((prev) => ({
@@ -531,7 +729,7 @@ export default function App() {
   };
 
   const handleSelectBusiness = async (businessId: string) => {
-    const target = snapshot.businesses.find((b) => b.id === businessId);
+    const target = activeSnapshot.businesses.find((b) => b.id === businessId);
     if (!target || target.id === activeBusiness?.id) return;
     const nextSettings: AppSettings = {
       ...snapshot.settings,
@@ -539,8 +737,8 @@ export default function App() {
       shopName: target.name,
       shopPhone: target.phone,
     };
-    await saveSettings(nextSettings);
-    setSnapshot((prev) => ({ ...prev, settings: nextSettings }));
+    const saved = await saveSettings(nextSettings);
+    setSnapshot((prev) => ({ ...prev, settings: saved }));
     setLedgerCustomerId(null);
     setLedgerSupplierId(null);
     setCalculatorCustomerId(null);
@@ -548,7 +746,7 @@ export default function App() {
   };
 
   const handleDeleteBusiness = async (businessId: string) => {
-    const remaining = snapshot.businesses.filter((b) => b.id !== businessId);
+    const remaining = activeSnapshot.businesses.filter((b) => b.id !== businessId);
     if (remaining.length === 0) return;
     const fallback =
       activeBusiness?.id === businessId ? remaining[0] : activeBusiness || remaining[0];
@@ -595,6 +793,7 @@ export default function App() {
       firstDueDate: derivedFirstDueDate,
       nextDueDate,
       updatedAt: new Date().toISOString(),
+      deletedAt: customer.deletedAt ?? null,
     };
     const nextSettings = await saveCustomer(updated, false);
     setSnapshot((prev) => ({
@@ -643,9 +842,11 @@ export default function App() {
 
   const reconcileCustomerPlanAfterMutation = async (customerId: string) => {
     const fresh = await getAllData();
-    const customer = fresh.customers.find((c) => c.id === customerId);
+    const customer = fresh.customers.find((c) => c.id === customerId && !c.deletedAt);
     if (!customer) return;
-    const custEntries = fresh.ledgerEntries.filter((e) => e.customerId === customerId);
+    const custEntries = fresh.ledgerEntries.filter(
+      (e) => e.customerId === customerId && !e.deletedAt
+    );
     const summary = computeCustomerLedger(customer, custEntries);
 
     let nextDueDate = customer.nextDueDate;
@@ -675,6 +876,7 @@ export default function App() {
           firstDueDate,
           nextDueDate,
           updatedAt: new Date().toISOString(),
+          deletedAt: customer.deletedAt ?? null,
         },
         false
       );
@@ -683,7 +885,7 @@ export default function App() {
 
   const handleUpdateEntry = async (updatedEntry: LedgerEntry) => {
     const customerName =
-      snapshot.customers.find((c) => c.id === updatedEntry.customerId)?.name || '';
+      activeSnapshot.customers.find((c) => c.id === updatedEntry.customerId)?.name || '';
     await updateLedgerEntry(updatedEntry, {
       linkEnabled: walletLinkEnabled,
       defaultAccountId: defaultBusinessWalletAccountId,
@@ -695,7 +897,7 @@ export default function App() {
   };
 
   const handleDeleteEntry = async (entryIds: string[]) => {
-    const firstEntry = snapshot.ledgerEntries.find((e) => entryIds.includes(e.id));
+    const firstEntry = activeSnapshot.ledgerEntries.find((e) => entryIds.includes(e.id));
     await deleteLedgerEntry(entryIds);
     if (firstEntry) {
       await reconcileCustomerPlanAfterMutation(firstEntry.customerId);
@@ -732,7 +934,7 @@ export default function App() {
     walletAccountId?: string | null
   ) => {
     const supplierName =
-      snapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
+      activeSnapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
     const resolvedWalletAccountId =
       walletAccountId === undefined ? defaultBusinessWalletAccountId : walletAccountId;
     await saveSupplierEntry(entry, {
@@ -747,7 +949,7 @@ export default function App() {
 
   const handleUpdateSupplierEntry = async (entry: SupplierEntry) => {
     const supplierName =
-      snapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
+      activeSnapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
     await updateSupplierEntry(entry, {
       linkEnabled: walletLinkEnabled,
       defaultAccountId: defaultBusinessWalletAccountId,
@@ -785,10 +987,13 @@ export default function App() {
   };
 
   const handleDeleteWalletAccount = async (accountId: string) => {
-    await deleteWalletAccount(accountId);
+    const res = await deleteWalletAccount(accountId);
+    if (!res) return;
     setSnapshot((prev) => ({
       ...prev,
-      walletAccounts: prev.walletAccounts.filter((a) => a.id !== accountId),
+      walletAccounts: prev.walletAccounts.map((a) =>
+        a.id === accountId ? { ...a, ...res } : a
+      ),
     }));
   };
 
@@ -804,10 +1009,13 @@ export default function App() {
   };
 
   const handleDeleteWalletCategory = async (categoryId: string) => {
-    await deleteWalletCategory(categoryId);
+    const res = await deleteWalletCategory(categoryId);
+    if (!res) return;
     setSnapshot((prev) => ({
       ...prev,
-      walletCategories: prev.walletCategories.filter((c) => c.id !== categoryId),
+      walletCategories: prev.walletCategories.map((c) =>
+        c.id === categoryId ? { ...c, ...res } : c
+      ),
     }));
   };
 
@@ -823,10 +1031,13 @@ export default function App() {
   };
 
   const handleDeleteWalletEntry = async (entryId: string) => {
-    await deleteWalletEntry(entryId);
+    const res = await deleteWalletEntry(entryId);
+    if (!res) return;
     setSnapshot((prev) => ({
       ...prev,
-      walletEntries: prev.walletEntries.filter((e) => e.id !== entryId),
+      walletEntries: prev.walletEntries.map((e) =>
+        e.id === entryId ? { ...e, ...res } : e
+      ),
     }));
   };
 
@@ -843,14 +1054,18 @@ export default function App() {
     setDriveBackupsList(null);
     setSelectedBackupToRestore(null);
     setEncryptedRestorePrompt(null);
+    setDecryptPassword('');
+    setDecryptError('');
+    setSyncError(null);
     setPrunePrompt(null);
     setUnlocked(true);
     setActiveTab('dashboard');
     showToast(t.toasts.allDataReset);
   };
 
-  // Google Drive Backup Now
+  // Google Drive Two-Way Sync Now
   const handleBackupNow = async () => {
+    setSyncError(null);
     setBackupBusy(true);
     try {
       const token = await requestDriveAccessToken(lang, {
@@ -862,8 +1077,10 @@ export default function App() {
       if (err instanceof OAuthRedirectInitiatedError) {
         return;
       }
+      const errMsg = err instanceof Error ? err.message : t.toasts.backupError;
+      setSyncError(errMsg);
       setDriveFallbackModal({
-        message: err instanceof Error ? err.message : t.toasts.backupError,
+        message: errMsg,
         action: 'backup',
       });
     } finally {
@@ -872,6 +1089,7 @@ export default function App() {
   };
 
   const handleSwitchGoogleAccount = async () => {
+    setSyncError(null);
     setBackupBusy(true);
     try {
       clearDriveSession();
@@ -886,16 +1104,18 @@ export default function App() {
         googleAccountEmail: accountInfo?.email,
         googleAccountName: accountInfo?.name,
       };
-      await saveSettings(updatedSettings);
-      setSnapshot((prev) => ({ ...prev, settings: updatedSettings }));
+      const savedSettings = await saveSettings(updatedSettings);
+      setSnapshot((prev) => ({ ...prev, settings: savedSettings }));
       const label = accountInfo?.email || accountInfo?.name || 'Google Drive';
       showToast(t.toasts.driveAccountConnected(label));
     } catch (err) {
       if (err instanceof OAuthRedirectInitiatedError) {
         return;
       }
+      const errMsg = err instanceof Error ? err.message : t.toasts.driveConnectError;
+      setSyncError(errMsg);
       setDriveFallbackModal({
-        message: err instanceof Error ? err.message : t.toasts.driveConnectError,
+        message: errMsg,
         action: 'backup',
       });
     } finally {
@@ -905,13 +1125,14 @@ export default function App() {
 
   const handleDisconnectGoogleAccount = async () => {
     clearDriveSession();
+    setSyncError(null);
     const updatedSettings: AppSettings = {
       ...snapshot.settings,
       googleAccountEmail: undefined,
       googleAccountName: undefined,
     };
-    await saveSettings(updatedSettings);
-    setSnapshot((prev) => ({ ...prev, settings: updatedSettings }));
+    const savedSettings = await saveSettings(updatedSettings);
+    setSnapshot((prev) => ({ ...prev, settings: savedSettings }));
     showToast(t.toasts.driveSignedOut);
   };
 
@@ -932,8 +1153,9 @@ export default function App() {
     }
   };
 
-  // Google Drive Restore Flow
+  // Google Drive Restore / Merge Flow
   const handleStartGoogleRestore = async () => {
+    setSyncError(null);
     setBackupBusy(true);
     try {
       const token = await requestDriveAccessToken(lang, {
@@ -945,8 +1167,10 @@ export default function App() {
       if (err instanceof OAuthRedirectInitiatedError) {
         return;
       }
+      const errMsg = err instanceof Error ? err.message : t.toasts.driveConnectError;
+      setSyncError(errMsg);
       setDriveFallbackModal({
-        message: err instanceof Error ? err.message : t.toasts.driveConnectError,
+        message: errMsg,
         action: 'restore',
       });
     } finally {
@@ -955,36 +1179,44 @@ export default function App() {
   };
 
   const handleQuickCsvBackupFallback = () => {
-    const csv = exportSnapshotToCsv(snapshot);
+    const csv = exportSnapshotToCsv(activeSnapshot);
     const filename = `qistkhata-backup-${getTodayISO()}.csv`;
     downloadCsvFile(csv, filename);
     setDriveFallbackModal(null);
     showToast(t.toasts.csvExported);
   };
 
-  const applyRestoredPayload = async (payload: BackupPayload, backupTime: string) => {
+  const applyRestoredPayload = async (
+    payload: BackupPayload,
+    backupTime: string,
+    adoptedPassword?: string
+  ) => {
     const normalized = normalizeBackupPayload(payload);
-    await replaceAllData({
-      businesses: normalized.businesses,
-      customers: normalized.customers,
-      ledgerEntries: normalized.ledgerEntries,
-      suppliers: normalized.suppliers,
-      supplierEntries: normalized.supplierEntries,
-      walletAccounts: normalized.walletAccounts,
-      walletCategories: normalized.walletCategories,
-      walletEntries: normalized.walletEntries,
-      settingsPatch: {
-        ...normalized.settingsPatch,
-        lastBackupAt: backupTime,
-        onboardingCompleted: true,
-        entriesSinceLastBackup: 0,
-      },
+    const current = await getAllData();
+    const { merged } = mergeSyncData(current, normalized, {
+      localDeviceId: current.settings.deviceId,
     });
+
+    const nextSettings: AppSettings = {
+      ...merged.settings,
+      ...(adoptedPassword && !current.settings.backupPasswordEnabled
+        ? { backupPasswordEnabled: true, backupPassword: adoptedPassword }
+        : {}),
+      lastBackupAt: backupTime || new Date().toISOString(),
+      onboardingCompleted:
+        merged.businesses.some((b) => !b.deletedAt) ||
+        Boolean(current.settings.onboardingCompleted),
+      entriesSinceLastBackup: 0,
+    };
+
+    await saveMergedSyncSnapshot({ ...merged, settings: nextSettings });
     const fresh = await reloadData();
+    setSyncError(null);
     setDriveBackupsList(null);
     setSelectedBackupToRestore(null);
     setEncryptedRestorePrompt(null);
     setDecryptPassword('');
+    setDecryptError('');
     setLedgerCustomerId(null);
     setLedgerSupplierId(null);
     setActiveTab('dashboard');
@@ -993,27 +1225,59 @@ export default function App() {
 
   const handleConfirmDriveRestore = async () => {
     if (!driveBackupsList || !selectedBackupToRestore) return;
+    setSyncError(null);
     setBackupBusy(true);
     try {
+      if (selectedBackupToRestore.isCanonical) {
+        setDriveBackupsList(null);
+        setSelectedBackupToRestore(null);
+        await executeDriveBackupWithToken(driveBackupsList.token, lang);
+        return;
+      }
+
       const downloaded = await downloadDriveBackup(
         driveBackupsList.token,
         selectedBackupToRestore.id,
         lang
       );
       if (downloaded.encrypted) {
+        const localPass = snapshot.settings.backupPasswordEnabled
+          ? snapshot.settings.backupPassword
+          : undefined;
+        if (localPass) {
+          try {
+            const payload = await unlockEncryptedBackup(
+              downloaded.envelope,
+              localPass,
+              lang
+            );
+            await applyRestoredPayload(
+              payload,
+              selectedBackupToRestore.modifiedTime || selectedBackupToRestore.createdTime
+            );
+            return;
+          } catch {
+            // Fall through to prompt if password differs from local encryption password
+          }
+        }
         setEncryptedRestorePrompt({
           envelope: downloaded.envelope,
           file: selectedBackupToRestore,
+          mode: 'restore',
+          token: driveBackupsList.token,
         });
+        setDecryptPassword('');
         setDecryptError('');
       } else {
         await applyRestoredPayload(
           downloaded.payload,
-          selectedBackupToRestore.createdTime
+          selectedBackupToRestore.modifiedTime || selectedBackupToRestore.createdTime
         );
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : t.toasts.restoreError, true);
+      const errMsg = err instanceof Error ? err.message : t.toasts.restoreError;
+      setSyncError(errMsg);
+      showToast(errMsg, true);
     } finally {
       setBackupBusy(false);
     }
@@ -1030,11 +1294,25 @@ export default function App() {
         decryptPassword,
         lang
       );
-      await applyRestoredPayload(payload, encryptedRestorePrompt.file.createdTime);
+      const enteredPass = decryptPassword;
+      if (encryptedRestorePrompt.mode === 'sync') {
+        const syncToken = encryptedRestorePrompt.token;
+        setEncryptedRestorePrompt(null);
+        setDecryptPassword('');
+        await executeDriveBackupWithToken(syncToken, lang, enteredPass);
+      } else {
+        await applyRestoredPayload(
+          payload,
+          encryptedRestorePrompt.file.modifiedTime ||
+            encryptedRestorePrompt.file.createdTime,
+          enteredPass
+        );
+      }
     } catch (err) {
-      setDecryptError(
-        err instanceof Error ? err.message : t.toasts.wrongDecryptPassword
-      );
+      const errMsg =
+        err instanceof Error ? err.message : t.toasts.wrongDecryptPassword;
+      setDecryptError(errMsg);
+      setSyncError(errMsg);
     } finally {
       setBackupBusy(false);
     }
@@ -1054,10 +1332,6 @@ export default function App() {
         activeBusinessId: data.businesses[0]?.id,
         shopName: data.businesses[0]?.name || snapshot.settings.shopName,
         shopPhone: data.businesses[0]?.phone || '',
-        nextReceiptSeq: Math.max(
-          snapshot.settings.nextReceiptSeq,
-          data.ledgerEntries.filter((e) => Boolean(e.receiptNo)).length + 1
-        ),
         onboardingCompleted: true,
       },
     });
@@ -1421,10 +1695,10 @@ export default function App() {
           ) : activeTab === 'wallet' ? (
             <WalletScreen
               lang={lang}
-              settings={snapshot.settings}
-              walletAccounts={snapshot.walletAccounts}
-              walletCategories={snapshot.walletCategories}
-              walletEntries={snapshot.walletEntries}
+              settings={activeSnapshot.settings}
+              walletAccounts={activeSnapshot.walletAccounts}
+              walletCategories={activeSnapshot.walletCategories}
+              walletEntries={activeSnapshot.walletEntries}
               onSaveSettings={handleSaveSettings}
               onEnsureWalletDefaults={handleEnsureWalletDefaults}
               onSaveAccount={handleSaveWalletAccount}
@@ -1439,15 +1713,17 @@ export default function App() {
             <DashboardScreen
               lang={lang}
               activeBusiness={activeBusiness}
-              allBusinesses={snapshot.businesses}
+              allBusinesses={activeSnapshot.businesses}
               customers={businessCustomers}
               ledgerEntries={businessEntries}
               suppliers={businessSuppliers}
               supplierEntries={businessSupplierEntries}
-              allCustomers={snapshot.customers}
-              allLedgerEntries={snapshot.ledgerEntries}
-              settings={snapshot.settings}
+              allCustomers={activeSnapshot.customers}
+              allLedgerEntries={activeSnapshot.ledgerEntries}
+              settings={activeSnapshot.settings}
               backupBusy={backupBusy}
+              isOnline={isOnline}
+              syncError={syncError}
               onCreateFirstBusiness={handleCreateFirstBusiness}
               onBackupNow={handleBackupNow}
               onStartGoogleRestore={handleStartGoogleRestore}
@@ -1501,6 +1777,7 @@ export default function App() {
               customers={businessCustomers}
               ledgerEntries={businessEntries}
               nextReceiptSeq={snapshot.settings.nextReceiptSeq}
+              deviceId={snapshot.settings.deviceId}
               initialCustomerId={calculatorCustomerId}
               onBack={() => handleSelectTab(previousTab)}
               onSaveEntries={handleSaveLedgerEntries}
@@ -1521,10 +1798,12 @@ export default function App() {
           ) : (
             <SettingsScreen
               lang={lang}
-              snapshot={snapshot}
+              snapshot={activeSnapshot}
               activeBusiness={activeBusiness}
               storagePersisted={storagePersisted}
               backupBusy={backupBusy}
+              isOnline={isOnline}
+              syncError={syncError}
               onChangeLanguage={handleChangeLanguage}
               onSaveSettings={handleSaveSettings}
               onAddBusiness={() =>
@@ -1581,10 +1860,10 @@ export default function App() {
         <BusinessSwitcherModal
           open={businessSwitcherOpen}
           lang={lang}
-          businesses={snapshot.businesses}
+          businesses={activeSnapshot.businesses}
           activeBusinessId={activeBusiness.id}
-          customers={snapshot.customers}
-          ledgerEntries={snapshot.ledgerEntries}
+          customers={activeSnapshot.customers}
+          ledgerEntries={activeSnapshot.ledgerEntries}
           onSelectBusiness={handleSelectBusiness}
           onAddBusinessClick={() =>
             setBusinessFormModal({ open: true, editing: null })
@@ -1643,7 +1922,7 @@ export default function App() {
           supplier={supplierEntryTarget}
           currentPayable={supplierEntryTargetSummary.payable}
           walletLinkEnabled={walletLinkEnabled}
-          walletAccounts={snapshot.walletAccounts}
+          walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           onSaveEntry={handleSaveSupplierEntry}
           onClose={() =>
@@ -1666,8 +1945,9 @@ export default function App() {
           currentBalance={gaveTargetSummary.balance}
           existingSalesCount={gaveTargetSummary.salesCount}
           nextReceiptSeq={snapshot.settings.nextReceiptSeq}
+          deviceId={snapshot.settings.deviceId}
           walletLinkEnabled={walletLinkEnabled}
-          walletAccounts={snapshot.walletAccounts}
+          walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           onSaveEntries={handleSaveLedgerEntries}
           onClose={() => setGaveTargetCustomerId(null)}
@@ -1686,8 +1966,9 @@ export default function App() {
           firstDueDate={gotTargetSummary.firstDueDate}
           nonAdvancePaidInCycle={gotTargetSummary.nonAdvancePaidInCycle}
           nextReceiptSeq={snapshot.settings.nextReceiptSeq}
+          deviceId={snapshot.settings.deviceId}
           walletLinkEnabled={walletLinkEnabled}
-          walletAccounts={snapshot.walletAccounts}
+          walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           onSaveEntries={handleSaveLedgerEntries}
           onClose={() => setGotTargetCustomerId(null)}
@@ -1725,10 +2006,17 @@ export default function App() {
 
             <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-sm space-y-1">
               <p className="font-bold text-[#065F46]">{t.modals.latestFound}</p>
+              <p className="text-xs font-mono text-[#065F46] truncate" dir="ltr">
+                {selectedBackupToRestore.name}
+              </p>
               <p className="text-[#0F1F1A]">
                 {t.modals.dateLabel}{' '}
                 <strong>
-                  {formatDateTime(selectedBackupToRestore.createdTime, lang)}
+                  {formatDateTime(
+                    selectedBackupToRestore.modifiedTime ||
+                      selectedBackupToRestore.createdTime,
+                    lang
+                  )}
                 </strong>
               </p>
               <p className="text-[#0F1F1A]">
@@ -1750,14 +2038,16 @@ export default function App() {
                       key={f.id}
                       type="button"
                       onClick={() => setSelectedBackupToRestore(f)}
-                      className={`w-full px-3 py-2.5 text-start text-xs flex items-center justify-between ${
+                      className={`w-full px-3 py-2.5 text-start text-xs flex items-center justify-between gap-2 ${
                         selectedBackupToRestore.id === f.id
                           ? 'bg-[#ECFDF5] font-bold text-[#0B6B4F]'
                           : 'bg-white text-[#334155] hover:bg-[#F7F9F8]'
                       }`}
                     >
-                      <span>{formatDateTime(f.createdTime, lang)}</span>
-                      <span className="font-num">{formatBytes(f.size)}</span>
+                      <span className="truncate">
+                        {formatDateTime(f.modifiedTime || f.createdTime, lang)}
+                      </span>
+                      <span className="font-num shrink-0">{formatBytes(f.size)}</span>
                     </button>
                   ))}
                 </div>
@@ -1829,6 +2119,7 @@ export default function App() {
                 onClick={() => {
                   setEncryptedRestorePrompt(null);
                   setDecryptPassword('');
+                  setDecryptError('');
                 }}
                 className="min-h-[48px] px-4 rounded-xl border border-[#CBD5E1] text-sm font-semibold text-[#334155]"
               >
