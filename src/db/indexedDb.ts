@@ -2114,6 +2114,213 @@ function localDevOrFallback(id: string): string {
 }
 
 /**
+ * Atomically reads the very latest local state inside a single IndexedDB readwrite
+ * transaction, runs the synchronous `merger` against that live state, and writes
+ * merged records back via `put()` (NO `.clear()`), preventing any mid-sync local write loss.
+ */
+export async function mergeAndSaveSyncSnapshot(
+  merger: (latestLocal: AppDataSnapshot, localDeviceId: string, nowISO: string) => AppDataSnapshot
+): Promise<AppDataSnapshot> {
+  const db = await openDatabase();
+  const nowISO = new Date().toISOString();
+  const tx = db.transaction(
+    [
+      'businesses',
+      'customers',
+      'ledgerEntries',
+      'suppliers',
+      'supplierEntries',
+      'walletAccounts',
+      'walletCategories',
+      'walletEntries',
+      'meta',
+    ],
+    'readwrite'
+  );
+
+  const bizStore = tx.objectStore('businesses');
+  const custStore = tx.objectStore('customers');
+  const entryStore = tx.objectStore('ledgerEntries');
+  const supStore = tx.objectStore('suppliers');
+  const supEntryStore = tx.objectStore('supplierEntries');
+  const wAccStore = tx.objectStore('walletAccounts');
+  const wCatStore = tx.objectStore('walletCategories');
+  const wEntryStore = tx.objectStore('walletEntries');
+  const metaStore = tx.objectStore('meta');
+
+  const [
+    businesses,
+    customers,
+    ledgerEntries,
+    suppliers,
+    supplierEntries,
+    walletAccounts,
+    walletCategories,
+    walletEntries,
+    settingsRec,
+    deviceIdRec,
+  ] = await Promise.all([
+    reqToPromise<Business[]>(bizStore.getAll()),
+    reqToPromise<Customer[]>(custStore.getAll()),
+    reqToPromise<LedgerEntry[]>(entryStore.getAll()),
+    reqToPromise<Supplier[]>(supStore.getAll()),
+    reqToPromise<SupplierEntry[]>(supEntryStore.getAll()),
+    reqToPromise<WalletAccount[]>(wAccStore.getAll()),
+    reqToPromise<WalletCategory[]>(wCatStore.getAll()),
+    reqToPromise<WalletEntry[]>(wEntryStore.getAll()),
+    reqToPromise<{ key: string; value: AppSettings } | undefined>(metaStore.get('settings')),
+    reqToPromise<{ key: string; value: string } | undefined>(metaStore.get('device_id')),
+  ]);
+
+  const localDeviceId =
+    normalizeDeviceId(deviceIdRec?.value) ||
+    normalizeDeviceId(settingsRec?.value?.deviceId) ||
+    generateDeviceId();
+
+  const latestSettings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(settingsRec?.value || {}),
+    deviceId: localDeviceId,
+    updatedAt: settingsRec?.value?.updatedAt || nowISO,
+    deletedAt: settingsRec?.value?.deletedAt === undefined ? null : settingsRec.value.deletedAt,
+  };
+
+  const latestLocal: AppDataSnapshot = {
+    businesses: (businesses || []).map((b) => normalizeSyncFields(b, nowISO)),
+    customers: (customers || []).map((c) => normalizeSyncFields(c, nowISO)),
+    ledgerEntries: (ledgerEntries || []).map((e) => normalizeSyncFields(e, nowISO)),
+    suppliers: (suppliers || []).map((s) => normalizeSyncFields(s, nowISO)),
+    supplierEntries: (supplierEntries || []).map((se) => normalizeSyncFields(se, nowISO)),
+    walletAccounts: (walletAccounts || []).map((wa) => normalizeSyncFields(wa, nowISO)),
+    walletCategories: (walletCategories || []).map((wc) => normalizeSyncFields(wc, nowISO)),
+    walletEntries: (walletEntries || []).map((we) =>
+      normalizeSyncFields(
+        {
+          ...we,
+          source: (we.source === 'business' ? 'business' : 'manual') as WalletEntry['source'],
+        },
+        nowISO
+      )
+    ),
+    settings: latestSettings,
+  };
+
+  const merged = merger(latestLocal, localDeviceId, nowISO);
+
+  // Upsert every merged record without clearing stores so no record written mid-sync is ever dropped
+  const finalBusinesses = merged.businesses.map((b) => normalizeSyncFields(b, nowISO));
+  const finalCustomers = merged.customers.map((c) => normalizeSyncFields(c, nowISO));
+  const finalLedgerEntries = merged.ledgerEntries.map((e) => normalizeSyncFields(e, nowISO));
+  const finalSuppliers = merged.suppliers.map((s) => normalizeSyncFields(s, nowISO));
+  const finalSupplierEntries = merged.supplierEntries.map((se) => normalizeSyncFields(se, nowISO));
+  const finalWalletAccounts = merged.walletAccounts.map((wa) => normalizeSyncFields(wa, nowISO));
+  const finalWalletCategories = merged.walletCategories.map((wc) => normalizeSyncFields(wc, nowISO));
+  const finalWalletEntries: WalletEntry[] = merged.walletEntries.map((we) =>
+    normalizeSyncFields(
+      {
+        ...we,
+        source: (we.source === 'business' ? 'business' : 'manual') as WalletEntry['source'],
+      },
+      nowISO
+    )
+  );
+
+  for (const b of finalBusinesses) bizStore.put(b);
+  for (const c of finalCustomers) custStore.put(c);
+  for (const e of finalLedgerEntries) entryStore.put(e);
+  for (const s of finalSuppliers) supStore.put(s);
+  for (const se of finalSupplierEntries) supEntryStore.put(se);
+  for (const wa of finalWalletAccounts) wAccStore.put(wa);
+  for (const wc of finalWalletCategories) wCatStore.put(wc);
+  for (const we of finalWalletEntries) wEntryStore.put(we);
+
+  const seqMap = sanitizeDeviceReceiptSeqs(merged.settings.deviceReceiptSeqs);
+  const maxForLocal = getMaxSeqFromEntriesForDevice(finalLedgerEntries, localDeviceId);
+  const nextLocalSeq = Math.max(
+    1,
+    seqMap[localDeviceId] ?? merged.settings.nextReceiptSeq ?? 1,
+    latestSettings.nextReceiptSeq ?? 1,
+    maxForLocal > 0 ? maxForLocal + 1 : 1
+  );
+  seqMap[localDeviceId] = nextLocalSeq;
+
+  const finalSettings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...merged.settings,
+    deviceId: localDeviceId,
+    deviceReceiptSeqs: seqMap,
+    nextReceiptSeq: nextLocalSeq,
+    migratedToLedgerV2: true,
+    updatedAt: merged.settings.updatedAt || nowISO,
+    deletedAt: merged.settings.deletedAt === undefined ? null : merged.settings.deletedAt,
+  };
+
+  metaStore.put({ key: 'device_id', value: localDeviceId });
+  metaStore.put({ key: 'settings', value: finalSettings });
+  metaStore.put({ key: 'db_version', value: CURRENT_DB_DATA_VERSION });
+
+  await txDone(tx);
+  return {
+    businesses: finalBusinesses,
+    customers: finalCustomers,
+    ledgerEntries: finalLedgerEntries,
+    suppliers: finalSuppliers,
+    supplierEntries: finalSupplierEntries,
+    walletAccounts: finalWalletAccounts,
+    walletCategories: finalWalletCategories,
+    walletEntries: finalWalletEntries,
+    settings: finalSettings,
+  };
+}
+
+/**
+ * Updates sync metadata after uploading to Drive without overwriting any newer
+ * local receipt counters or entriesSinceLastBackup added while uploading.
+ */
+export async function updateSyncMetaAfterUpload(params: {
+  lastBackupAt: string;
+  googleAccountEmail?: string;
+  googleAccountName?: string;
+  syncedEntriesCount: number;
+}): Promise<AppSettings> {
+  const db = await openDatabase();
+  const tx = db.transaction(['meta'], 'readwrite');
+  const metaStore = tx.objectStore('meta');
+  const existingRec = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
+    metaStore.get('settings')
+  );
+  const cur: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(existingRec?.value || {}),
+  };
+  const localDeviceId = await ensureLocalDeviceIdInTx(metaStore, cur.deviceId);
+  const seqMap = sanitizeDeviceReceiptSeqs(cur.deviceReceiptSeqs);
+  const currentSeq = Math.max(1, seqMap[localDeviceId] ?? cur.nextReceiptSeq ?? 1);
+  seqMap[localDeviceId] = currentSeq;
+
+  const remainingUnsynced = Math.max(
+    0,
+    (cur.entriesSinceLastBackup || 0) - Math.max(0, params.syncedEntriesCount || 0)
+  );
+
+  const nextSettings: AppSettings = {
+    ...cur,
+    lastBackupAt: params.lastBackupAt,
+    googleAccountEmail: params.googleAccountEmail ?? cur.googleAccountEmail,
+    googleAccountName: params.googleAccountName ?? cur.googleAccountName,
+    entriesSinceLastBackup: remainingUnsynced,
+    deviceId: localDeviceId,
+    deviceReceiptSeqs: seqMap,
+    nextReceiptSeq: currentSeq,
+    updatedAt: cur.updatedAt || params.lastBackupAt,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
+  };
+  metaStore.put({ key: 'settings', value: nextSettings });
+  await txDone(tx);
+  return nextSettings;
+}
+
+/**
  * Completely wipes all local business, customer, supplier, ledger, and wallet data
  * so the user can start a completely fresh ledger (0 customers, 0 suppliers, Rs. 0).
  * Preserves only the user's chosen UI language, Urdu font preference, and persistent deviceId.

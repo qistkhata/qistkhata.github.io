@@ -744,6 +744,10 @@ export interface TranslationStrings {
     urduFontDesc: string;
     urduFontNastaliq: string;
     urduFontSimple: string;
+    thermalOptionTitle: string;
+    thermalOptionDesc: string;
+    thermalOptionOn: string;
+    thermalOptionOff: string;
     driveTitle: string;
     signOutBtn: string;
     switchAccountBtn: string;
@@ -978,6 +982,7 @@ export interface TranslationStrings {
     backupEncryptedSuccess: string;
     backupSuccess: string;
     backupError: string;
+    syncSkippedUnreadableDuplicates: (count: number) => string;
     prunedSuccess: (count: number) => string;
     pruneError: string;
     noBackupFound: string;
@@ -1944,6 +1949,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       pinPlaceholder: '4 ہندسوں کا پن',
       pinConfirmPlaceholder: 'دوبارہ پن',
       enablePinBtn: 'پن لاک فعال کریں',
+      thermalOptionTitle: 'رسید پر تھرمل پرنٹر کنکشن دکھائیں',
+      thermalOptionDesc:
+        'اگر آپ بلوٹوتھ یا USB تھرمل پرنٹر استعمال کرتے ہیں تو اسے آن کریں۔ بند ہونے پر رسید پر صرف سادہ پرنٹ/PDF بٹن دکھائی دے گا۔',
+      thermalOptionOn: 'آن (دکھائیں)',
+      thermalOptionOff: 'بند (چھپائیں)',
       pwaTitle: 'فون پر انسٹالیشن (PWA)',
       pwaDesc:
         'یہ ایپ گوگل پلے اسٹور کے بغیر براہِ راست آپ کے فون کی ہوم اسکرین پر انسٹال ہو جاتی ہے اور مکمل طور پر آف لائن چلتی ہے۔',
@@ -2286,6 +2296,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       backupEncryptedSuccess: 'ڈیٹا انکرپٹڈ طریقے سے گوگل ڈرائیو کے ساتھ سنک ہو گیا!',
       backupSuccess: 'گوگل ڈرائیو کے ساتھ دو طرفہ سنک کامیابی سے مکمل ہو گیا!',
       backupError: 'سنک کے دوران خرابی پیش آئی۔',
+      syncSkippedUnreadableDuplicates: (count) =>
+        `سنک مکمل ہوا، مگر ${count} اضافی سنک فائل (مختلف پاس ورڈ یا ناقابلِ خواندگی) حذف کیے بغیر چھوڑ دی گئی۔`,
       prunedSuccess: (count) => `${count} پرانے بیک اپ حذف کر دیے گئے (تازہ ترین 5 محفوظ ہیں)`,
       pruneError: 'پرانے بیک اپ حذف کرنے میں خرابی آئی۔',
       noBackupFound: 'گوگل ڈرائیو میں کوئی سنک یا بیک اپ فائل نہیں ملی — آپ نیا کاروبار شروع کر سکتے ہیں۔',
@@ -3271,6 +3283,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       pinPlaceholder: '4 digit PIN',
       pinConfirmPlaceholder: 'Dobara PIN',
       enablePinBtn: 'PIN Lock On Karein',
+      thermalOptionTitle: 'Raseed par Thermal Printer Option Dikhayein',
+      thermalOptionDesc:
+        'Agar aap Bluetooth ya USB thermal printer istemal karte hain to ise On karein. Off hone par raseed saaf rahegi aur aam Print / PDF chalta rahega.',
+      thermalOptionOn: 'On (Dikhayein)',
+      thermalOptionOff: 'Off (Chhupayein)',
       pwaTitle: 'Phone par Installation (PWA)',
       pwaDesc:
         'Yeh app Google Play Store ke baghair seedha aap ke phone ki Home Screen par install ho jati hai aur mukammal offline chalti hai.',
@@ -3614,6 +3631,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       backupEncryptedSuccess: 'Data encrypted tarike se Google Drive ke saath sync ho gaya!',
       backupSuccess: 'Google Drive ke saath two-way sync kamyabi se mukammal ho gaya!',
       backupError: 'Sync ke dauran kharabi aayi.',
+      syncSkippedUnreadableDuplicates: (count) =>
+        `Sync mukammal hua, magar ${count} izafi sync file (mukhtalif password ya unreadable) delete kiye baghair chhor di gayi.`,
       prunedSuccess: (count) => `${count} purane backups delete ho gaye (latest 5 mehfooz hain)`,
       pruneError: 'Purane backups delete karne mein kharabi aayi.',
       noBackupFound: 'Google Drive mein koi sync ya backup file nahi mili — aap naya shuru kar sakte hain.',
@@ -4607,6 +4626,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       pinPlaceholder: '4-digit PIN',
       pinConfirmPlaceholder: 'Confirm PIN',
       enablePinBtn: 'Enable PIN Lock',
+      thermalOptionTitle: 'Show Thermal Printer Connection on Receipts',
+      thermalOptionDesc:
+        'Enable this if you use a Bluetooth or USB thermal printer. When off, the receipt sheet stays clean while standard Print / PDF still works.',
+      thermalOptionOn: 'Enabled',
+      thermalOptionOff: 'Hidden',
       pwaTitle: 'Install on Phone (PWA)',
       pwaDesc:
         'Installs directly from your browser without Google Play or the App Store and works completely offline.',
@@ -4949,6 +4973,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       backupEncryptedSuccess: 'Synced with Google Drive (encrypted)!',
       backupSuccess: 'Two-way sync with Google Drive completed!',
       backupError: 'Sync failed. Please try again.',
+      syncSkippedUnreadableDuplicates: (count) =>
+        `Sync completed, but ${count} duplicate sync file(s) could not be read or decrypted and were safely kept without deletion.`,
       prunedSuccess: (count) => `Deleted ${count} older backups (latest 5 kept)`,
       pruneError: 'Failed to delete older backups.',
       noBackupFound: 'No sync or backup file found in Google Drive — you can start fresh.',

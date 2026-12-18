@@ -42,13 +42,13 @@ import {
   ensureWalletDefaults,
   filterActiveRecords,
   getAllData,
+  mergeAndSaveSyncSnapshot,
   replaceAllData,
   requestPersistentStorage,
   resetAllLocalData,
   saveBusiness,
   saveCustomer,
   saveLedgerEntriesTransaction,
-  saveMergedSyncSnapshot,
   saveSettings,
   saveSupplier,
   saveSupplierEntry,
@@ -57,6 +57,7 @@ import {
   saveWalletEntry,
   updateLedgerEntry,
   updateSupplierEntry,
+  updateSyncMetaAfterUpload,
 } from './db/indexedDb';
 import { useOnlineStatus, usePWAInstall } from './hooks/usePWA';
 import { getLanguageDir, getTranslations } from './i18n/translations';
@@ -119,7 +120,7 @@ import {
 } from './utils/formatters';
 import { dismissStartupSplash, hasStartupSplash } from './utils/splash';
 import { applySwUpdate, subscribeSwUpdate } from './utils/swUpdater';
-import { mergeSyncData } from './utils/syncMerge';
+import { type NormalizedSyncPayload, mergeSyncData } from './utils/syncMerge';
 import { getDefaultBusinessWalletAccountId } from './utils/wallet';
 
 const VALID_TABS: ReadonlySet<ActiveTab> = new Set<ActiveTab>([
@@ -400,7 +401,10 @@ export default function App() {
 
       const current = await getAllData();
       const primaryFile = canonicalFiles[0];
-      const obsoleteCanonicalIds = canonicalFiles.slice(1).map((f) => f.id);
+      const extraCanonicalFiles = canonicalFiles.slice(1);
+      const readableDuplicateIds: string[] = [];
+      const extraNormalizedPayloads: NormalizedSyncPayload[] = [];
+      let skippedUnreadableCount = 0;
       let primaryRevision:
         | {
             etag?: string;
@@ -410,6 +414,7 @@ export default function App() {
           }
         | undefined;
       let adoptedPassword: string | undefined;
+      let latestSnapshot: AppDataSnapshot = current;
 
       if (primaryFile) {
         const downloaded = await downloadDriveBackup(token, primaryFile.id, activeLang);
@@ -430,7 +435,7 @@ export default function App() {
               file: primaryFile,
               mode: 'sync',
               token,
-              obsoleteCanonicalIds,
+              obsoleteCanonicalIds: [],
             });
             setDecryptPassword('');
             setDecryptError('');
@@ -455,7 +460,7 @@ export default function App() {
               file: primaryFile,
               mode: 'sync',
               token,
-              obsoleteCanonicalIds,
+              obsoleteCanonicalIds: [],
             });
             setDecryptPassword('');
             setDecryptError(msg);
@@ -465,9 +470,9 @@ export default function App() {
           primaryPayload = downloaded.payload;
         }
 
-        // If race-created duplicate canonical files exist, fold readable ones in before merging primary
-        let baseLocal = current;
-        for (const extraFile of canonicalFiles.slice(1)) {
+        // If race-created duplicate canonical files exist, fold only readable ones in.
+        // Never mark unreadable/decryption-failed duplicates for deletion.
+        for (const extraFile of extraCanonicalFiles) {
           try {
             const extraDownloaded = await downloadDriveBackup(
               token,
@@ -485,35 +490,53 @@ export default function App() {
               );
             }
             if (extraPayload) {
-              const extraNorm = normalizeBackupPayload(extraPayload);
-              baseLocal = mergeSyncData(baseLocal, extraNorm, {
-                localDeviceId: current.settings.deviceId,
-              }).merged;
+              extraNormalizedPayloads.push(normalizeBackupPayload(extraPayload));
+              readableDuplicateIds.push(extraFile.id);
+            } else {
+              skippedUnreadableCount += 1;
             }
           } catch {
-            // Skip unreadable secondary canonical duplicate
+            // Skip unreadable secondary canonical duplicate and keep it on Drive
+            skippedUnreadableCount += 1;
           }
         }
 
         const normalizedPrimary = normalizeBackupPayload(primaryPayload);
-        const { merged } = mergeSyncData(baseLocal, normalizedPrimary, {
-          localDeviceId: current.settings.deviceId,
-        });
+        latestSnapshot = await mergeAndSaveSyncSnapshot(
+          (latestLocal, localDeviceId, nowISO) => {
+            let acc = latestLocal;
+            for (const extraNorm of extraNormalizedPayloads) {
+              acc = mergeSyncData(acc, extraNorm, {
+                localDeviceId,
+                nowISO,
+              }).merged;
+            }
+            acc = mergeSyncData(acc, normalizedPrimary, {
+              localDeviceId,
+              nowISO,
+            }).merged;
 
-        const preparedSettings: AppSettings = {
-          ...merged.settings,
-          ...(adoptedPassword
-            ? { backupPasswordEnabled: true, backupPassword: adoptedPassword }
-            : {}),
-          googleAccountEmail: accountInfo?.email ?? merged.settings.googleAccountEmail,
-          googleAccountName: accountInfo?.name ?? merged.settings.googleAccountName,
-        };
+            const shouldAdoptPassword =
+              Boolean(adoptedPassword) && !latestLocal.settings.backupPasswordEnabled;
 
-        await saveMergedSyncSnapshot({ ...merged, settings: preparedSettings });
-        await reloadData();
+            const preparedSettings: AppSettings = {
+              ...acc.settings,
+              ...(shouldAdoptPassword
+                ? { backupPasswordEnabled: true, backupPassword: adoptedPassword }
+                : {}),
+              googleAccountEmail: accountInfo?.email ?? acc.settings.googleAccountEmail,
+              googleAccountName: accountInfo?.name ?? acc.settings.googleAccountName,
+            };
+
+            return { ...acc, settings: preparedSettings };
+          }
+        );
+        setSnapshot(latestSnapshot);
+      } else {
+        latestSnapshot = await getAllData();
       }
 
-      const latestSnapshot = await getAllData();
+      const syncedEntriesCount = latestSnapshot.settings.entriesSinceLastBackup;
       const uploadPassword = latestSnapshot.settings.backupPasswordEnabled
         ? latestSnapshot.settings.backupPassword
         : adoptedPassword || providedPassword;
@@ -529,7 +552,7 @@ export default function App() {
           expectedEtag: primaryRevision?.etag,
           expectedHeadRevisionId: primaryRevision?.headRevisionId,
           expectedVersion: primaryRevision?.version,
-          obsoleteCanonicalIds,
+          obsoleteCanonicalIds: readableDuplicateIds,
         });
       } catch (err) {
         if (err instanceof DriveSyncConflictError) {
@@ -551,23 +574,30 @@ export default function App() {
         uploadRes.uploaded.createdTime ||
         new Date().toISOString();
 
-      const updatedSettings: AppSettings = {
-        ...latestSnapshot.settings,
+      const savedSettings = await updateSyncMetaAfterUpload({
         lastBackupAt: syncedAt,
-        googleAccountEmail:
-          accountInfo?.email ?? latestSnapshot.settings.googleAccountEmail,
-        googleAccountName: accountInfo?.name ?? latestSnapshot.settings.googleAccountName,
-        entriesSinceLastBackup: 0,
-      };
-      const savedSettings = await saveSettings(updatedSettings);
+        googleAccountEmail: accountInfo?.email,
+        googleAccountName: accountInfo?.name,
+        syncedEntriesCount,
+      });
       setSnapshot((prev) => ({ ...prev, settings: savedSettings }));
-      setSyncError(null);
 
-      showToast(
-        uploadRes.encrypted ? tr.toasts.backupEncryptedSuccess : tr.toasts.backupSuccess
-      );
+      if (skippedUnreadableCount > 0) {
+        const skipWarn = tr.toasts.syncSkippedUnreadableDuplicates(
+          skippedUnreadableCount
+        );
+        setSyncError(skipWarn);
+        showToast(skipWarn, true);
+      } else {
+        setSyncError(null);
+        showToast(
+          uploadRes.encrypted
+            ? tr.toasts.backupEncryptedSuccess
+            : tr.toasts.backupSuccess
+        );
+      }
     },
-    [reloadData, showToast]
+    [showToast]
   );
 
   const executeDriveRestoreWithToken = useCallback(
@@ -1192,25 +1222,29 @@ export default function App() {
     adoptedPassword?: string
   ) => {
     const normalized = normalizeBackupPayload(payload);
-    const current = await getAllData();
-    const { merged } = mergeSyncData(current, normalized, {
-      localDeviceId: current.settings.deviceId,
-    });
+    const fresh = await mergeAndSaveSyncSnapshot(
+      (latestLocal, localDeviceId, nowISO) => {
+        const { merged } = mergeSyncData(latestLocal, normalized, {
+          localDeviceId,
+          nowISO,
+        });
 
-    const nextSettings: AppSettings = {
-      ...merged.settings,
-      ...(adoptedPassword && !current.settings.backupPasswordEnabled
-        ? { backupPasswordEnabled: true, backupPassword: adoptedPassword }
-        : {}),
-      lastBackupAt: backupTime || new Date().toISOString(),
-      onboardingCompleted:
-        merged.businesses.some((b) => !b.deletedAt) ||
-        Boolean(current.settings.onboardingCompleted),
-      entriesSinceLastBackup: 0,
-    };
+        const nextSettings: AppSettings = {
+          ...merged.settings,
+          ...(adoptedPassword && !latestLocal.settings.backupPasswordEnabled
+            ? { backupPasswordEnabled: true, backupPassword: adoptedPassword }
+            : {}),
+          lastBackupAt: backupTime || nowISO,
+          onboardingCompleted:
+            merged.businesses.some((b) => !b.deletedAt) ||
+            Boolean(latestLocal.settings.onboardingCompleted),
+          entriesSinceLastBackup: 0,
+        };
 
-    await saveMergedSyncSnapshot({ ...merged, settings: nextSettings });
-    const fresh = await reloadData();
+        return { ...merged, settings: nextSettings };
+      }
+    );
+    setSnapshot(fresh);
     setSyncError(null);
     setDriveBackupsList(null);
     setSelectedBackupToRestore(null);

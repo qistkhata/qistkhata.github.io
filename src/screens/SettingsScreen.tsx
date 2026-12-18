@@ -12,6 +12,7 @@ import {
   Lock,
   LogOut,
   Plus,
+  Printer,
   RefreshCw,
   RotateCcw,
   Share2,
@@ -48,6 +49,10 @@ import {
 } from '../utils/csv';
 import { formatDateTime, getTodayISO } from '../utils/formatters';
 import { readFileAsText, supportsFilePicker } from '../utils/platform';
+import {
+  loadThermalPrinterOptionEnabled,
+  saveThermalPrinterOptionEnabled,
+} from '../utils/thermalPrinter';
 
 interface SettingsScreenProps {
   lang: Language;
@@ -125,6 +130,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const csvInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingCsvImport, setPendingCsvImport] = useState<ParsedCsvBackup | null>(null);
   const [importingCsv, setImportingCsv] = useState(false);
+  const [thermalOptionEnabled, setThermalOptionEnabled] = useState<boolean>(() =>
+    loadThermalPrinterOptionEnabled()
+  );
 
   const [openSections, setOpenSections] = useState<Record<SettingsSectionKey, boolean>>(
     () => ({ ...rememberedOpenSections })
@@ -866,6 +874,43 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     );
                   })}
                 </div>
+              </div>
+            </section>
+
+            {/* Thermal Printer Connection visibility on receipts */}
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <Printer className="w-5 h-5 text-[#0B6B4F]" />
+                <h2 className="text-base font-bold text-[#0F1F1A]">{ts.thermalOptionTitle}</h2>
+              </div>
+              <p className="text-xs text-[#4A5D56] leading-relaxed">{ts.thermalOptionDesc}</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    [false, ts.thermalOptionOff],
+                    [true, ts.thermalOptionOn],
+                  ] as Array<[boolean, string]>
+                ).map(([optVal, label]) => {
+                  const active = thermalOptionEnabled === optVal;
+                  return (
+                    <button
+                      key={String(optVal)}
+                      type="button"
+                      onClick={() => {
+                        setThermalOptionEnabled(optVal);
+                        saveThermalPrinterOptionEnabled(optVal);
+                      }}
+                      aria-pressed={active}
+                      className={`min-h-[46px] px-3 py-2 rounded-xl border text-sm font-bold transition text-center leading-snug ${
+                        active
+                          ? 'bg-[#0B6B4F] text-white border-[#0B6B4F]'
+                          : 'bg-white text-[#0F1F1A] border-[#CBD5E1] hover:bg-[#F7F9F8]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
             </section>
 

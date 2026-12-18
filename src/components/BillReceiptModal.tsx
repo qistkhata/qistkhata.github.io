@@ -34,6 +34,7 @@ import {
   getActiveThermalPrinter,
   getThermalPrintCapabilities,
   loadSavedPaperSize,
+  loadThermalPrinterOptionEnabled,
   printCanvasToThermalPrinter,
   renderThermalReceiptCanvas,
   savePaperSizePreference,
@@ -91,6 +92,9 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
   );
   const [isConnectingPrinter, setIsConnectingPrinter] = useState(false);
   const [isThermalPrinting, setIsThermalPrinting] = useState(false);
+  const [thermalOptionEnabled, setThermalOptionEnabled] = useState<boolean>(() =>
+    loadThermalPrinterOptionEnabled()
+  );
 
   const thermalCaps = getThermalPrintCapabilities();
 
@@ -98,6 +102,7 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
     setReceiptLang(appLang);
     setFeedback('');
     setPrinterError('');
+    setThermalOptionEnabled(loadThermalPrinterOptionEnabled());
   }, [appLang, bill]);
 
   useEffect(() => {
@@ -668,86 +673,88 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
               </div>
             </div>
 
-            {/* Thermal Printer Connection & Fallback Section */}
-            <div className="rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#0F1F1A] flex items-center gap-1.5">
-                  <Printer className="w-4 h-4 text-[#0B6B4F] shrink-0" />
-                  <span>{tb.thermalPrinterTitle}</span>
-                </span>
-                {printerConn && (
-                  <span className="text-[11px] font-bold text-[#0B6B4F] bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg px-2 py-0.5 truncate max-w-[180px]">
-                    {tb.printerConnectedStatus(printerConn.name)}
+            {/* Thermal Printer Connection & Fallback Section — shown only when connected or enabled in Settings */}
+            {(printerConn !== null || thermalOptionEnabled) && (
+              <div className="rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#0F1F1A] flex items-center gap-1.5">
+                    <Printer className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                    <span>{tb.thermalPrinterTitle}</span>
                   </span>
+                  {printerConn && (
+                    <span className="text-[11px] font-bold text-[#0B6B4F] bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg px-2 py-0.5 truncate max-w-[180px]">
+                      {tb.printerConnectedStatus(printerConn.name)}
+                    </span>
+                  )}
+                </div>
+
+                {printerConn ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isThermalPrinting}
+                      onClick={() => {
+                        void handlePrintThermalDirect();
+                      }}
+                      className="flex-1 min-h-[40px] px-3 rounded-xl bg-[#0B6B4F] text-white text-xs font-bold hover:bg-[#08543D] inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                    >
+                      <Printer className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isThermalPrinting ? tb.printingThermalBtn : tb.printThermalBtn}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleDisconnectPrinter();
+                      }}
+                      className="min-h-[40px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#334155] text-xs font-bold hover:bg-[#F1F5F3]"
+                    >
+                      {tb.disconnectPrinterBtn}
+                    </button>
+                  </div>
+                ) : thermalCaps.anyDirectPrinter ? (
+                  <div className="flex flex-wrap gap-2">
+                    {thermalCaps.bluetooth && (
+                      <button
+                        type="button"
+                        disabled={isConnectingPrinter}
+                        onClick={() => {
+                          void handleConnectBluetooth();
+                        }}
+                        className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] text-xs font-bold hover:bg-[#EEF2F0] inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                      >
+                        <Bluetooth className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                        <span>{tb.connectBluetoothBtn}</span>
+                      </button>
+                    )}
+                    {thermalCaps.serial && (
+                      <button
+                        type="button"
+                        disabled={isConnectingPrinter}
+                        onClick={() => {
+                          void handleConnectSerial();
+                        }}
+                        className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] text-xs font-bold hover:bg-[#EEF2F0] inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                      >
+                        <Usb className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                        <span>{tb.connectUsbBtn}</span>
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#4A5D56] leading-relaxed">
+                    {tb.printerUnsupportedFallback}
+                  </p>
+                )}
+
+                {printerError && (
+                  <p className="text-xs font-semibold text-[#B91C1C] leading-snug">
+                    {printerError}
+                  </p>
                 )}
               </div>
-
-              {printerConn ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isThermalPrinting}
-                    onClick={() => {
-                      void handlePrintThermalDirect();
-                    }}
-                    className="flex-1 min-h-[40px] px-3 rounded-xl bg-[#0B6B4F] text-white text-xs font-bold hover:bg-[#08543D] inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
-                  >
-                    <Printer className="w-4 h-4 shrink-0" />
-                    <span>
-                      {isThermalPrinting ? tb.printingThermalBtn : tb.printThermalBtn}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleDisconnectPrinter();
-                    }}
-                    className="min-h-[40px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#334155] text-xs font-bold hover:bg-[#F1F5F3]"
-                  >
-                    {tb.disconnectPrinterBtn}
-                  </button>
-                </div>
-              ) : thermalCaps.anyDirectPrinter ? (
-                <div className="flex flex-wrap gap-2">
-                  {thermalCaps.bluetooth && (
-                    <button
-                      type="button"
-                      disabled={isConnectingPrinter}
-                      onClick={() => {
-                        void handleConnectBluetooth();
-                      }}
-                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] text-xs font-bold hover:bg-[#EEF2F0] inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
-                    >
-                      <Bluetooth className="w-4 h-4 text-[#0B6B4F] shrink-0" />
-                      <span>{tb.connectBluetoothBtn}</span>
-                    </button>
-                  )}
-                  {thermalCaps.serial && (
-                    <button
-                      type="button"
-                      disabled={isConnectingPrinter}
-                      onClick={() => {
-                        void handleConnectSerial();
-                      }}
-                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] text-xs font-bold hover:bg-[#EEF2F0] inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
-                    >
-                      <Usb className="w-4 h-4 text-[#0B6B4F] shrink-0" />
-                      <span>{tb.connectUsbBtn}</span>
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-[#4A5D56] leading-relaxed">
-                  {tb.printerUnsupportedFallback}
-                </p>
-              )}
-
-              {printerError && (
-                <p className="text-xs font-semibold text-[#B91C1C] leading-snug">
-                  {printerError}
-                </p>
-              )}
-            </div>
+            )}
 
             {feedback && (
               <p className="text-xs font-semibold text-[#0B6B4F] text-center">{feedback}</p>

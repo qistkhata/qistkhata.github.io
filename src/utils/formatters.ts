@@ -99,7 +99,7 @@ export function normalizeDeviceId(raw?: string | null): string | undefined {
   return cleaned;
 }
 
-export function generateDeviceId(length = 4): string {
+export function generateDeviceId(length = 8): string {
   const chars: string[] = [];
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
     const bytes = new Uint8Array(length);

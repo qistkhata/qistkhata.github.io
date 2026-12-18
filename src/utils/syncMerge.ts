@@ -22,6 +22,7 @@ import {
   computeCustomerLedger,
   normalizeDeviceId,
 } from './formatters';
+import { normalizeLocalDateISO } from './localDate';
 
 export interface NormalizedSyncPayload {
   businesses: Business[];
@@ -192,7 +193,7 @@ export function reconcileCustomerPlansInMemory(
       ...customer,
       firstDueDate,
       nextDueDate,
-      updatedAt: nowISO,
+      updatedAt: customer.updatedAt,
       deletedAt: customer.deletedAt ?? null,
     };
   });
@@ -229,6 +230,212 @@ function mergeWalletCategoriesSafe(
   }
 
   return Array.from(byId.values());
+}
+
+function parseLinkedFromWalletId(
+  id: string
+): { linkedType: WalletEntry['linkedType']; linkedId: string } | null {
+  if (id.startsWith('we_link_ledgerEntry_')) {
+    const linkedId = id.slice('we_link_ledgerEntry_'.length);
+    return linkedId ? { linkedType: 'ledgerEntry', linkedId } : null;
+  }
+  if (id.startsWith('we_link_supplierPayment_')) {
+    const linkedId = id.slice('we_link_supplierPayment_'.length);
+    return linkedId ? { linkedType: 'supplierPayment', linkedId } : null;
+  }
+  if (id.startsWith('we_link_purchase_')) {
+    const linkedId = id.slice('we_link_purchase_'.length);
+    return linkedId ? { linkedType: 'purchase', linkedId } : null;
+  }
+  return null;
+}
+
+function pickLaterIso(a?: string, b?: string, fallback?: string): string {
+  const aMs = toEpochMs(a);
+  const bMs = toEpochMs(b);
+  if (bMs > aMs && b) return b;
+  if (a) return a;
+  return b || fallback || '';
+}
+
+/**
+ * Post-merge consistency pass for business-linked wallet entries (`we_link_<type>_<id>`):
+ * - Aligns `deletedAt` and `amount` with the merged parent `ledgerEntry` or `supplierEntry`.
+ * - Soft-deletes duplicate linked wallet entries referencing the same `(linkedType, linkedId)`.
+ * - Never touches manual wallet entries and never creates linked entries where none existed.
+ */
+export function reconcileLinkedWalletEntriesInMemory(
+  walletEntries: WalletEntry[],
+  ledgerEntries: LedgerEntry[],
+  supplierEntries: SupplierEntry[],
+  nowISO: string
+): WalletEntry[] {
+  const ledgerById = new Map<string, LedgerEntry>();
+  for (const e of ledgerEntries) {
+    ledgerById.set(e.id, e);
+  }
+  const supplierById = new Map<string, SupplierEntry>();
+  for (const se of supplierEntries) {
+    supplierById.set(se.id, se);
+  }
+
+  const aligned = walletEntries.map((rawWe): WalletEntry => {
+    const parsedFromId = parseLinkedFromWalletId(rawWe.id);
+    const linkedType = rawWe.linkedType || parsedFromId?.linkedType;
+    const linkedId = rawWe.linkedId || parsedFromId?.linkedId;
+    const isLinked = Boolean((rawWe.source === 'business' || parsedFromId) && linkedType && linkedId);
+    if (!isLinked || !linkedType || !linkedId) {
+      return {
+        ...rawWe,
+        source: rawWe.source === 'business' ? ('business' as const) : ('manual' as const),
+      };
+    }
+
+    const baseEntry: WalletEntry = {
+      ...rawWe,
+      source: 'business',
+      linkedType,
+      linkedId,
+    };
+
+    if (linkedType === 'ledgerEntry') {
+      const parent = ledgerById.get(linkedId);
+      if (!parent) return baseEntry;
+
+      const parentAmount = Math.max(0, Math.round(parent.amount || 0));
+      const isValidCashParent =
+        !parent.deletedAt &&
+        (parent.type === 'got' || parent.type === 'gave_cash') &&
+        parentAmount > 0;
+
+      if (!isValidCashParent) {
+        const nextDeletedAt = parent.deletedAt || baseEntry.deletedAt || nowISO;
+        const nextAmount = parentAmount > 0 ? parentAmount : baseEntry.amount;
+        const changed =
+          baseEntry.deletedAt !== nextDeletedAt || baseEntry.amount !== nextAmount;
+        if (!changed) return baseEntry;
+        return {
+          ...baseEntry,
+          amount: nextAmount,
+          deletedAt: nextDeletedAt,
+          updatedAt: pickLaterIso(baseEntry.updatedAt, parent.updatedAt, nowISO),
+        };
+      }
+
+      const nextDate = normalizeLocalDateISO(parent.date, baseEntry.date);
+      const changed =
+        baseEntry.deletedAt !== null ||
+        baseEntry.amount !== parentAmount ||
+        baseEntry.date !== nextDate;
+      if (!changed) return baseEntry;
+      return {
+        ...baseEntry,
+        amount: parentAmount,
+        date: nextDate,
+        deletedAt: null,
+        updatedAt: pickLaterIso(baseEntry.updatedAt, parent.updatedAt, nowISO),
+      };
+    }
+
+    if (linkedType === 'supplierPayment') {
+      const parent = supplierById.get(linkedId);
+      if (!parent) return baseEntry;
+
+      const parentAmount = Math.max(0, Math.round(parent.amount || 0));
+      const isValidPaymentParent =
+        !parent.deletedAt && parent.type === 'payment' && parentAmount > 0;
+
+      if (!isValidPaymentParent) {
+        const nextDeletedAt = parent.deletedAt || baseEntry.deletedAt || nowISO;
+        const nextAmount = parentAmount > 0 ? parentAmount : baseEntry.amount;
+        const changed =
+          baseEntry.deletedAt !== nextDeletedAt || baseEntry.amount !== nextAmount;
+        if (!changed) return baseEntry;
+        return {
+          ...baseEntry,
+          amount: nextAmount,
+          deletedAt: nextDeletedAt,
+          updatedAt: pickLaterIso(baseEntry.updatedAt, parent.updatedAt, nowISO),
+        };
+      }
+
+      const nextDate = normalizeLocalDateISO(parent.date, baseEntry.date);
+      const changed =
+        baseEntry.deletedAt !== null ||
+        baseEntry.amount !== parentAmount ||
+        baseEntry.date !== nextDate;
+      if (!changed) return baseEntry;
+      return {
+        ...baseEntry,
+        amount: parentAmount,
+        date: nextDate,
+        deletedAt: null,
+        updatedAt: pickLaterIso(baseEntry.updatedAt, parent.updatedAt, nowISO),
+      };
+    }
+
+    // linkedType === 'purchase': sync deletion and cap amount (never inflate partial payment to full credit total)
+    const parent = supplierById.get(linkedId);
+    if (!parent) return baseEntry;
+    if (parent.deletedAt) {
+      const nextDeletedAt = parent.deletedAt || baseEntry.deletedAt || nowISO;
+      if (baseEntry.deletedAt === nextDeletedAt) return baseEntry;
+      return {
+        ...baseEntry,
+        deletedAt: nextDeletedAt,
+        updatedAt: pickLaterIso(baseEntry.updatedAt, parent.updatedAt, nowISO),
+      };
+    }
+    const parentAmount = Math.max(0, Math.round(parent.amount || 0));
+    if (parentAmount > 0 && baseEntry.amount > parentAmount) {
+      return {
+        ...baseEntry,
+        amount: parentAmount,
+        updatedAt: pickLaterIso(baseEntry.updatedAt, parent.updatedAt, nowISO),
+      };
+    }
+    return baseEntry;
+  });
+
+  // Deduplicate active entries sharing the same (linkedType, linkedId)
+  const activeGroupMap = new Map<string, number[]>();
+  aligned.forEach((we, idx) => {
+    if (we.deletedAt) return;
+    if (we.source !== 'business' || !we.linkedType || !we.linkedId) return;
+    const key = `${we.linkedType}::${we.linkedId}`;
+    const list = activeGroupMap.get(key);
+    if (list) list.push(idx);
+    else activeGroupMap.set(key, [idx]);
+  });
+
+  for (const [key, indices] of activeGroupMap.entries()) {
+    if (indices.length <= 1) continue;
+    const [lt, lid] = key.split('::');
+    const canonicalId = `we_link_${lt}_${lid}`;
+    let winnerIdx = indices[0];
+    for (const idx of indices.slice(1)) {
+      const curr = aligned[idx];
+      const win = aligned[winnerIdx];
+      if (curr.id === canonicalId && win.id !== canonicalId) {
+        winnerIdx = idx;
+      } else if (
+        win.id !== canonicalId &&
+        recordTimestampMs(curr) > recordTimestampMs(win)
+      ) {
+        winnerIdx = idx;
+      }
+    }
+    for (const idx of indices) {
+      if (idx === winnerIdx) continue;
+      aligned[idx] = {
+        ...aligned[idx],
+        deletedAt: nowISO,
+        updatedAt: pickLaterIso(aligned[idx].updatedAt, aligned[winnerIdx].updatedAt, nowISO),
+      };
+    }
+  }
+
+  return aligned;
 }
 
 /**
@@ -286,7 +493,7 @@ export function mergeSyncData(
     nowISO
   );
 
-  const mergedWalletEntries = mergeCollectionById(
+  const rawMergedWalletEntries = mergeCollectionById(
     local.walletEntries || [],
     remote.walletEntries || [],
     nowISO
@@ -294,6 +501,14 @@ export function mergeSyncData(
     ...we,
     source: we.source === 'business' ? ('business' as const) : ('manual' as const),
   }));
+
+  // Post-merge alignment of business-linked wallet entries with their parent ledger/supplier entries
+  const mergedWalletEntries = reconcileLinkedWalletEntriesInMemory(
+    rawMergedWalletEntries,
+    mergedLedgerEntries,
+    mergedSupplierEntries,
+    nowISO
+  );
 
   // Reconcile customer installment schedules after merging entries
   const { customers: reconciledCustomersList, changedCount: reconciledCustomers } =

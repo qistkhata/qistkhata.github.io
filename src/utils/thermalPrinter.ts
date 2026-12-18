@@ -32,6 +32,26 @@ export function savePaperSizePreference(size: ReceiptPaperSize): void {
   }
 }
 
+const THERMAL_OPTION_STORAGE_KEY = 'qk_thermal_printer_enabled';
+
+export function loadThermalPrinterOptionEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(THERMAL_OPTION_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveThermalPrinterOptionEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(THERMAL_OPTION_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export interface ThermalPrintCapabilities {
   bluetooth: boolean;
   serial: boolean;
