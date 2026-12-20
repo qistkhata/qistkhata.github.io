@@ -673,41 +673,63 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
 
     // Read summary totals if supplied on the customer record
     const declaredDebit = pickFirstNumber(rec, [
+      'total_debit',
       'totalDebit',
       'debit',
+      'total_gave',
       'totalGave',
       'gave',
+      'total_sale',
       'totalSale',
+      'total_sales',
       'totalSales',
       'sales',
+      'debit_total',
       'debitTotal',
     ]);
     const declaredCredit = pickFirstNumber(rec, [
+      'total_credit',
       'totalCredit',
       'credit',
+      'total_got',
       'totalGot',
       'got',
+      'total_paid',
       'totalPaid',
+      'total_received',
       'totalReceived',
       'received',
       'paid',
+      'credit_total',
       'creditTotal',
     ]);
-    const declaredBalance = pickFirstNumber(rec, [
-      'balance',
+    const declaredBalanceKeys = [
+      'net_balance',
       'netBalance',
+      'balance',
+      'net_receivable',
       'netReceivable',
       'receivable',
+      'opening_balance',
       'openingBalance',
       'due',
-    ]);
+    ];
+    const declaredBalance = pickFirstNumber(rec, declaredBalanceKeys);
 
     const openingDate = normalizeLocalDateISO(
-      pickFirstString(rec, ['openingDate', 'lastDate', 'date']),
+      pickFirstString(rec, ['opening_date', 'openingDate', 'last_date', 'lastDate', 'date']),
       defaultEntryDate
     );
 
-    if (declaredDebit !== undefined || declaredCredit !== undefined) {
+    const hasNonZeroDebitOrCredit =
+      (declaredDebit !== undefined && declaredDebit > 0) ||
+      (declaredCredit !== undefined && declaredCredit > 0);
+    const hasNonZeroDeclaredBalance =
+      hasNumericField(rec, declaredBalanceKeys) &&
+      declaredBalance !== undefined &&
+      declaredBalance !== 0;
+
+    if ((declaredDebit !== undefined || declaredCredit !== undefined) && (hasNonZeroDebitOrCredit || !hasNonZeroDeclaredBalance)) {
       const targetDebit = Math.max(0, declaredDebit ?? 0);
       const targetCredit = Math.max(0, declaredCredit ?? 0);
 
@@ -751,12 +773,7 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
         });
         sumCredit += diffCredit;
       }
-    } else if (
-      entries.length === 0 &&
-      hasNumericField(rec, ['balance', 'netBalance', 'netReceivable', 'receivable', 'openingBalance', 'due']) &&
-      declaredBalance !== undefined &&
-      declaredBalance !== 0
-    ) {
+    } else if (entries.length === 0 && hasNonZeroDeclaredBalance && declaredBalance !== undefined) {
       if (declaredBalance > 0) {
         entries.push({
           id: buildDeterministicCustomerEntryId(sourceKey, 'opening_balance_dr'),
@@ -956,40 +973,61 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
     }
 
     const declaredPurchased = pickFirstNumber(rec, [
+      'total_purchased',
       'totalPurchased',
+      'total_purchase',
       'totalPurchase',
+      'total_purchases',
       'totalPurchases',
       'purchases',
       'purchase',
+      'total_bill',
       'totalBill',
+      'total_debit',
       'totalDebit',
       'debit',
     ]);
     const declaredPaid = pickFirstNumber(rec, [
+      'total_paid',
       'totalPaid',
+      'total_payment',
       'totalPayment',
+      'total_payments',
       'totalPayments',
       'payments',
       'payment',
       'paid',
+      'total_credit',
       'totalCredit',
       'credit',
     ]);
-    const declaredPayable = pickFirstNumber(rec, [
+    const declaredPayableKeys = [
+      'net_balance',
+      'netBalance',
+      'balance',
+      'net_payable',
       'netPayable',
       'payable',
-      'balance',
-      'netBalance',
+      'opening_balance',
       'openingBalance',
       'due',
-    ]);
+    ];
+    const declaredPayable = pickFirstNumber(rec, declaredPayableKeys);
 
     const openingDate = normalizeLocalDateISO(
-      pickFirstString(rec, ['openingDate', 'lastDate', 'date']),
+      pickFirstString(rec, ['opening_date', 'openingDate', 'last_date', 'lastDate', 'date']),
       defaultEntryDate
     );
 
-    if (declaredPurchased !== undefined || declaredPaid !== undefined) {
+    const hasNonZeroPurchasedOrPaid =
+      (declaredPurchased !== undefined && declaredPurchased > 0) ||
+      (declaredPaid !== undefined && declaredPaid > 0);
+    const hasNonZeroDeclaredPayable =
+      hasNumericField(rec, declaredPayableKeys) &&
+      declaredPayable !== undefined &&
+      declaredPayable !== 0;
+
+    if ((declaredPurchased !== undefined || declaredPaid !== undefined) && (hasNonZeroPurchasedOrPaid || !hasNonZeroDeclaredPayable)) {
       const targetPurchased = Math.max(0, declaredPurchased ?? 0);
       const targetPaid = Math.max(0, declaredPaid ?? 0);
 
@@ -1033,12 +1071,7 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
         });
         sumPaid += diff;
       }
-    } else if (
-      entries.length === 0 &&
-      hasNumericField(rec, ['netPayable', 'payable', 'balance', 'netBalance', 'openingBalance', 'due']) &&
-      declaredPayable !== undefined &&
-      declaredPayable !== 0
-    ) {
+    } else if (entries.length === 0 && hasNonZeroDeclaredPayable && declaredPayable !== undefined) {
       if (declaredPayable > 0) {
         entries.push({
           id: buildDeterministicSupplierEntryId(sourceKey, 'opening_payable'),
