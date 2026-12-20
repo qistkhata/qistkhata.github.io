@@ -805,6 +805,27 @@ export interface TranslationStrings {
     csvConfirmTitle: string;
     csvConfirmBody: (businesses: number, custs: number, entries: number) => string;
     csvConfirmBtn: string;
+    digiKhataTitle: string;
+    digiKhataDesc: string;
+    digiKhataPickFileBtn: string;
+    digiKhataPasteBtn: string;
+    digiKhataPasteTitle: string;
+    digiKhataPastePlaceholder: string;
+    digiKhataParseBtn: string;
+    digiKhataConfirmTitle: string;
+    digiKhataTargetLabel: string;
+    digiKhataCustomersLabel: string;
+    digiKhataDebitLabel: string;
+    digiKhataCreditLabel: string;
+    digiKhataReceivableLabel: string;
+    digiKhataSuppliersLabel: string;
+    digiKhataPayableLabel: string;
+    digiKhataSettledNote: (custSettled: number, supSettled: number) => string;
+    digiKhataMatchOk: string;
+    digiKhataMatchDiff: string;
+    digiKhataSafeNote: string;
+    digiKhataNoTargetError: string;
+    digiKhataConfirmBtn: string;
   };
 
   whatsappModal: {
@@ -994,6 +1015,14 @@ export interface TranslationStrings {
     csvExported: string;
     csvShared: string;
     csvReadError: string;
+    digiKhataImported: (
+      bizName: string,
+      custCount: number,
+      receivable: string,
+      supCount: number,
+      payable: string
+    ) => string;
+    digiKhataError: string;
     pinMustBe4: string;
     pinMismatch: string;
     pinEnabled: string;
@@ -1975,6 +2004,31 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvConfirmBody: (businesses, custs, entries) =>
         `اس فائل میں ${businesses} کاروبار، ${custs} گاہک اور ${entries} کھاتہ اندراجات موجود ہیں۔ موجودہ ڈیٹا تبدیل ہو کر یہ ڈیٹا لوڈ ہو جائے گا۔`,
       csvConfirmBtn: 'ہاں، بحال کریں',
+      digiKhataTitle: 'تصدیق شدہ DigiKhata JSON ضم کریں',
+      digiKhataDesc:
+        'موجودہ ڈیٹا صاف کیے بغیر تصدیق شدہ DigiKhata JSON فائل سے گاہک (بشمول بیلنس کلیئر شدہ) اور سپلائرز کو "ابو ہشام کلیکشن" میں محفوظ طریقے سے ضم کریں۔ "Hisham test shop" اور دیگر کاروبار محفوظ رہیں گے۔',
+      digiKhataPickFileBtn: 'JSON فائل منتخب کریں',
+      digiKhataPasteBtn: 'JSON ٹیکسٹ پیسٹ کریں',
+      digiKhataPasteTitle: 'Reconciled DigiKhata JSON پیسٹ کریں',
+      digiKhataPastePlaceholder: 'یہاں مکمل JSON پیسٹ کریں...',
+      digiKhataParseBtn: 'جانچیں اور پیش نظارہ دیکھیں',
+      digiKhataConfirmTitle: 'DigiKhata ڈیٹا ضم کریں؟',
+      digiKhataTargetLabel: 'مطلوبہ کاروبار:',
+      digiKhataCustomersLabel: 'گاہک:',
+      digiKhataDebitLabel: 'کل ڈیبٹ (دیا):',
+      digiKhataCreditLabel: 'کل کریڈٹ (ملا):',
+      digiKhataReceivableLabel: 'خالص واجب الوصول:',
+      digiKhataSuppliersLabel: 'سپلائرز:',
+      digiKhataPayableLabel: 'خالص واجب الادا:',
+      digiKhataSettledNote: (custSettled, supSettled) =>
+        `شامل کلیئر شدہ کھاتے: ${custSettled} گاہک، ${supSettled} سپلائرز`,
+      digiKhataMatchOk: 'متوقع تصدیق شدہ رقم سے مکمل مطابقت رکھتا ہے',
+      digiKhataMatchDiff: 'ضم کرنے سے پہلے نیچے درج کل رقم چیک کر لیں',
+      digiKhataSafeNote:
+        'حفاظتی یقین دہانی: کوئی بھی موجودہ ڈیٹا صاف نہیں ہوگا اور "Hisham test shop" یا والٹ ریکارڈ میں کوئی تبدیلی نہیں ہوگی۔',
+      digiKhataNoTargetError:
+        'مطلوبہ کاروبار "ابو ہشام کلیکشن" نہیں ملا۔ "Hisham test shop" محفوظ ہے اس لیے امپورٹ روک دیا گیا۔',
+      digiKhataConfirmBtn: 'ہاں، ضم کریں',
     },
 
     whatsappModal: {
@@ -2309,6 +2363,9 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvExported: 'فائل ڈاؤن لوڈ ہو گئی۔ اپنا Downloads فولڈر چیک کریں۔',
       csvShared: 'ایکسل (CSV) بیک اپ شیئر / محفوظ کرنے کے لیے تیار ہے',
       csvReadError: 'CSV فائل پڑھنے میں خرابی آئی۔',
+      digiKhataImported: (bizName, custCount, receivable, supCount, payable) =>
+        `${bizName} میں کامیابی سے ضم ہو گیا: ${custCount} گاہک (لینا ہے: ${receivable})، ${supCount} سپلائرز (دینا ہے: ${payable})۔`,
+      digiKhataError: 'DigiKhata JSON پڑھنے یا ضم کرنے میں خرابی پیش آئی۔',
       pinMustBe4: 'براہِ کرم صرف 4 ہندسوں (0-9) کا پن درج کریں۔',
       pinMismatch: 'دونوں پن کوڈ آپس میں نہیں ملتے۔',
       pinEnabled: '4 ہندسوں کا پن لاک فعال ہو گیا',
@@ -3310,6 +3367,31 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvConfirmBody: (businesses, custs, entries) =>
         `Is file mein ${businesses} karobar, ${custs} customers aur ${entries} khata entries hain. Maujooda data tabdeel ho kar yeh data load ho jayega.`,
       csvConfirmBtn: 'Haan, Bahal Karein',
+      digiKhataTitle: 'Import Reconciled DigiKhata JSON',
+      digiKhataDesc:
+        'Maujooda data saaf kiye baghair reconciled DigiKhata JSON file se customers (settled samait) aur suppliers ko "ابو ہشام کلیکشن" mein mehfooz tareeqe se merge karein. "Hisham test shop" bilkul mehfooz rahega.',
+      digiKhataPickFileBtn: 'JSON File Chunein',
+      digiKhataPasteBtn: 'JSON Paste Karein',
+      digiKhataPasteTitle: 'Reconciled DigiKhata JSON Paste Karein',
+      digiKhataPastePlaceholder: 'Yahan poora JSON paste karein...',
+      digiKhataParseBtn: 'Preview Dekhein',
+      digiKhataConfirmTitle: 'DigiKhata Data Merge Karein?',
+      digiKhataTargetLabel: 'Target Karobar:',
+      digiKhataCustomersLabel: 'Customers:',
+      digiKhataDebitLabel: 'Total Debit (Diya):',
+      digiKhataCreditLabel: 'Total Credit (Mila):',
+      digiKhataReceivableLabel: 'Net Receivable:',
+      digiKhataSuppliersLabel: 'Suppliers:',
+      digiKhataPayableLabel: 'Net Payable:',
+      digiKhataSettledNote: (custSettled, supSettled) =>
+        `Settled accounts shamil: ${custSettled} customers, ${supSettled} suppliers`,
+      digiKhataMatchOk: 'Expected reconciled totals se bilkul match karta hai',
+      digiKhataMatchDiff: 'Merge karne se pehle neechay diye totals verify kar lein',
+      digiKhataSafeNote:
+        'Mehfooz merge: Koi store clear nahi hoga aur "Hisham test shop" ya wallet records ko chhua nahi jayega.',
+      digiKhataNoTargetError:
+        'Target karobar "ابو ہشام کلیکشن" nahi mila. "Hisham test shop" ko mehfooz rakhne ke liye import roka gaya.',
+      digiKhataConfirmBtn: 'Haan, Merge Karein',
     },
 
     whatsappModal: {
@@ -3644,6 +3726,9 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvExported: 'File download ho gayi. Apna Downloads folder check karein.',
       csvShared: 'Excel (CSV) backup share / save ke liye tayyar hai',
       csvReadError: 'CSV file parhne mein kharabi aayi.',
+      digiKhataImported: (bizName, custCount, receivable, supCount, payable) =>
+        `${bizName} mein merge ho gaya: ${custCount} customers (${receivable} receivable), ${supCount} suppliers (${payable} payable).`,
+      digiKhataError: 'DigiKhata JSON parhne ya merge karne mein kharabi aayi.',
       pinMustBe4: 'Barah-e-karam sirf 4 digits (0-9) ka PIN darj karein.',
       pinMismatch: 'Dono PIN codes aapas mein nahi milte.',
       pinEnabled: '4-digit PIN lock active ho gaya',
@@ -4652,6 +4737,31 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvConfirmBody: (businesses, custs, entries) =>
         `This file contains ${businesses} businesses, ${custs} customers, and ${entries} ledger entries. Current data will be replaced.`,
       csvConfirmBtn: 'Yes, Restore',
+      digiKhataTitle: 'Import Reconciled DigiKhata JSON',
+      digiKhataDesc:
+        'Safely merge customers (including settled accounts) and suppliers from a reconciled DigiKhata JSON file into "ابو ہشام کلیکشن" without clearing existing data. "Hisham test shop" stays untouched.',
+      digiKhataPickFileBtn: 'Select JSON File',
+      digiKhataPasteBtn: 'Paste JSON',
+      digiKhataPasteTitle: 'Paste Reconciled DigiKhata JSON',
+      digiKhataPastePlaceholder: 'Paste full reconciled JSON here...',
+      digiKhataParseBtn: 'Validate & Preview',
+      digiKhataConfirmTitle: 'Merge DigiKhata Data?',
+      digiKhataTargetLabel: 'Target Business:',
+      digiKhataCustomersLabel: 'Customers:',
+      digiKhataDebitLabel: 'Total Debit:',
+      digiKhataCreditLabel: 'Total Credit:',
+      digiKhataReceivableLabel: 'Net Receivable:',
+      digiKhataSuppliersLabel: 'Suppliers:',
+      digiKhataPayableLabel: 'Net Payable:',
+      digiKhataSettledNote: (custSettled, supSettled) =>
+        `Settled accounts included: ${custSettled} customers, ${supSettled} suppliers`,
+      digiKhataMatchOk: 'Matches expected reconciled totals exactly',
+      digiKhataMatchDiff: 'Please review the computed totals below before merging',
+      digiKhataSafeNote:
+        'Safe merge: No stores are cleared, and "Hisham test shop" and wallet records will not be modified or deleted.',
+      digiKhataNoTargetError:
+        'Target business "ابو ہشام کلیکشن" was not found. Import stopped to keep "Hisham test shop" safe.',
+      digiKhataConfirmBtn: 'Yes, Merge Safely',
     },
 
     whatsappModal: {
@@ -4986,6 +5096,9 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvExported: 'File downloaded. Check your Downloads folder.',
       csvShared: 'Excel (CSV) backup ready to share or save',
       csvReadError: 'Failed to read CSV file.',
+      digiKhataImported: (bizName, custCount, receivable, supCount, payable) =>
+        `Merged into ${bizName}: ${custCount} customers (${receivable} receivable), ${supCount} suppliers (${payable} payable).`,
+      digiKhataError: 'Failed to read or merge DigiKhata JSON.',
       pinMustBe4: 'Please enter exactly 4 digits (0-9).',
       pinMismatch: 'Both PIN entries do not match.',
       pinEnabled: '4-digit PIN lock enabled',

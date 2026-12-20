@@ -6,6 +6,7 @@ import {
   CloudDownload,
   CloudUpload,
   Edit3,
+  FileJson,
   FileSpreadsheet,
   Globe,
   KeyRound,
@@ -22,6 +23,7 @@ import {
   Upload,
   UserCheck,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
@@ -47,7 +49,12 @@ import {
   parseCsvBackup,
   shareCsvFile,
 } from '../utils/csv';
-import { formatDateTime, getTodayISO } from '../utils/formatters';
+import {
+  type ParsedDigiKhataImport,
+  parseReconciledDigiKhataJson,
+  resolveDigiKhataTargetBusiness,
+} from '../utils/digikhataImport';
+import { formatDateTime, formatPKR, getTodayISO } from '../utils/formatters';
 import { readFileAsText, supportsFilePicker } from '../utils/platform';
 import {
   loadThermalPrinterOptionEnabled,
@@ -73,6 +80,7 @@ interface SettingsScreenProps {
   onSwitchGoogleAccount: () => void;
   onDisconnectGoogleAccount: () => Promise<void>;
   onImportCsvData: (data: ParsedCsvBackup) => Promise<void>;
+  onImportDigiKhataJson: (data: ParsedDigiKhataImport) => Promise<void>;
   onResetAllData: () => Promise<void>;
   onShowToast: (msg: string, isError?: boolean) => void;
 }
@@ -106,6 +114,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onSwitchGoogleAccount,
   onDisconnectGoogleAccount,
   onImportCsvData,
+  onImportDigiKhataJson,
   onResetAllData,
   onShowToast,
 }) => {
@@ -130,6 +139,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const csvInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingCsvImport, setPendingCsvImport] = useState<ParsedCsvBackup | null>(null);
   const [importingCsv, setImportingCsv] = useState(false);
+
+  const digiKhataInputRef = useRef<HTMLInputElement | null>(null);
+  const [digiKhataPasteOpen, setDigiKhataPasteOpen] = useState(false);
+  const [digiKhataPasteText, setDigiKhataPasteText] = useState('');
+  const [digiKhataPasteError, setDigiKhataPasteError] = useState('');
+  const [pendingDigiKhataImport, setPendingDigiKhataImport] =
+    useState<ParsedDigiKhataImport | null>(null);
+  const [importingDigiKhata, setImportingDigiKhata] = useState(false);
+
   const [thermalOptionEnabled, setThermalOptionEnabled] = useState<boolean>(() =>
     loadThermalPrinterOptionEnabled()
   );
@@ -304,6 +322,61 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       setPendingCsvImport(null);
     } finally {
       setImportingCsv(false);
+    }
+  };
+
+  const digiKhataTargetPreview = pendingDigiKhataImport
+    ? resolveDigiKhataTargetBusiness(
+        snapshot.businesses,
+        activeBusiness?.id ?? settings.activeBusinessId,
+        pendingDigiKhataImport.targetBusinessHint
+      )
+    : null;
+
+  const handleDigiKhataFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await readFileAsText(file);
+      const parsed = parseReconciledDigiKhataJson(text);
+      setPendingDigiKhataImport(parsed);
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : t.toasts.digiKhataError,
+        true
+      );
+    }
+  };
+
+  const handleDigiKhataPasteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setDigiKhataPasteError('');
+    try {
+      const parsed = parseReconciledDigiKhataJson(digiKhataPasteText);
+      setDigiKhataPasteOpen(false);
+      setDigiKhataPasteText('');
+      setPendingDigiKhataImport(parsed);
+    } catch (err) {
+      setDigiKhataPasteError(
+        err instanceof Error ? err.message : t.toasts.digiKhataError
+      );
+    }
+  };
+
+  const confirmDigiKhataImport = async () => {
+    if (!pendingDigiKhataImport || !digiKhataTargetPreview) return;
+    setImportingDigiKhata(true);
+    try {
+      await onImportDigiKhataJson(pendingDigiKhataImport);
+      setPendingDigiKhataImport(null);
+    } catch (err) {
+      onShowToast(
+        err instanceof Error ? err.message : t.toasts.digiKhataError,
+        true
+      );
+    } finally {
+      setImportingDigiKhata(false);
     }
   };
 
@@ -637,6 +710,49 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     />
                   </>
                 )}
+              </div>
+            </section>
+
+            {/* Safe One-Time Reconciled DigiKhata JSON Merge */}
+            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-3.5">
+              <div className="flex items-center gap-2">
+                <FileJson className="w-5 h-5 text-[#0B6B4F]" />
+                <h2 className="text-base font-bold text-[#0F1F1A]">{ts.digiKhataTitle}</h2>
+              </div>
+              <p className="text-xs text-[#4A5D56] leading-6">{ts.digiKhataDesc}</p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {canPickFile && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => digiKhataInputRef.current?.click()}
+                      className="min-h-[48px] rounded-xl border border-[#0B6B4F] bg-[#E8F5EF] text-[#0B6B4F] font-bold text-sm hover:bg-[#D4EDE2] inline-flex items-center justify-center gap-2"
+                    >
+                      <Upload className="w-4 h-4 shrink-0" />
+                      <span>{ts.digiKhataPickFileBtn}</span>
+                    </button>
+                    <input
+                      ref={digiKhataInputRef}
+                      type="file"
+                      accept=".json,application/json,text/plain"
+                      onChange={handleDigiKhataFileSelected}
+                      className="hidden"
+                    />
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDigiKhataPasteError('');
+                    setDigiKhataPasteOpen(true);
+                  }}
+                  className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] font-bold text-sm hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-2"
+                >
+                  <FileJson className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                  <span>{ts.digiKhataPasteBtn}</span>
+                </button>
               </div>
             </section>
           </div>
@@ -1056,6 +1172,192 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         onConfirm={handleConfirmResetAllData}
         onCancel={() => setResetStep(0)}
       />
+      {/* Paste Reconciled DigiKhata JSON Modal */}
+      {digiKhataPasteOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            role="dialog"
+            aria-modal="true"
+            onSubmit={handleDigiKhataPasteSubmit}
+            className="w-full max-w-lg rounded-2xl bg-white border border-[#DDE5E1] p-5 sm:p-6 shadow-xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-lg font-bold text-[#0F1F1A]">
+                {ts.digiKhataPasteTitle}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDigiKhataPasteOpen(false)}
+                className="min-h-[40px] min-w-[40px] -m-2 flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
+                aria-label={t.close}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <textarea
+              dir="ltr"
+              rows={8}
+              value={digiKhataPasteText}
+              onChange={(e) => {
+                setDigiKhataPasteText(e.target.value);
+                if (digiKhataPasteError) setDigiKhataPasteError('');
+              }}
+              placeholder={ts.digiKhataPastePlaceholder}
+              className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs font-mono text-[#0F1F1A] focus:outline-none focus:border-[#0B6B4F]"
+            />
+            {digiKhataPasteError && (
+              <p className="text-xs font-semibold text-[#B91C1C]" role="alert">
+                {digiKhataPasteError}
+              </p>
+            )}
+            <div className="flex items-center gap-3">
+              <button
+                type="submit"
+                disabled={!digiKhataPasteText.trim()}
+                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] disabled:opacity-45"
+              >
+                {ts.digiKhataParseBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDigiKhataPasteOpen(false)}
+                className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#334155] hover:bg-[#F1F5F3]"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Confirm Reconciled DigiKhata JSON Safe Merge Modal */}
+      {pendingDigiKhataImport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md rounded-2xl bg-white border border-[#DDE5E1] p-5 sm:p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-lg font-bold text-[#0F1F1A]">
+                {ts.digiKhataConfirmTitle}
+              </h3>
+              <button
+                type="button"
+                disabled={importingDigiKhata}
+                onClick={() => setPendingDigiKhataImport(null)}
+                className="min-h-[40px] min-w-[40px] -m-2 flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
+                aria-label={t.close}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!digiKhataTargetPreview ? (
+              <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-3.5 text-xs font-semibold text-[#991B1B] leading-relaxed flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B91C1C]" />
+                <span>{ts.digiKhataNoTargetError}</span>
+              </div>
+            ) : (
+              <>
+                <div className="rounded-xl bg-[#F7F9F8] border border-[#E2E8F0] p-3.5 space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+                    <span className="text-[#4A5D56] text-xs">{ts.digiKhataTargetLabel}</span>
+                    <span className="font-bold text-[#0B6B4F]">
+                      <bdi className="bidi-plain">{digiKhataTargetPreview.name}</bdi>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4A5D56] text-xs">{ts.digiKhataCustomersLabel}</span>
+                    <span className="font-bold font-num text-[#0F1F1A]">
+                      {pendingDigiKhataImport.summary.customersCount}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4A5D56] text-xs">{ts.digiKhataDebitLabel}</span>
+                    <span className="font-bold font-num text-[#B91C1C]" dir="ltr">
+                      {formatPKR(pendingDigiKhataImport.summary.customerTotalDebit)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4A5D56] text-xs">{ts.digiKhataCreditLabel}</span>
+                    <span className="font-bold font-num text-[#0B6B4F]" dir="ltr">
+                      {formatPKR(pendingDigiKhataImport.summary.customerTotalCredit)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4A5D56] text-xs">{ts.digiKhataReceivableLabel}</span>
+                    <span className="font-bold font-num text-[#0F1F1A]" dir="ltr">
+                      {formatPKR(pendingDigiKhataImport.summary.customerNetReceivable)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
+                    <span className="text-[#4A5D56] text-xs">{ts.digiKhataSuppliersLabel}</span>
+                    <span className="font-bold font-num text-[#0F1F1A]">
+                      {pendingDigiKhataImport.summary.suppliersCount}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4A5D56] text-xs">{ts.digiKhataPayableLabel}</span>
+                    <span className="font-bold font-num text-[#B45309]" dir="ltr">
+                      {formatPKR(pendingDigiKhataImport.summary.supplierNetPayable)}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#4A5D56] pt-1">
+                    {ts.digiKhataSettledNote(
+                      pendingDigiKhataImport.summary.settledCustomersCount,
+                      pendingDigiKhataImport.summary.settledSuppliersCount
+                    )}
+                  </p>
+                </div>
+
+                <div
+                  className={`rounded-xl border p-3 text-xs font-semibold flex items-start gap-2 ${
+                    pendingDigiKhataImport.summary.matchesExpectedTotals
+                      ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]'
+                      : 'border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'
+                  }`}
+                >
+                  {pendingDigiKhataImport.summary.matchesExpectedTotals ? (
+                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#0B6B4F]" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
+                  )}
+                  <span>
+                    {pendingDigiKhataImport.summary.matchesExpectedTotals
+                      ? ts.digiKhataMatchOk
+                      : ts.digiKhataMatchDiff}
+                  </span>
+                </div>
+
+                <p className="text-xs text-[#4A5D56] leading-relaxed">
+                  {ts.digiKhataSafeNote}
+                </p>
+              </>
+            )}
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                disabled={importingDigiKhata || !digiKhataTargetPreview}
+                onClick={confirmDigiKhataImport}
+                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                {importingDigiKhata ? t.pleaseWait : ts.digiKhataConfirmBtn}
+              </button>
+              <button
+                type="button"
+                disabled={importingDigiKhata}
+                onClick={() => setPendingDigiKhataImport(null)}
+                className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#334155] hover:bg-[#F1F5F3]"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Privacy Full-Screen Sheet */}
       <PrivacyModal
         open={privacyOpen}

@@ -15,6 +15,14 @@ import type {
   WalletLinkedType,
 } from '../types/models';
 import {
+  type DigiKhataMergeResult,
+  type ParsedDigiKhataImport,
+  normalizePartyName,
+  resolveDigiKhataTargetBusiness,
+} from '../utils/digikhataImport';
+import {
+  computeCustomerLedger,
+  computeSupplierLedger,
   generateDeviceId,
   normalizeDeviceId,
   parseDeviceReceiptSeq,
@@ -2381,4 +2389,447 @@ export async function resetAllLocalData(): Promise<AppSettings> {
   await txDone(tx);
   return freshSettings;
 }
+
+/**
+ * Safely merges a reconciled DigiKhata JSON import into the existing target business
+ * ("ابو ہشام کلیکشن" by default, never "Hisham test shop") inside a single readwrite
+ * transaction. Never calls replaceAllData, never clears any object store, and never
+ * modifies or deletes any other business or wallet records.
+ */
+export async function mergeReconciledDigiKhataImport(
+  parsed: ParsedDigiKhataImport,
+  preferredBusinessId?: string | null
+): Promise<DigiKhataMergeResult> {
+  const db = await openDatabase();
+  const nowISO = new Date().toISOString();
+  const todayISO = getLocalTodayISO();
+
+  const tx = db.transaction(
+    ['businesses', 'customers', 'ledgerEntries', 'suppliers', 'supplierEntries', 'meta'],
+    'readwrite'
+  );
+
+  const bizStore = tx.objectStore('businesses');
+  const custStore = tx.objectStore('customers');
+  const ledgerStore = tx.objectStore('ledgerEntries');
+  const supStore = tx.objectStore('suppliers');
+  const supEntryStore = tx.objectStore('supplierEntries');
+  const metaStore = tx.objectStore('meta');
+
+  const [
+    allBusinesses,
+    allCustomers,
+    allLedgerEntries,
+    allSuppliers,
+    allSupplierEntries,
+    settingsRec,
+  ] = await Promise.all([
+    reqToPromise<Business[]>(bizStore.getAll()),
+    reqToPromise<Customer[]>(custStore.getAll()),
+    reqToPromise<LedgerEntry[]>(ledgerStore.getAll()),
+    reqToPromise<Supplier[]>(supStore.getAll()),
+    reqToPromise<SupplierEntry[]>(supEntryStore.getAll()),
+    reqToPromise<{ key: string; value: AppSettings } | undefined>(metaStore.get('settings')),
+  ]);
+
+  const curSettings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(settingsRec?.value || {}),
+  };
+
+  const targetBusiness = resolveDigiKhataTargetBusiness(
+    allBusinesses || [],
+    preferredBusinessId ?? curSettings.activeBusinessId,
+    parsed.targetBusinessHint
+  );
+
+  if (!targetBusiness) {
+    tx.abort();
+    throw new Error(
+      'Target business "ابو ہشام کلیکشن" was not found (and "Hisham test shop" is protected from import).'
+    );
+  }
+
+  const targetBizId = targetBusiness.id;
+
+  // Scope existing lookups strictly to target business so other businesses are never altered
+  const existingCustomerById = new Map<string, Customer>();
+  const existingTargetCustomerByName = new Map<string, Customer>();
+  for (const raw of allCustomers || []) {
+    const c = normalizeSyncFields(raw, nowISO);
+    existingCustomerById.set(c.id, c);
+    if (c.businessId === targetBizId && !c.deletedAt) {
+      const key = normalizePartyName(c.name);
+      if (key && !existingTargetCustomerByName.has(key)) {
+        existingTargetCustomerByName.set(key, c);
+      }
+    }
+  }
+
+  const existingLedgerById = new Map<string, LedgerEntry>();
+  for (const raw of allLedgerEntries || []) {
+    const e = normalizeSyncFields(raw, nowISO);
+    existingLedgerById.set(e.id, e);
+  }
+
+  const existingSupplierById = new Map<string, Supplier>();
+  const existingTargetSupplierByName = new Map<string, Supplier>();
+  for (const raw of allSuppliers || []) {
+    const s = normalizeSyncFields(raw, nowISO);
+    existingSupplierById.set(s.id, s);
+    if (s.businessId === targetBizId && !s.deletedAt) {
+      const key = normalizePartyName(s.name);
+      if (key && !existingTargetSupplierByName.has(key)) {
+        existingTargetSupplierByName.set(key, s);
+      }
+    }
+  }
+
+  const existingSupEntryById = new Map<string, SupplierEntry>();
+  for (const raw of allSupplierEntries || []) {
+    const se = normalizeSyncFields(raw, nowISO);
+    existingSupEntryById.set(se.id, se);
+  }
+
+  // Track resulting target-business active records for post-merge verification
+  const targetCustomersMap = new Map<string, Customer>();
+  for (const c of existingCustomerById.values()) {
+    if (c.businessId === targetBizId && !c.deletedAt) targetCustomersMap.set(c.id, c);
+  }
+  const targetLedgerMap = new Map<string, LedgerEntry>();
+  for (const e of existingLedgerById.values()) {
+    if (e.businessId === targetBizId && !e.deletedAt) targetLedgerMap.set(e.id, e);
+  }
+  const targetSuppliersMap = new Map<string, Supplier>();
+  for (const s of existingSupplierById.values()) {
+    if (s.businessId === targetBizId && !s.deletedAt) targetSuppliersMap.set(s.id, s);
+  }
+  const targetSupEntriesMap = new Map<string, SupplierEntry>();
+  for (const se of existingSupEntryById.values()) {
+    if (se.businessId === targetBizId && !se.deletedAt) targetSupEntriesMap.set(se.id, se);
+  }
+
+  let customersAdded = 0;
+  let customersMatched = 0;
+  let ledgerEntriesAdded = 0;
+  let ledgerEntriesUpdated = 0;
+  let ledgerEntriesSkipped = 0;
+
+  for (const rec of parsed.customers) {
+    const incoming = rec.customer;
+    const normName = normalizePartyName(incoming.name);
+    const idCandidate = existingCustomerById.get(incoming.id);
+    const sameBizIdMatch =
+      idCandidate && idCandidate.businessId === targetBizId ? idCandidate : undefined;
+    const matched = sameBizIdMatch || existingTargetCustomerByName.get(normName);
+
+    let resolvedCustomer: Customer;
+    if (matched) {
+      customersMatched += 1;
+      const mergedCustomer: Customer = {
+        ...matched,
+        phone: matched.phone || incoming.phone,
+        whatsappPhone: matched.whatsappPhone || incoming.whatsappPhone,
+        address: matched.address || incoming.address,
+        cnic: matched.cnic || incoming.cnic,
+        guarantorName: matched.guarantorName || incoming.guarantorName,
+        guarantorPhone: matched.guarantorPhone || incoming.guarantorPhone,
+        monthlyInstallment: matched.monthlyInstallment || incoming.monthlyInstallment,
+        firstDueDate: matched.firstDueDate || incoming.firstDueDate,
+        nextDueDate: matched.nextDueDate || incoming.nextDueDate,
+        deletedAt: null,
+      };
+      const fieldChanged =
+        mergedCustomer.phone !== matched.phone ||
+        mergedCustomer.whatsappPhone !== matched.whatsappPhone ||
+        mergedCustomer.address !== matched.address ||
+        mergedCustomer.cnic !== matched.cnic ||
+        mergedCustomer.guarantorName !== matched.guarantorName ||
+        mergedCustomer.guarantorPhone !== matched.guarantorPhone ||
+        mergedCustomer.monthlyInstallment !== matched.monthlyInstallment ||
+        mergedCustomer.firstDueDate !== matched.firstDueDate ||
+        mergedCustomer.nextDueDate !== matched.nextDueDate ||
+        matched.deletedAt !== null;
+
+      resolvedCustomer = fieldChanged
+        ? { ...mergedCustomer, updatedAt: nowISO }
+        : mergedCustomer;
+      if (fieldChanged) {
+        custStore.put(resolvedCustomer);
+      }
+    } else {
+      customersAdded += 1;
+      // Avoid ID collision with another business
+      const safeId =
+        idCandidate && idCandidate.businessId !== targetBizId
+          ? `cust_dk_${targetBizId.slice(-6)}_${incoming.id}`
+          : incoming.id;
+      resolvedCustomer = {
+        ...incoming,
+        id: safeId,
+        businessId: targetBizId,
+        createdAt: incoming.createdAt || nowISO,
+        updatedAt: nowISO,
+        deletedAt: null,
+      };
+      custStore.put(resolvedCustomer);
+      existingCustomerById.set(resolvedCustomer.id, resolvedCustomer);
+      if (normName) {
+        existingTargetCustomerByName.set(normName, resolvedCustomer);
+      }
+    }
+    targetCustomersMap.set(resolvedCustomer.id, resolvedCustomer);
+
+    for (const rawEntry of rec.entries) {
+      const existingEntry = existingLedgerById.get(rawEntry.id);
+      const entryId =
+        existingEntry && existingEntry.businessId !== targetBizId
+          ? `le_dk_${targetBizId.slice(-6)}_${rawEntry.id}`
+          : rawEntry.id;
+
+      const normalizedDate = normalizeLocalDateISO(rawEntry.date, todayISO);
+      const candidateEntry: LedgerEntry = {
+        ...rawEntry,
+        id: entryId,
+        businessId: targetBizId,
+        customerId: resolvedCustomer.id,
+        date: normalizedDate,
+        createdAt: rawEntry.createdAt || resolvedCustomer.createdAt || nowISO,
+        updatedAt: rawEntry.updatedAt || nowISO,
+        deletedAt: null,
+      };
+
+      const targetExisting = existingLedgerById.get(entryId);
+      if (targetExisting && targetExisting.businessId === targetBizId) {
+        const unchanged =
+          targetExisting.deletedAt === null &&
+          targetExisting.customerId === candidateEntry.customerId &&
+          targetExisting.type === candidateEntry.type &&
+          targetExisting.amount === candidateEntry.amount &&
+          targetExisting.date === candidateEntry.date &&
+          (targetExisting.note || '') === (candidateEntry.note || '');
+        if (unchanged) {
+          ledgerEntriesSkipped += 1;
+          targetLedgerMap.set(targetExisting.id, targetExisting);
+          continue;
+        }
+        const updatedEntry: LedgerEntry = {
+          ...candidateEntry,
+          createdAt: targetExisting.createdAt || candidateEntry.createdAt,
+          updatedAt: nowISO,
+          deletedAt: null,
+        };
+        ledgerStore.put(updatedEntry);
+        existingLedgerById.set(updatedEntry.id, updatedEntry);
+        targetLedgerMap.set(updatedEntry.id, updatedEntry);
+        ledgerEntriesUpdated += 1;
+      } else {
+        ledgerStore.put(candidateEntry);
+        existingLedgerById.set(candidateEntry.id, candidateEntry);
+        targetLedgerMap.set(candidateEntry.id, candidateEntry);
+        ledgerEntriesAdded += 1;
+      }
+    }
+  }
+
+  let suppliersAdded = 0;
+  let suppliersMatched = 0;
+  let supplierEntriesAdded = 0;
+  let supplierEntriesUpdated = 0;
+  let supplierEntriesSkipped = 0;
+
+  for (const rec of parsed.suppliers) {
+    const incoming = rec.supplier;
+    const normName = normalizePartyName(incoming.name);
+    const idCandidate = existingSupplierById.get(incoming.id);
+    const sameBizIdMatch =
+      idCandidate && idCandidate.businessId === targetBizId ? idCandidate : undefined;
+    const matched = sameBizIdMatch || existingTargetSupplierByName.get(normName);
+
+    let resolvedSupplier: Supplier;
+    if (matched) {
+      suppliersMatched += 1;
+      const mergedSupplier: Supplier = {
+        ...matched,
+        phone: matched.phone || incoming.phone,
+        address: matched.address || incoming.address,
+        notes: matched.notes || incoming.notes,
+        deletedAt: null,
+      };
+      const fieldChanged =
+        mergedSupplier.phone !== matched.phone ||
+        mergedSupplier.address !== matched.address ||
+        mergedSupplier.notes !== matched.notes ||
+        matched.deletedAt !== null;
+      resolvedSupplier = fieldChanged
+        ? { ...mergedSupplier, updatedAt: nowISO }
+        : mergedSupplier;
+      if (fieldChanged) {
+        supStore.put(resolvedSupplier);
+      }
+    } else {
+      suppliersAdded += 1;
+      const safeId =
+        idCandidate && idCandidate.businessId !== targetBizId
+          ? `sup_dk_${targetBizId.slice(-6)}_${incoming.id}`
+          : incoming.id;
+      resolvedSupplier = {
+        ...incoming,
+        id: safeId,
+        businessId: targetBizId,
+        createdAt: incoming.createdAt || nowISO,
+        updatedAt: nowISO,
+        deletedAt: null,
+      };
+      supStore.put(resolvedSupplier);
+      existingSupplierById.set(resolvedSupplier.id, resolvedSupplier);
+      if (normName) {
+        existingTargetSupplierByName.set(normName, resolvedSupplier);
+      }
+    }
+    targetSuppliersMap.set(resolvedSupplier.id, resolvedSupplier);
+
+    for (const rawEntry of rec.entries) {
+      const existingEntry = existingSupEntryById.get(rawEntry.id);
+      const entryId =
+        existingEntry && existingEntry.businessId !== targetBizId
+          ? `se_dk_${targetBizId.slice(-6)}_${rawEntry.id}`
+          : rawEntry.id;
+
+      const normalizedDate = normalizeLocalDateISO(rawEntry.date, todayISO);
+      const candidateEntry: SupplierEntry = {
+        ...rawEntry,
+        id: entryId,
+        businessId: targetBizId,
+        supplierId: resolvedSupplier.id,
+        date: normalizedDate,
+        createdAt: rawEntry.createdAt || resolvedSupplier.createdAt || nowISO,
+        updatedAt: rawEntry.updatedAt || nowISO,
+        deletedAt: null,
+      };
+
+      const targetExisting = existingSupEntryById.get(entryId);
+      if (targetExisting && targetExisting.businessId === targetBizId) {
+        const unchanged =
+          targetExisting.deletedAt === null &&
+          targetExisting.supplierId === candidateEntry.supplierId &&
+          targetExisting.type === candidateEntry.type &&
+          targetExisting.amount === candidateEntry.amount &&
+          targetExisting.date === candidateEntry.date &&
+          (targetExisting.note || '') === (candidateEntry.note || '');
+        if (unchanged) {
+          supplierEntriesSkipped += 1;
+          targetSupEntriesMap.set(targetExisting.id, targetExisting);
+          continue;
+        }
+        const updatedEntry: SupplierEntry = {
+          ...candidateEntry,
+          createdAt: targetExisting.createdAt || candidateEntry.createdAt,
+          updatedAt: nowISO,
+          deletedAt: null,
+        };
+        supEntryStore.put(updatedEntry);
+        existingSupEntryById.set(updatedEntry.id, updatedEntry);
+        targetSupEntriesMap.set(updatedEntry.id, updatedEntry);
+        supplierEntriesUpdated += 1;
+      } else {
+        supEntryStore.put(candidateEntry);
+        existingSupEntryById.set(candidateEntry.id, candidateEntry);
+        targetSupEntriesMap.set(candidateEntry.id, candidateEntry);
+        supplierEntriesAdded += 1;
+      }
+    }
+  }
+
+  // Reconcile totals & cached installment dates using existing calculation helpers
+  const activeTargetCustomers = Array.from(targetCustomersMap.values());
+  const activeTargetLedger = Array.from(targetLedgerMap.values());
+  const activeTargetSuppliers = Array.from(targetSuppliersMap.values());
+  const activeTargetSupEntries = Array.from(targetSupEntriesMap.values());
+
+  let verifiedCustomerTotalDebit = 0;
+  let verifiedCustomerTotalCredit = 0;
+  let verifiedCustomerNetReceivable = 0;
+
+  for (const c of activeTargetCustomers) {
+    const sum = computeCustomerLedger(c, activeTargetLedger, todayISO);
+    verifiedCustomerTotalDebit += sum.totalGaveInstallment;
+    verifiedCustomerTotalCredit += sum.totalGot;
+    if (sum.receivable > 0) {
+      verifiedCustomerNetReceivable += sum.receivable;
+    }
+
+    let nextFirst = c.firstDueDate;
+    let nextDue = c.nextDueDate;
+    let changed = false;
+    if (sum.receivable <= 0) {
+      if (c.firstDueDate || c.nextDueDate) {
+        nextFirst = undefined;
+        nextDue = undefined;
+        changed = true;
+      }
+    } else if (sum.computedNextDueDate && sum.computedNextDueDate !== c.nextDueDate) {
+      nextFirst = c.firstDueDate || sum.firstDueDate;
+      nextDue = sum.computedNextDueDate;
+      changed = true;
+    }
+    if (changed) {
+      custStore.put({
+        ...c,
+        firstDueDate: nextFirst,
+        nextDueDate: nextDue,
+      });
+    }
+  }
+
+  let verifiedSupplierNetPayable = 0;
+  for (const s of activeTargetSuppliers) {
+    const sum = computeSupplierLedger(s, activeTargetSupEntries);
+    if (sum.payable > 0) {
+      verifiedSupplierNetPayable += sum.payable;
+    }
+  }
+
+  const totalChanged =
+    customersAdded +
+    ledgerEntriesAdded +
+    ledgerEntriesUpdated +
+    suppliersAdded +
+    supplierEntriesAdded +
+    supplierEntriesUpdated;
+
+  if (totalChanged > 0) {
+    const nextSettings: AppSettings = {
+      ...curSettings,
+      entriesSinceLastBackup: (curSettings.entriesSinceLastBackup || 0) + totalChanged,
+      updatedAt: nowISO,
+      deletedAt: curSettings.deletedAt === undefined ? null : curSettings.deletedAt,
+    };
+    metaStore.put({ key: 'settings', value: nextSettings });
+  }
+
+  await txDone(tx);
+
+  return {
+    targetBusinessId: targetBizId,
+    targetBusinessName: targetBusiness.name,
+    customersAdded,
+    customersMatched,
+    ledgerEntriesAdded,
+    ledgerEntriesUpdated,
+    ledgerEntriesSkipped,
+    suppliersAdded,
+    suppliersMatched,
+    supplierEntriesAdded,
+    supplierEntriesUpdated,
+    supplierEntriesSkipped,
+    verifiedCustomerCount: activeTargetCustomers.length,
+    verifiedCustomerTotalDebit,
+    verifiedCustomerTotalCredit,
+    verifiedCustomerNetReceivable,
+    verifiedSupplierCount: activeTargetSuppliers.length,
+    verifiedSupplierNetPayable,
+  };
+}
+
 

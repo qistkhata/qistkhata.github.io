@@ -43,6 +43,7 @@ import {
   filterActiveRecords,
   getAllData,
   mergeAndSaveSyncSnapshot,
+  mergeReconciledDigiKhataImport,
   replaceAllData,
   requestPersistentStorage,
   resetAllLocalData,
@@ -108,6 +109,7 @@ import {
   downloadCsvFile,
   exportSnapshotToCsv,
 } from './utils/csv';
+import { type ParsedDigiKhataImport } from './utils/digikhataImport';
 import {
   type BillSummaryParams,
   addMonthsISO,
@@ -115,6 +117,7 @@ import {
   computeSupplierLedger,
   formatBytes,
   formatDateTime,
+  formatPKR,
   generateId,
   getTodayISO,
 } from './utils/formatters';
@@ -1376,6 +1379,23 @@ export default function App() {
     showToast(t.toasts.csvRestored);
   };
 
+  const handleImportDigiKhataJson = async (data: ParsedDigiKhataImport) => {
+    const result = await mergeReconciledDigiKhataImport(
+      data,
+      activeBusiness?.id ?? snapshot.settings.activeBusinessId
+    );
+    await reloadData();
+    showToast(
+      t.toasts.digiKhataImported(
+        result.targetBusinessName,
+        result.verifiedCustomerCount,
+        formatPKR(result.verifiedCustomerNetReceivable),
+        result.verifiedSupplierCount,
+        formatPKR(result.verifiedSupplierNetPayable)
+      )
+    );
+  };
+
   useEffect(() => {
     if (!loading) {
       dismissStartupSplash();
@@ -1853,6 +1873,7 @@ export default function App() {
               onSwitchGoogleAccount={handleSwitchGoogleAccount}
               onDisconnectGoogleAccount={handleDisconnectGoogleAccount}
               onImportCsvData={handleImportCsvData}
+              onImportDigiKhataJson={handleImportDigiKhataJson}
               onResetAllData={handleResetAllData}
               onShowToast={showToast}
             />
