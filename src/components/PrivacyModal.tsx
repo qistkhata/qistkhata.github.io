@@ -35,7 +35,7 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({ open, lang, onClose 
             <BackIcon className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 min-w-0">
-            <ShieldCheck className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+            <ShieldCheck className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
             <h2 className="text-base sm:text-lg font-extrabold text-[#0F1F1A] truncate">
               {tp.pageTitle}
             </h2>
@@ -45,9 +45,9 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({ open, lang, onClose 
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         <div className="max-w-2xl mx-auto px-4 py-5 pb-12 space-y-4">
-          <div className="rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 flex items-start gap-3">
-            <ShieldCheck className="w-6 h-6 text-[#0B6B4F] shrink-0 mt-0.5" />
-            <p className="text-sm font-semibold text-[#065F46] leading-relaxed">
+          <div className="rounded-2xl bg-[var(--theme-primary-soft)] border border-[var(--theme-primary-border)] p-4 flex items-start gap-3">
+            <ShieldCheck className="w-6 h-6 text-[var(--theme-primary)] shrink-0 mt-0.5" />
+            <p className="text-sm font-semibold text-[var(--theme-primary-text)] leading-relaxed">
               {tp.intro}
             </p>
           </div>
@@ -58,7 +58,7 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({ open, lang, onClose 
                 key={idx}
                 className="rounded-2xl bg-white border border-[#DDE5E1] p-4 flex items-start gap-3 shadow-2xs"
               >
-                <CheckCircle2 className="w-5 h-5 text-[#0B6B4F] shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-5 h-5 text-[var(--theme-primary)] shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <h3 className="text-sm sm:text-base font-bold text-[#0F1F1A]">
                     {pt.title}
@@ -74,7 +74,7 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({ open, lang, onClose 
           <button
             type="button"
             onClick={onClose}
-            className="w-full min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D]"
+            className="w-full min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)]"
           >
             {t.understood}
           </button>

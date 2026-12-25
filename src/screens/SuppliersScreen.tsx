@@ -137,13 +137,13 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
   return (
     <div className={`space-y-4 ${hasSuppliers ? 'pb-fab-safe' : 'pb-6'} lg:pb-12`}>
       {/* Top Summary Card (Total Payable + Purchases All-Time & This Month + PDF Export) */}
-      <div className="no-print rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+      <div className="no-print rounded-2xl bg-[var(--card-payable-bg)] border border-[var(--card-payable-border)] text-[var(--card-payable-fg)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#4A5D56]">{ts.totalPayableLabel}</p>
+            <p className="text-xs font-bold opacity-90">{ts.totalPayableLabel}</p>
             <p
-              className={`text-2xl sm:text-3xl font-bold font-num mt-1 ${
-                totals.totalPayable > 0 ? 'text-[#B45309]' : 'text-[#0B6B4F]'
+              className={`text-2xl sm:text-3xl font-extrabold font-num mt-1 ${
+                totals.totalPayable > 0 ? 'text-[var(--card-payable-fg)]' : 'text-[#1C5E36]'
               }`}
               dir="ltr"
             >
@@ -157,16 +157,16 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
                 type="button"
                 disabled={exportingPdf}
                 onClick={handleExportPdf}
-                className="min-h-[44px] px-3.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-white text-xs sm:text-sm font-bold text-[#0F1F1A] hover:bg-[#F7F9F8] inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-3.5 py-1.5 rounded-xl border border-[var(--card-payable-border)] bg-white text-xs sm:text-sm font-bold text-[var(--theme-text)] hover:bg-[var(--theme-bg)] inline-flex items-center gap-1.5"
               >
-                <FileText className="w-4 h-4 text-[#B45309] shrink-0" />
+                <FileText className="w-4 h-4 text-[var(--card-payable-fg)] shrink-0" />
                 <span>{exportingPdf ? t.customers.exportingPdf : ts.exportListPdfBtn}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onOpenAddSupplier()}
-                className="hidden sm:inline-flex min-h-[44px] px-4 py-1.5 rounded-xl bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D] items-center gap-1.5"
+                className="hidden sm:inline-flex min-h-[44px] px-4 py-1.5 rounded-xl bg-[var(--theme-primary)] text-white text-sm font-bold hover:bg-[var(--theme-primary-dark)] items-center gap-1.5"
               >
                 <Plus className="w-4 h-4 shrink-0" />
                 <span>{ts.addNewBtn}</span>
@@ -175,16 +175,16 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#EBF0EE]">
-          <div className="rounded-xl bg-[#FFFBEB] p-3">
-            <p className="text-xs text-[#92400E]">{ts.totalPurchasesMonthLabel}</p>
-            <p className="text-base sm:text-lg font-bold font-num text-[#B45309] mt-0.5 truncate" dir="ltr">
+        <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--card-payable-border)]/70">
+          <div className="rounded-xl bg-[var(--card-purchases-bg)] border border-[var(--card-purchases-border)] text-[var(--card-purchases-fg)] p-3">
+            <p className="text-xs font-bold opacity-90">{ts.totalPurchasesMonthLabel}</p>
+            <p className="text-base sm:text-lg font-extrabold font-num mt-0.5 truncate" dir="ltr">
               {formatPKR(totals.totalPurchasedThisMonth)}
             </p>
           </div>
-          <div className="rounded-xl bg-[#F7F9F8] p-3">
-            <p className="text-xs text-[#4A5D56]">{ts.totalPurchasesAllTimeLabel}</p>
-            <p className="text-base sm:text-lg font-bold font-num text-[#0F1F1A] mt-0.5 truncate" dir="ltr">
+          <div className="rounded-xl bg-white/85 border border-[var(--card-payable-border)]/70 p-3">
+            <p className="text-xs text-[var(--theme-text-muted)]">{ts.totalPurchasesAllTimeLabel}</p>
+            <p className="text-base sm:text-lg font-bold font-num text-[var(--theme-text)] mt-0.5 truncate" dir="ltr">
               {formatPKR(totals.totalPurchasedAllTime)}
             </p>
           </div>
@@ -192,7 +192,7 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
       </div>
 
       {/* Sticky Search & Filter Bar */}
-      <div className="no-print sticky top-[calc(54px+env(safe-area-inset-top,0px))] z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-[#F7F9F8]/95 backdrop-blur-sm border-b border-[#E5ECE9] space-y-2.5">
+      <div className="no-print sticky top-[calc(54px+env(safe-area-inset-top,0px))] z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-[var(--theme-bg)]/95 backdrop-blur-sm border-b border-[var(--theme-border)] space-y-2.5">
         <div className="relative">
           <Search className="w-5 h-5 text-[#4A5D56] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -200,7 +200,7 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={ts.searchPlaceholder}
-            className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white ps-11 pe-10 text-base focus:outline-none focus:border-[#0B6B4F]"
+            className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white ps-11 pe-10 text-base focus:outline-none focus:border-[var(--theme-primary)]"
           />
           {search && (
             <button
@@ -221,7 +221,7 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
               onClick={() => setFilter('all')}
               className={`min-h-[38px] px-3 py-1 rounded-xl text-xs font-bold border transition ${
                 filter === 'all'
-                  ? 'bg-[#0B6B4F] text-white border-[#0B6B4F]'
+                  ? 'bg-[var(--theme-primary)] text-white border-[var(--theme-primary)]'
                   : 'bg-white text-[#334155] border-[#CBD5E1]'
               }`}
             >
@@ -256,7 +256,7 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenAddSupplier(search.trim())}
-                className="min-h-[46px] px-5 rounded-xl bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D]"
+                className="min-h-[46px] px-5 rounded-xl bg-[var(--theme-primary)] text-white text-sm font-bold hover:bg-[var(--theme-primary-dark)]"
               >
                 {ts.addFromSearchBtn(search.trim())}
               </button>
@@ -264,7 +264,7 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenAddSupplier()}
-                className="min-h-[46px] px-5 rounded-xl bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D]"
+                className="min-h-[46px] px-5 rounded-xl bg-[var(--theme-primary)] text-white text-sm font-bold hover:bg-[var(--theme-primary-dark)]"
               >
                 {ts.addNewBtn}
               </button>
@@ -341,7 +341,7 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
         <button
           type="button"
           onClick={() => onOpenAddSupplier()}
-          className="no-print sm:hidden fixed end-4 bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] z-30 min-h-[52px] px-5 rounded-full bg-[#0B6B4F] text-white font-bold text-sm shadow-lg flex items-center gap-2 active:scale-[0.98] transition"
+          className="no-print sm:hidden fixed end-4 bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] z-30 min-h-[52px] px-5 rounded-full bg-[var(--theme-primary)] text-white font-bold text-sm shadow-lg flex items-center gap-2 active:scale-[0.98] transition"
         >
           <Plus className="w-5 h-5 shrink-0" />
           <span>{ts.addNewBtn}</span>

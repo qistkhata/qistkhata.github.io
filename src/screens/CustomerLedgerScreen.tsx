@@ -26,6 +26,7 @@ import {
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
 import {
+  type ActiveInstallmentPlan,
   type BillSummaryParams,
   type ComputedLedgerEntry,
   buildSmsUrl,
@@ -38,6 +39,7 @@ import {
   formatItemsSummary,
   formatPKR,
   getCustomerWhatsAppPhone,
+  isImportedLedgerEntry,
   toAsciiDigits,
   useLocalTodayISO,
 } from '../utils/formatters';
@@ -58,7 +60,8 @@ interface CustomerLedgerScreenProps {
   onUpdateCustomerPlan: (
     customer: Customer,
     monthlyInstallment: number | undefined,
-    nextDueDate: string | undefined
+    nextDueDate: string | undefined,
+    targetPlanId?: string
   ) => Promise<void>;
   onOpenGave: () => void;
   onOpenGot: () => void;
@@ -107,6 +110,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
   // Installment Plan / Set Due Date modal
   const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
   const [planMonthlyStr, setPlanMonthlyStr] = useState('');
   const [planDueDate, setPlanDueDate] = useState('');
   const [savingPlan, setSavingPlan] = useState(false);
@@ -118,10 +122,12 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
   const activePlan = useMemo(
     () =>
-      summary.receivable > 0 && customer.monthlyInstallment && customer.monthlyInstallment > 0
-        ? calculateBalancePlan(summary.receivable, customer.monthlyInstallment)
+      summary.receivable > 0 &&
+      summary.effectiveMonthlyInstallment &&
+      summary.effectiveMonthlyInstallment > 0
+        ? calculateBalancePlan(summary.receivable, summary.effectiveMonthlyInstallment)
         : null,
-    [summary.receivable, customer.monthlyInstallment]
+    [summary.receivable, summary.effectiveMonthlyInstallment]
   );
 
   // Build direct synchronous WhatsApp & SMS links (ALWAYS clickable, even when phone is empty!)
@@ -131,11 +137,17 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       phone: waPhone,
       customerName: customer.name,
       totalBalance: summary.receivable,
-      monthlyInstallment: customer.monthlyInstallment,
-      nextDueDate: summary.computedNextDueDate,
+      overdueAmount: summary.overdueAmount,
+      overdueSinceDate: summary.isOverdue ? summary.computedNextDueDate : undefined,
+      dueTodayAmount: summary.dueTodayAmount,
+      monthlyInstallment: summary.effectiveMonthlyInstallment,
+      nextDueDate: summary.nextFutureDueDate,
+      nextPaymentAmount: summary.nextFutureDueAmount,
+      activePlans: summary.activePlans,
       shopName: business.name,
       shopPhone: business.phone,
       isOverdue: summary.isOverdue,
+      todayISO: today,
     },
     lang
   );
@@ -173,13 +185,45 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
     setter((prev) => appendCalcKey(prev, key));
   };
 
-  const openPlanEditor = () => {
-    setPlanMonthlyStr(
-      customer.monthlyInstallment && customer.monthlyInstallment > 0
-        ? String(Math.round(customer.monthlyInstallment))
-        : ''
-    );
-    setPlanDueDate(summary.computedNextDueDate || customer.nextDueDate || '');
+  const getPlanTitle = (plan: ActiveInstallmentPlan): string => {
+    if (plan.isSavedPlan) return tl.savedPlanLabel;
+    if (plan.isUdhaar) {
+      return plan.label ? `${tl.udhaarLabel} — ${plan.label}` : tl.udhaarLabel;
+    }
+    return plan.label || (plan.saleDate ? formatDate(plan.saleDate, lang) : tl.monthlyPlanLabel);
+  };
+
+  const editingPlan = selectedPlanId
+    ? summary.activePlans.find((p) => p.id === selectedPlanId)
+    : summary.activePlans.length === 1
+      ? summary.activePlans[0]
+      : undefined;
+
+  const populatePlanFields = (plan: ActiveInstallmentPlan | undefined) => {
+    if (plan) {
+      setSelectedPlanId(plan.id);
+      setPlanMonthlyStr(
+        !plan.isUdhaar && plan.monthlyAmount > 0
+          ? String(Math.round(plan.monthlyAmount))
+          : ''
+      );
+      setPlanDueDate(plan.nextDueDate || '');
+    } else {
+      setSelectedPlanId(undefined);
+      setPlanMonthlyStr(
+        customer.monthlyInstallment && customer.monthlyInstallment > 0
+          ? String(Math.round(customer.monthlyInstallment))
+          : ''
+      );
+      setPlanDueDate(summary.computedNextDueDate || customer.nextDueDate || '');
+    }
+  };
+
+  const openPlanEditor = (planId?: string) => {
+    const targetPlan =
+      (planId ? summary.activePlans.find((p) => p.id === planId) : undefined) ||
+      (summary.activePlans.length > 0 ? summary.activePlans[0] : undefined);
+    populatePlanFields(targetPlan);
     setPlanModalOpen(true);
   };
 
@@ -187,11 +231,14 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
     e.preventDefault();
     setSavingPlan(true);
     try {
-      const monthlyVal = evalRupees(planMonthlyStr);
+      const monthlyVal = editingPlan?.isUdhaar
+        ? undefined
+        : evalRupees(planMonthlyStr);
       await onUpdateCustomerPlan(
         customer,
-        monthlyVal > 0 ? monthlyVal : undefined,
-        planDueDate.trim() || undefined
+        monthlyVal && monthlyVal > 0 ? monthlyVal : undefined,
+        planDueDate.trim() || undefined,
+        editingPlan?.id
       );
       setPlanModalOpen(false);
     } finally {
@@ -209,7 +256,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         shopAddress: business.address,
         customer: {
           ...customer,
-          nextDueDate: summary.computedNextDueDate,
+          nextDueDate: summary.nextFutureDueDate,
         },
         entriesAsc: summary.entriesAsc,
         totalBalance: summary.balance,
@@ -236,7 +283,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   };
 
   const handleEntryClick = (entry: ComputedLedgerEntry) => {
-    const planMonthly = customer.monthlyInstallment || entry.monthlyInstallmentSnapshot;
+    const planMonthly = summary.effectiveMonthlyInstallment;
 
     // Build a bill/receipt summary including Previous Balance, plan details, items, and shop info
     if (entry.type === 'gave_cash') {
@@ -255,7 +302,11 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         totalDueNow: entry.runningBalance,
         showPreviousBalanceBreakdown: entry.balanceBefore !== 0 || summary.salesCount > 1,
         monthlyInstallment: planMonthly,
-        nextDueDate: summary.computedNextDueDate,
+        remainingMonths: summary.remainingMonths,
+        lastInstallment: summary.lastInstallment,
+        nextDueDate: summary.nextFutureDueDate,
+        nextPaymentAmount: summary.nextFutureDueAmount,
+        activePlans: summary.activePlans,
         shopName: business.name,
         shopPhone: business.phone,
         shopAddress: business.address,
@@ -284,7 +335,11 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         totalDueNow: totalAfter,
         showPreviousBalanceBreakdown: entry.balanceBefore !== 0 || summary.salesCount > 1,
         monthlyInstallment: planMonthly,
-        nextDueDate: summary.computedNextDueDate,
+        remainingMonths: summary.remainingMonths,
+        lastInstallment: summary.lastInstallment,
+        nextDueDate: summary.nextFutureDueDate,
+        nextPaymentAmount: summary.nextFutureDueAmount,
+        activePlans: summary.activePlans,
         shopName: business.name,
         shopPhone: business.phone,
         shopAddress: business.address,
@@ -307,7 +362,11 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       totalDueNow: entry.runningBalance,
       showPreviousBalanceBreakdown: entry.balanceBefore !== 0 || summary.salesCount > 1,
       monthlyInstallment: planMonthly,
-      nextDueDate: summary.computedNextDueDate,
+      remainingMonths: summary.remainingMonths,
+      lastInstallment: summary.lastInstallment,
+      nextDueDate: summary.nextFutureDueDate,
+      nextPaymentAmount: summary.nextFutureDueAmount,
+      activePlans: summary.activePlans,
       shopName: business.name,
       shopPhone: business.phone,
       shopAddress: business.address,
@@ -437,24 +496,24 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         {/* Total Balance Display */}
         <div
           className={`px-4 py-4 flex items-center justify-between gap-3 ${
-            hasBalance ? 'bg-[#FEF2F2]' : 'bg-[#ECFDF5]'
+            hasBalance
+              ? 'bg-[var(--card-balance-bg)] text-[var(--card-balance-fg)]'
+              : 'bg-[var(--card-collection-bg)] text-[var(--card-collection-fg)]'
           }`}
         >
           <div>
-            <p className="text-xs font-semibold text-[#4A5D56]">
+            <p className="text-xs font-bold opacity-90">
               {tl.totalBalanceLabel}
             </p>
             <p
-              className={`text-2xl sm:text-3xl font-bold font-num mt-0.5 ${
-                hasBalance ? 'text-[#DC2626]' : 'text-[#0B6B4F]'
-              }`}
+              className="text-2xl sm:text-3xl font-extrabold font-num mt-0.5"
               dir="ltr"
             >
               {formatPKR(summary.receivable)}
             </p>
           </div>
           {!hasBalance && (
-            <span className="text-xs font-bold text-[#065F46]">{tl.settledBadge}</span>
+            <span className="text-xs font-bold text-[#1C5E36]">{tl.settledBadge}</span>
           )}
         </div>
 
@@ -465,69 +524,164 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
               <div>
                 <span className="text-[#4A5D56]">{tl.monthlyPlanLabel}: </span>
                 <strong className="font-num text-[#0F1F1A]" dir="ltr">
-                  {customer.monthlyInstallment && customer.monthlyInstallment > 0
-                    ? formatPKR(customer.monthlyInstallment)
+                  {summary.effectiveMonthlyInstallment && summary.effectiveMonthlyInstallment > 0
+                    ? formatPKR(summary.effectiveMonthlyInstallment)
                     : tl.noPlanSet}
                 </strong>
               </div>
-              <div>
-                <span className="text-[#4A5D56]">{tl.nextDueDateLabel}: </span>
-                <strong
-                  className={
-                    summary.isOverdue
-                      ? 'text-[#B91C1C]'
-                      : summary.isDueToday
-                        ? 'text-[#B45309]'
-                        : 'text-[#0F1F1A]'
-                  }
-                >
-                  {summary.computedNextDueDate
-                    ? formatDate(summary.computedNextDueDate, lang)
-                    : tl.noPlanSet}
-                </strong>
-              </div>
+              {summary.nextFutureDueDate ? (
+                <div>
+                  <span className="text-[#4A5D56]">{tl.nextDueDateLabel}: </span>
+                  <strong className="text-[#0F1F1A]">
+                    {formatDate(summary.nextFutureDueDate, lang)}
+                  </strong>
+                </div>
+              ) : !summary.isOverdue && !summary.isDueToday ? (
+                <div>
+                  <span className="text-[#4A5D56]">{tl.nextDueDateLabel}: </span>
+                  <strong className="text-[#0F1F1A]">{tl.noDueDateSet}</strong>
+                </div>
+              ) : null}
             </div>
 
             <button
               type="button"
-              onClick={openPlanEditor}
+              onClick={() => openPlanEditor()}
               className="min-h-[34px] px-2 text-xs font-bold text-[#0B6B4F] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
             >
               <Calendar className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {summary.computedNextDueDate || customer.monthlyInstallment
+                {summary.computedNextDueDate || summary.effectiveMonthlyInstallment
                   ? tl.editPlanLink
                   : tl.setDueDateBtn}
               </span>
             </button>
           </div>
 
-          {summary.isOverdue && (
+          {summary.isOverdue && summary.computedNextDueDate && (
             <p className="text-xs font-bold text-[#B91C1C]">
-              {tl.overdueDetail(summary.overdueDays, summary.missedInstallments)}
+              {tl.overdueSinceLine(
+                formatPKR(summary.overdueAmount),
+                formatDate(summary.computedNextDueDate, lang)
+              )}
+            </p>
+          )}
+          {summary.isDueToday && (
+            <p className="text-xs font-bold text-[#B45309]">
+              {tl.dueTodayAmountLine(formatPKR(summary.dueTodayAmount))}
             </p>
           )}
 
-          {activePlan && activePlan.months > 0 && (
-            <p className="text-[11px] font-semibold text-[#4A5D56] font-num">
-              {activePlan.months === 1
-                ? tl.combinedPlanSingle(
-                    formatPKR(activePlan.remaining),
-                    formatPKR(activePlan.lastInstallment)
-                  )
-                : activePlan.hasDifferentLast
-                  ? tl.combinedPlanWithLast(
+          {summary.activePlans.length > 0 ? (
+            <div className="pt-1.5 border-t border-[#EBF0EE] space-y-2">
+              {summary.activePlans.length > 1 && (
+                <p className="text-[11px] font-bold text-[#4A5D56]">
+                  {tl.activePlansHeading(summary.activePlans.length)}
+                </p>
+              )}
+              {summary.activePlans.map((plan) => {
+                const planTitle = getPlanTitle(plan);
+                return (
+                  <div
+                    key={plan.id}
+                    className="rounded-lg bg-[#F7F9F8] border border-[#EBF0EE] px-2.5 py-2 space-y-1 text-[11px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#0F1F1A] truncate">
+                        <bdi className="bidi-plain">{planTitle}</bdi>
+                        {!plan.isSavedPlan && (plan.label || plan.isUdhaar) && plan.saleDate ? (
+                          <span className="font-normal text-[#64748B]">
+                            {' '}
+                            · {formatDate(plan.saleDate, lang)}
+                          </span>
+                        ) : null}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-bold font-num text-[#DC2626]" dir="ltr">
+                          {formatPKR(plan.remainingAmount)}
+                        </span>
+                        {summary.activePlans.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => openPlanEditor(plan.id)}
+                            className="text-[11px] font-bold text-[#0B6B4F] hover:underline inline-flex items-center gap-0.5"
+                          >
+                            <Pencil className="w-3 h-3 shrink-0" />
+                            <span>{tl.editPlanLink}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[#4A5D56]">
+                      {plan.isUdhaar ? (
+                        <span>{tl.udhaarSingleLabel}</span>
+                      ) : (
+                        <span>
+                          {tl.monthlyPlanLabel}:{' '}
+                          <strong className="font-num text-[#0F1F1A]" dir="ltr">
+                            {formatPKR(plan.monthlyAmount)}
+                          </strong>
+                          {' · '}
+                          {tl.planMonthsLeft(plan.monthsLeft)}
+                        </span>
+                      )}
+                      {plan.nextFutureDueDate && (
+                        <span>
+                          {tl.nextDueDateLabel}:{' '}
+                          <strong className="text-[#0F1F1A]">
+                            {formatDate(plan.nextFutureDueDate, lang)}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+                    {plan.overdueAmount > 0 && plan.overdueSinceDate && (
+                      <p className="font-bold text-[#B91C1C]">
+                        {tl.overdueSinceLine(
+                          formatPKR(plan.overdueAmount),
+                          formatDate(plan.overdueSinceDate, lang)
+                        )}
+                      </p>
+                    )}
+                    {plan.dueTodayAmount > 0 && (
+                      <p className="font-bold text-[#B45309]">
+                        {tl.dueTodayAmountLine(formatPKR(plan.dueTodayAmount))}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+              {summary.unplannedDebt > 0 && (
+                <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-[#4A5D56]">
+                  <span>{tl.unplannedDebtLabel}</span>
+                  <strong className="font-num text-[#0F1F1A]" dir="ltr">
+                    {formatPKR(summary.unplannedDebt)}
+                  </strong>
+                </div>
+              )}
+            </div>
+          ) : (
+            activePlan &&
+            activePlan.months > 0 && (
+              <p className="text-[11px] font-semibold text-[#4A5D56] font-num">
+                {activePlan.months === 1
+                  ? tl.combinedPlanSingle(
                       formatPKR(activePlan.remaining),
-                      activePlan.months,
-                      formatPKR(activePlan.regularAmount),
                       formatPKR(activePlan.lastInstallment)
                     )
-                  : tl.combinedPlanEven(
-                      formatPKR(activePlan.remaining),
-                      activePlan.months,
-                      formatPKR(activePlan.regularAmount)
-                    )}
-            </p>
+                  : activePlan.hasDifferentLast
+                    ? tl.combinedPlanWithLast(
+                        formatPKR(activePlan.remaining),
+                        activePlan.months,
+                        formatPKR(activePlan.regularAmount),
+                        formatPKR(activePlan.lastInstallment)
+                      )
+                    : tl.combinedPlanEven(
+                        formatPKR(activePlan.remaining),
+                        activePlan.months,
+                        formatPKR(activePlan.regularAmount)
+                      )}
+              </p>
+            )
           )}
         </div>
 
@@ -626,7 +780,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             const typeTitle = isCash
               ? tl.entryGaveCash
               : isGaveInst
-                ? tl.entryGaveInstallment
+                ? entry.isUdhaar
+                  ? tl.entryGaveUdhaar
+                  : tl.entryGaveInstallment
                 : entry.isAdvance
                   ? tl.entryAdvance
                   : tl.entryGot;
@@ -649,10 +805,17 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                   onClick={() => setDetailsEntry(entry)}
                   className="flex-1 min-w-0 text-start"
                 >
-                  {/* Line 1: Entry type shown ONCE */}
-                  <p className="text-sm font-bold text-[#0F1F1A] leading-snug">
-                    {typeTitle}
-                  </p>
+                  {/* Line 1: Entry type shown ONCE (+ small grey Imported badge when imported) */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="text-sm font-bold text-[#0F1F1A] leading-snug">
+                      {typeTitle}
+                    </p>
+                    {isImportedLedgerEntry(entry) && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#CBD5E1] text-[10px] font-semibold text-[#475569] leading-none">
+                        {tl.importedBadge}
+                      </span>
+                    )}
+                  </div>
 
                   {/* Items summary (first item + "+2 more") */}
                   {itemsSummary && (
@@ -809,18 +972,31 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             )}
           </div>
           <div className="text-end text-xs space-y-1">
-            {customer.monthlyInstallment && customer.monthlyInstallment > 0 && (
+            {summary.effectiveMonthlyInstallment && summary.effectiveMonthlyInstallment > 0 && (
               <p>
                 {tl.monthlyPlanLabel}:{' '}
                 <strong className="font-num" dir="ltr">
-                  {formatPKR(customer.monthlyInstallment)}
+                  {formatPKR(summary.effectiveMonthlyInstallment)}
                 </strong>
               </p>
             )}
-            {summary.computedNextDueDate && (
+            {summary.isOverdue && summary.computedNextDueDate && (
+              <p className="font-bold text-[#B91C1C]">
+                {tl.overdueSinceLine(
+                  formatPKR(summary.overdueAmount),
+                  formatDate(summary.computedNextDueDate, lang)
+                )}
+              </p>
+            )}
+            {summary.isDueToday && (
+              <p className="font-bold text-[#B45309]">
+                {tl.dueTodayAmountLine(formatPKR(summary.dueTodayAmount))}
+              </p>
+            )}
+            {summary.nextFutureDueDate && (
               <p>
                 {tl.nextDueDateLabel}:{' '}
-                <strong>{formatDate(summary.computedNextDueDate, lang)}</strong>
+                <strong>{formatDate(summary.nextFutureDueDate, lang)}</strong>
               </p>
             )}
           </div>
@@ -917,17 +1093,48 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
             <form noValidate onSubmit={handleSavePlan} className="flex-1 min-h-0 flex flex-col overflow-hidden">
               <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3 space-y-3">
-                <CalcAmountBox
-                  variant="compact"
-                  accent="green"
-                  label={tl.planMonthlyInputLabel}
-                  rawValue={planMonthlyStr}
-                  active={true}
-                  placeholder="500"
-                  onFocusField={() => {}}
-                  onClearField={() => setPlanMonthlyStr('')}
-                  clearAriaLabel={t.gaveSheet.clearAmountAria}
-                />
+                {summary.activePlans.length > 1 && (
+                  <div>
+                    <label className="block text-xs font-bold text-[#4A5D56] mb-1">
+                      {tl.planSelectLabel}
+                    </label>
+                    <select
+                      value={editingPlan?.id || ''}
+                      onChange={(e) => {
+                        const nextPlan = summary.activePlans.find(
+                          (p) => p.id === e.target.value
+                        );
+                        populatePlanFields(nextPlan);
+                      }}
+                      className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm font-semibold text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
+                    >
+                      {summary.activePlans.map((plan) => (
+                        <option key={plan.id} value={plan.id}>
+                          {getPlanTitle(plan)}
+                          {!plan.isSavedPlan && plan.saleDate
+                            ? ` (${formatDate(plan.saleDate, lang)})`
+                            : ''}
+                          {' — '}
+                          {formatPKR(plan.remainingAmount)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {!editingPlan?.isUdhaar && (
+                  <CalcAmountBox
+                    variant="compact"
+                    accent="green"
+                    label={tl.planMonthlyInputLabel}
+                    rawValue={planMonthlyStr}
+                    active={true}
+                    placeholder="500"
+                    onFocusField={() => {}}
+                    onClearField={() => setPlanMonthlyStr('')}
+                    clearAriaLabel={t.gaveSheet.clearAmountAria}
+                  />
+                )}
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -949,7 +1156,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                     dir="ltr"
                     value={planDueDate}
                     onChange={(e) => setPlanDueDate(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num focus:outline-none focus:border-[#0B6B4F]"
+                    className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num focus:outline-none focus:border-[var(--theme-primary)]"
                   />
                 </div>
               </div>
@@ -971,14 +1178,19 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                 </button>
               </div>
 
-              <DigiCalculatorKeypad
-                accent="green"
-                compact
-                activeRawValue={planMonthlyStr}
-                onKeyPress={(k) => applyCalcKeyToSetter(setPlanMonthlyStr, k)}
-                onRecallMemory={(valStr) => setPlanMonthlyStr(valStr)}
-                backspaceAriaLabel={t.pin.backspaceLabel}
-              />
+              {!editingPlan?.isUdhaar && (
+                <DigiCalculatorKeypad
+                  accent="green"
+                  compact
+                  desktopCompact
+                  hideKeypadLabel={t.calculator.hideKeypadBtn}
+                  showKeypadLabel={t.calculator.showKeypadBtn}
+                  activeRawValue={planMonthlyStr}
+                  onKeyPress={(k) => applyCalcKeyToSetter(setPlanMonthlyStr, k)}
+                  onRecallMemory={(valStr) => setPlanMonthlyStr(valStr)}
+                  backspaceAriaLabel={t.pin.backspaceLabel}
+                />
+              )}
             </form>
           </div>
         </div>
@@ -1028,7 +1240,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                       dir="auto"
                       value={editNote}
                       onChange={(e) => setEditNote(e.target.value)}
-                      className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-base focus:outline-none focus:border-[#0B6B4F]"
+                      className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-base focus:outline-none focus:border-[var(--theme-primary)]"
                     />
                   </div>
 
@@ -1043,7 +1255,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                       onChange={(e) => {
                         if (e.target.value) setEditDate(e.target.value);
                       }}
-                      className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num focus:outline-none focus:border-[#0B6B4F]"
+                      className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num focus:outline-none focus:border-[var(--theme-primary)]"
                     />
                   </div>
                 </div>
@@ -1079,6 +1291,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
               <DigiCalculatorKeypad
                 accent={editingEntry.type === 'got' ? 'green' : 'red'}
                 compact
+                desktopCompact
+                hideKeypadLabel={t.calculator.hideKeypadBtn}
+                showKeypadLabel={t.calculator.showKeypadBtn}
                 activeRawValue={editAmountStr}
                 onKeyPress={(k) => {
                   if (editError) setEditError('');

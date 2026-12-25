@@ -123,7 +123,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
                 if (error) setError('');
               }}
               placeholder={ts.namePlaceholder}
-              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[var(--theme-primary)]"
             />
           </div>
 
@@ -137,7 +137,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder={ts.phonePlaceholder}
-              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[var(--theme-primary)]"
             />
           </div>
 
@@ -150,7 +150,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder={ts.addressPlaceholder}
-              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[var(--theme-primary)]"
             />
           </div>
 
@@ -163,7 +163,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={ts.notesPlaceholder}
-              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[var(--theme-primary)]"
             />
           </div>
 
@@ -177,7 +177,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 min-h-[50px] rounded-xl bg-[#0B6B4F] text-white font-bold text-base hover:bg-[#08543D] disabled:opacity-60"
+              className="flex-1 min-h-[50px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-base hover:bg-[var(--theme-primary-dark)] disabled:opacity-60"
             >
               {saving ? t.saving : t.save}
             </button>

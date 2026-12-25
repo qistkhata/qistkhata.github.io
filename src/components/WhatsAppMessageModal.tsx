@@ -75,7 +75,7 @@ export const WhatsAppMessageModal: React.FC<WhatsAppMessageModalProps> = ({
         </div>
 
         {!reminder.phone && (
-          <p className="text-xs text-[#0B6B4F]">{t.whatsappModal.noPhonePickInWhatsApp}</p>
+          <p className="text-xs text-[var(--theme-primary)]">{t.whatsappModal.noPhonePickInWhatsApp}</p>
         )}
 
         <div className="space-y-1.5">
@@ -92,7 +92,7 @@ export const WhatsAppMessageModal: React.FC<WhatsAppMessageModalProps> = ({
                   onClick={() => handleChangeMsgLang(opt.code)}
                   className={`min-h-[42px] px-2 rounded-xl border text-xs font-bold transition whitespace-nowrap ${
                     active
-                      ? 'bg-[#0B6B4F] text-white border-[#0B6B4F]'
+                      ? 'bg-[var(--theme-primary)] text-white border-[var(--theme-primary)]'
                       : 'bg-white text-[#0F1F1A] border-[#CBD5E1] hover:bg-[#F7F9F8]'
                   }`}
                 >
@@ -112,7 +112,7 @@ export const WhatsAppMessageModal: React.FC<WhatsAppMessageModalProps> = ({
             dir={getLanguageDir(messageLang)}
             value={messageText}
             onChange={(e) => setMessageText(e.target.value)}
-            className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-base text-[#0F1F1A] leading-relaxed focus:outline-none focus:border-[#0B6B4F]"
+            className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-base text-[#0F1F1A] leading-relaxed focus:outline-none focus:border-[var(--theme-primary)]"
           />
         </div>
 
@@ -122,7 +122,7 @@ export const WhatsAppMessageModal: React.FC<WhatsAppMessageModalProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={onClose}
-            className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+            className="flex-1 min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-2"
           >
             <MessageCircle className="w-4 h-4" />
             <span>{t.whatsappModal.openWhatsAppBtn}</span>

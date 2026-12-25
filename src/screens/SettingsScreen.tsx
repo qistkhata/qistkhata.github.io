@@ -1,13 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
+  Calendar,
   ChevronDown,
   CloudDownload,
   CloudUpload,
   Edit3,
   FileJson,
   FileSpreadsheet,
+  FileText,
   Globe,
   KeyRound,
   Lock,
@@ -29,6 +31,8 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { PrivacyModal } from '../components/PrivacyModal';
+import { DigiKhataPdfPreviewScreen } from './DigiKhataPdfPreviewScreen';
+import { SetInstallmentPlansScreen } from './SetInstallmentPlansScreen';
 import { isGoogleClientConfigured } from '../config';
 import { usePWAInstall } from '../hooks/usePWA';
 import { getTranslations } from '../i18n/translations';
@@ -37,6 +41,7 @@ import type {
   AppDataSnapshot,
   AppSettings,
   Business,
+  Customer,
   Language,
   UrduFontStyle,
 } from '../types/models';
@@ -54,12 +59,24 @@ import {
   parseReconciledDigiKhataJson,
   resolveDigiKhataTargetBusiness,
 } from '../utils/digikhataImport';
-import { formatDateTime, formatPKR, getTodayISO } from '../utils/formatters';
+import {
+  computeCustomerLedger,
+  formatDateTime,
+  formatPKR,
+  getTodayISO,
+} from '../utils/formatters';
 import { readFileAsText, supportsFilePicker } from '../utils/platform';
 import {
   loadThermalPrinterOptionEnabled,
   saveThermalPrinterOptionEnabled,
 } from '../utils/thermalPrinter';
+import {
+  type AppTheme,
+  THEME_OPTIONS,
+  applyTheme,
+  loadSavedTheme,
+  saveTheme,
+} from '../utils/theme';
 
 interface SettingsScreenProps {
   lang: Language;
@@ -81,6 +98,12 @@ interface SettingsScreenProps {
   onDisconnectGoogleAccount: () => Promise<void>;
   onImportCsvData: (data: ParsedCsvBackup) => Promise<void>;
   onImportDigiKhataJson: (data: ParsedDigiKhataImport) => Promise<void>;
+  onSaveCustomerSavedPlan: (
+    customer: Customer,
+    monthlyAmount: number,
+    firstDueDate: string
+  ) => Promise<void>;
+  onRefreshData?: () => Promise<void>;
   onResetAllData: () => Promise<void>;
   onShowToast: (msg: string, isError?: boolean) => void;
 }
@@ -115,6 +138,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onDisconnectGoogleAccount,
   onImportCsvData,
   onImportDigiKhataJson,
+  onSaveCustomerSavedPlan,
+  onRefreshData,
   onResetAllData,
   onShowToast,
 }) => {
@@ -147,10 +172,42 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [pendingDigiKhataImport, setPendingDigiKhataImport] =
     useState<ParsedDigiKhataImport | null>(null);
   const [importingDigiKhata, setImportingDigiKhata] = useState(false);
+  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
+  const [plansScreenOpen, setPlansScreenOpen] = useState(false);
+
+  const activeBizCustomers = useMemo(() => {
+    const bizId = activeBusiness?.id;
+    if (!bizId) return [];
+    return snapshot.customers.filter((c) => c.businessId === bizId && !c.deletedAt);
+  }, [activeBusiness?.id, snapshot.customers]);
+
+  const activeBizEntries = useMemo(() => {
+    const bizId = activeBusiness?.id;
+    if (!bizId) return [];
+    return snapshot.ledgerEntries.filter((e) => e.businessId === bizId && !e.deletedAt);
+  }, [activeBusiness?.id, snapshot.ledgerEntries]);
+
+  const pdfPreviewCustomers = useMemo(() => {
+    if (!activeBusiness?.id) return [];
+    return activeBizCustomers
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        currentBalance: computeCustomerLedger(c, activeBizEntries).balance,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [activeBusiness?.id, activeBizCustomers, activeBizEntries]);
 
   const [thermalOptionEnabled, setThermalOptionEnabled] = useState<boolean>(() =>
     loadThermalPrinterOptionEnabled()
   );
+  const [colorTheme, setColorTheme] = useState<AppTheme>(() => loadSavedTheme());
+
+  const handleSelectColorTheme = (nextTheme: AppTheme) => {
+    setColorTheme(nextTheme);
+    saveTheme(nextTheme);
+    applyTheme(nextTheme);
+  };
 
   const [openSections, setOpenSections] = useState<Record<SettingsSectionKey, boolean>>(
     () => ({ ...rememberedOpenSections })
@@ -396,7 +453,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9F8] transition"
         >
           <span className="flex items-center gap-2.5 min-w-0">
-            <CloudUpload className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+            <CloudUpload className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
             <span className="text-base font-bold text-[#0F1F1A] truncate">
               {ts.sectionBackup}
             </span>
@@ -414,7 +471,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <CloudUpload className="w-5 h-5 text-[#0B6B4F]" />
+                  <CloudUpload className="w-5 h-5 text-[var(--theme-primary)]" />
                   <h2 className="text-base font-bold text-[#0F1F1A]">{ts.driveTitle}</h2>
                 </div>
                 {hasConnectedGoogleAccount && clientConfigured && (
@@ -436,7 +493,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <div
                 className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${
                   settings.googleAccountEmail || settings.googleAccountName
-                    ? 'border-[#A7F3D0] bg-[#ECFDF5]/70'
+                    ? 'border-[var(--theme-primary-border)] bg-[var(--theme-primary-soft)]/70'
                     : 'border-[#DDE5E1] bg-[#F7F9F8]'
                 }`}
               >
@@ -444,7 +501,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <UserCheck
                     className={`w-4 h-4 shrink-0 ${
                       settings.googleAccountEmail || settings.googleAccountName
-                        ? 'text-[#0B6B4F]'
+                        ? 'text-[var(--theme-primary)]'
                         : 'text-[#64748B]'
                     }`}
                   />
@@ -460,7 +517,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           </p>
                         )}
                         {settings.googleAccountEmail && (
-                          <p className="text-xs font-semibold text-[#0B6B4F] truncate" dir="ltr">
+                          <p className="text-xs font-semibold text-[var(--theme-primary)] truncate" dir="ltr">
                             {settings.googleAccountEmail}
                           </p>
                         )}
@@ -480,7 +537,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     onClick={onSwitchGoogleAccount}
                     className="min-h-[36px] px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-bold text-[#0F1F1A] hover:bg-[#F7F9F8] inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
                   >
-                    <RefreshCw className="w-3.5 h-3.5 text-[#0B6B4F] shrink-0" />
+                    <RefreshCw className="w-3.5 h-3.5 text-[var(--theme-primary)] shrink-0" />
                     <span>{ts.switchAccountBtn}</span>
                   </button>
                 )}
@@ -512,7 +569,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[#4A5D56]">{ts.syncStatusLabel}</span>
                   {backupBusy ? (
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B6B4F]">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--theme-primary)]">
                       <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
                       <span>{t.dashboard.backupRunning}</span>
                     </span>
@@ -529,7 +586,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <span>{t.dashboard.syncStatusOffline}</span>
                     </span>
                   ) : (
-                    <span className="font-semibold text-[#0B6B4F] text-end">
+                    <span className="font-semibold text-[var(--theme-primary)] text-end">
                       {settings.lastBackupAt
                         ? t.dashboard.syncStatusSynced
                         : ts.syncStatusReady}
@@ -550,7 +607,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[#4A5D56]">{ts.persistentStorageLabel}</span>
-                  <span className="font-semibold text-[#0B6B4F] text-end">
+                  <span className="font-semibold text-[var(--theme-primary)] text-end">
                     {storagePersisted === true
                       ? ts.storageGranted
                       : storagePersisted === false
@@ -575,7 +632,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   type="button"
                   disabled={backupBusy || !clientConfigured}
                   onClick={onBackupNow}
-                  className="min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {backupBusy ? (
                     <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
@@ -591,7 +648,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onClick={onOpenDriveRestore}
                   className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] font-bold text-sm hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <CloudDownload className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                  <CloudDownload className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
                   <span>{ts.restoreDriveBtn}</span>
                 </button>
               </div>
@@ -604,7 +661,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onChange={(e) =>
                     onSaveSettings({ ...settings, remindEvery20Entries: e.target.checked })
                   }
-                  className="w-5 h-5 accent-[#0B6B4F] shrink-0"
+                  className="w-5 h-5 accent-[var(--theme-primary)] shrink-0"
+                />
+              </label>
+
+              <label className="flex items-start justify-between gap-3 pt-2 border-t border-[#EBF0EE] cursor-pointer">
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-medium text-[#0F1F1A]">
+                    {ts.autoSyncLabel}
+                  </span>
+                  <span className="block text-xs text-[#5B6B65] leading-5">
+                    {ts.autoSyncDesc}
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(settings.autoSyncEnabled)}
+                  onChange={(e) =>
+                    onSaveSettings({ ...settings, autoSyncEnabled: e.target.checked })
+                  }
+                  className="w-5 h-5 mt-0.5 accent-[var(--theme-primary)] shrink-0"
                 />
               </label>
             </section>
@@ -612,7 +688,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {/* Backup Encryption Password */}
             <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <KeyRound className="w-5 h-5 text-[#0B6B4F]" />
+                <KeyRound className="w-5 h-5 text-[var(--theme-primary)]" />
                 <h2 className="text-base font-bold text-[#0F1F1A]">{ts.encryptionTitle}</h2>
               </div>
 
@@ -623,7 +699,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
               {settings.backupPasswordEnabled ? (
                 <div className="space-y-3">
-                  <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 text-sm font-semibold text-[#065F46] flex items-center gap-2">
+                  <div className="rounded-xl bg-[var(--theme-primary-soft)] border border-[var(--theme-primary-border)] p-3 text-sm font-semibold text-[var(--theme-primary-text)] flex items-center gap-2">
                     <ShieldCheck className="w-5 h-5 shrink-0" />
                     <span>{ts.encryptionActive}</span>
                   </div>
@@ -653,7 +729,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   />
                   <button
                     type="submit"
-                    className="w-full min-h-[46px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D]"
+                    className="w-full min-h-[46px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)]"
                   >
                     {ts.savePasswordBtn}
                   </button>
@@ -664,17 +740,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {/* Excel CSV Backup */}
             <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-[#0B6B4F]" />
+                <FileSpreadsheet className="w-5 h-5 text-[var(--theme-primary)]" />
                 <h2 className="text-base font-bold text-[#0F1F1A]">{ts.csvTitle}</h2>
               </div>
               <p className="text-xs text-[#4A5D56] leading-6">{ts.csvDesc}</p>
-              <p className="text-xs text-[#0B6B4F] leading-5">{ts.exportCsvShareHint}</p>
+              <p className="text-xs text-[var(--theme-primary)] leading-5">{ts.exportCsvShareHint}</p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+                  className="min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-2"
                 >
                   <FileSpreadsheet className="w-4 h-4 shrink-0" />
                   <span>{ts.exportCsvBtn}</span>
@@ -684,7 +760,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <button
                     type="button"
                     onClick={handleShareCsv}
-                    className="min-h-[48px] rounded-xl border border-[#0B6B4F] bg-[#E8F5EF] text-[#0B6B4F] font-bold text-sm hover:bg-[#D4EDE2] inline-flex items-center justify-center gap-2"
+                    className="min-h-[48px] rounded-xl border border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] font-bold text-sm hover:bg-[var(--theme-primary-border)]/50 inline-flex items-center justify-center gap-2"
                   >
                     <Share2 className="w-4 h-4 shrink-0" />
                     <span>{ts.shareCsvBtn}</span>
@@ -698,7 +774,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       onClick={() => csvInputRef.current?.click()}
                       className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] font-bold text-sm hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-2"
                     >
-                      <Upload className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                      <Upload className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
                       <span>{ts.importCsvBtn}</span>
                     </button>
                     <input
@@ -716,7 +792,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {/* Safe One-Time Reconciled DigiKhata JSON Merge */}
             <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center gap-2">
-                <FileJson className="w-5 h-5 text-[#0B6B4F]" />
+                <FileJson className="w-5 h-5 text-[var(--theme-primary)]" />
                 <h2 className="text-base font-bold text-[#0F1F1A]">{ts.digiKhataTitle}</h2>
               </div>
               <p className="text-xs text-[#4A5D56] leading-6">{ts.digiKhataDesc}</p>
@@ -727,7 +803,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => digiKhataInputRef.current?.click()}
-                      className="min-h-[48px] rounded-xl border border-[#0B6B4F] bg-[#E8F5EF] text-[#0B6B4F] font-bold text-sm hover:bg-[#D4EDE2] inline-flex items-center justify-center gap-2"
+                      className="min-h-[48px] rounded-xl border border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] font-bold text-sm hover:bg-[var(--theme-primary-border)]/50 inline-flex items-center justify-center gap-2"
                     >
                       <Upload className="w-4 h-4 shrink-0" />
                       <span>{ts.digiKhataPickFileBtn}</span>
@@ -750,10 +826,36 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   }}
                   className="min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] font-bold text-sm hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-2"
                 >
-                  <FileJson className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                  <FileJson className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
                   <span>{ts.digiKhataPasteBtn}</span>
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setPdfPreviewOpen(true)}
+                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F1F1A] font-bold text-sm hover:bg-[#F1F5F9] inline-flex items-center justify-center gap-2"
+              >
+                <FileText className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
+                <span>
+                  {lang === 'ur'
+                    ? 'DigiKhata PDF سے درآمد (صرف پیش نظارہ)'
+                    : 'Import from DigiKhata PDF (preview only)'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPlansScreenOpen(true)}
+                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F1F1A] font-bold text-sm hover:bg-[#F1F5F9] inline-flex items-center justify-center gap-2"
+              >
+                <Calendar className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
+                <span>
+                  {lang === 'ur'
+                    ? 'قسط کے منصوبے مقرر کریں'
+                    : 'Set installment plans'}
+                </span>
+              </button>
             </section>
           </div>
         )}
@@ -768,7 +870,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9F8] transition"
         >
           <span className="flex items-center gap-2.5 min-w-0">
-            <Lock className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+            <Lock className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
             <span className="text-base font-bold text-[#0F1F1A] truncate">
               {ts.sectionSecurity}
             </span>
@@ -784,14 +886,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div className="border-t border-[#EBF0EE] bg-[#F7F9F8]/60 p-3.5 sm:p-4">
             <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <Lock className="w-5 h-5 text-[#0B6B4F]" />
+                <Lock className="w-5 h-5 text-[var(--theme-primary)]" />
                 <h2 className="text-base font-bold text-[#0F1F1A]">{ts.pinTitle}</h2>
               </div>
               <p className="text-xs text-[#4A5D56]">{ts.pinDesc}</p>
 
               {settings.pinEnabled ? (
                 <div className="space-y-3">
-                  <p className="text-sm font-semibold text-[#0B6B4F]">{ts.pinActiveText}</p>
+                  <p className="text-sm font-semibold text-[var(--theme-primary)]">{ts.pinActiveText}</p>
                   <button
                     type="button"
                     onClick={handleDisablePin}
@@ -828,7 +930,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </div>
                   <button
                     type="submit"
-                    className="w-full min-h-[46px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D]"
+                    className="w-full min-h-[46px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)]"
                   >
                     {ts.enablePinBtn}
                   </button>
@@ -848,7 +950,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9F8] transition"
         >
           <span className="flex items-center gap-2.5 min-w-0">
-            <SlidersHorizontal className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+            <SlidersHorizontal className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
             <span className="text-base font-bold text-[#0F1F1A] truncate">
               {ts.sectionApp}
             </span>
@@ -866,13 +968,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-[#0B6B4F]" />
+                  <Building2 className="w-5 h-5 text-[var(--theme-primary)]" />
                   <h2 className="text-base font-bold text-[#0F1F1A]">{tb.manageTitle}</h2>
                 </div>
                 <button
                   type="button"
                   onClick={onAddBusiness}
-                  className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-[#0B6B4F] text-white text-xs sm:text-sm font-bold hover:bg-[#08543D] inline-flex items-center gap-1.5"
+                  className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-[var(--theme-primary)] text-white text-xs sm:text-sm font-bold hover:bg-[var(--theme-primary-dark)] inline-flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
                   <span>{tb.addNewBusinessBtn}</span>
@@ -892,7 +994,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <div
                       key={biz.id}
                       className={`p-3.5 flex flex-wrap items-center justify-between gap-3 ${
-                        isActive ? 'bg-[#ECFDF5]/60' : 'bg-white'
+                        isActive ? 'bg-[var(--theme-primary-soft)]/60' : 'bg-white'
                       }`}
                     >
                       <button
@@ -905,7 +1007,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             <bdi className="bidi-plain">{biz.name}</bdi>
                           </span>
                           {isActive && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0B6B4F]/10 text-xs font-bold text-[#0B6B4F] whitespace-nowrap shrink-0">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--theme-primary)]/10 text-xs font-bold text-[var(--theme-primary)] whitespace-nowrap shrink-0">
                               {tb.activeBadge}
                             </span>
                           )}
@@ -947,21 +1049,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
             </section>
 
-            {/* Dedicated Language & Urdu Font Card */}
-            <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-4">
+            {/* Dedicated Language, Urdu Font & Color Theme Card */}
+            <section className="rounded-2xl bg-white border border-[var(--theme-border)] p-4 sm:p-5 space-y-4">
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <Globe className="w-5 h-5 text-[#0B6B4F]" />
-                  <h2 className="text-base font-bold text-[#0F1F1A]">{ts.languageTitle}</h2>
+                  <Globe className="w-5 h-5 text-[var(--theme-primary)]" />
+                  <h2 className="text-base font-bold text-[var(--theme-text)]">{ts.languageTitle}</h2>
                 </div>
-                <p className="text-xs text-[#4A5D56] leading-6">{ts.languageDesc}</p>
+                <p className="text-xs text-[var(--theme-text-muted)] leading-6">{ts.languageDesc}</p>
                 <LanguageSwitcher value={lang} onChange={onChangeLanguage} variant="full" />
               </div>
 
-              <div className="pt-4 border-t border-[#EBF0EE] space-y-2.5">
+              <div className="pt-4 border-t border-[var(--theme-divider)] space-y-2.5">
                 <div>
-                  <h3 className="text-sm font-bold text-[#0F1F1A]">{ts.urduFontTitle}</h3>
-                  <p className="text-xs text-[#4A5D56] mt-0.5 leading-relaxed">
+                  <h3 className="text-sm font-bold text-[var(--theme-text)]">{ts.urduFontTitle}</h3>
+                  <p className="text-xs text-[var(--theme-text-muted)] mt-0.5 leading-relaxed">
                     {ts.urduFontDesc}
                   </p>
                 </div>
@@ -981,8 +1083,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         aria-pressed={active}
                         className={`min-h-[48px] px-3 py-2 rounded-xl border text-sm font-bold transition text-center leading-snug ${
                           active
-                            ? 'bg-[#0B6B4F] text-white border-[#0B6B4F]'
-                            : 'bg-white text-[#0F1F1A] border-[#CBD5E1] hover:bg-[#F7F9F8]'
+                            ? 'bg-[var(--theme-primary)] text-white border-[var(--theme-primary)]'
+                            : 'bg-white text-[var(--theme-text)] border-[#CBD5E1] hover:bg-[var(--theme-bg)]'
                         }`}
                       >
                         {label}
@@ -991,12 +1093,63 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   })}
                 </div>
               </div>
+
+              <div className="pt-4 border-t border-[var(--theme-divider)] space-y-2.5">
+                <div>
+                  <h3 className="text-sm font-bold text-[var(--theme-text)]">{ts.colorThemeTitle}</h3>
+                  <p className="text-xs text-[var(--theme-text-muted)] mt-0.5 leading-relaxed">
+                    {ts.colorThemeDesc}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {THEME_OPTIONS.map((opt) => {
+                    const active = colorTheme === opt.id;
+                    const label =
+                      opt.id === 'multicolor'
+                        ? ts.themeMulticolor
+                        : opt.id === 'calm_blue'
+                          ? ts.themeCalmBlue
+                          : ts.themeSoftGreen;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSelectColorTheme(opt.id)}
+                        aria-pressed={active}
+                        className={`min-h-[56px] px-3 py-2.5 rounded-xl border text-sm font-bold transition flex flex-col items-center justify-center gap-2 text-center leading-snug ${
+                          active
+                            ? 'bg-[var(--theme-primary-soft)] text-[var(--theme-primary-text)] border-2 border-[var(--theme-primary)]'
+                            : 'bg-white text-[var(--theme-text)] border-[#CBD5E1] hover:bg-[var(--theme-bg)]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1" aria-hidden="true">
+                          <span
+                            className="w-4 h-4 rounded-full border border-black/15"
+                            style={{ backgroundColor: opt.primarySwatch }}
+                          />
+                          {opt.accentSwatches.slice(0, 3).map((sw, idx) => (
+                            <span
+                              key={idx}
+                              className="w-3 h-3 rounded-full border border-black/15"
+                              style={{ backgroundColor: sw }}
+                            />
+                          ))}
+                        </span>
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-[var(--theme-text-muted)]">
+                  {ts.themeLocalOnlyNote}
+                </p>
+              </div>
             </section>
 
             {/* Thermal Printer Connection visibility on receipts */}
             <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <Printer className="w-5 h-5 text-[#0B6B4F]" />
+                <Printer className="w-5 h-5 text-[var(--theme-primary)]" />
                 <h2 className="text-base font-bold text-[#0F1F1A]">{ts.thermalOptionTitle}</h2>
               </div>
               <p className="text-xs text-[#4A5D56] leading-relaxed">{ts.thermalOptionDesc}</p>
@@ -1019,7 +1172,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       aria-pressed={active}
                       className={`min-h-[46px] px-3 py-2 rounded-xl border text-sm font-bold transition text-center leading-snug ${
                         active
-                          ? 'bg-[#0B6B4F] text-white border-[#0B6B4F]'
+                          ? 'bg-[var(--theme-primary)] text-white border-[var(--theme-primary)]'
                           : 'bg-white text-[#0F1F1A] border-[#CBD5E1] hover:bg-[#F7F9F8]'
                       }`}
                     >
@@ -1033,7 +1186,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {/* Privacy Page */}
             <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-[#0B6B4F]" />
+                <ShieldCheck className="w-5 h-5 text-[var(--theme-primary)]" />
                 <h2 className="text-base font-bold text-[#0F1F1A]">{t.privacy.cardTitle}</h2>
               </div>
               <p className="text-xs text-[#4A5D56] leading-6">{t.privacy.cardDesc}</p>
@@ -1042,7 +1195,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 onClick={() => setPrivacyOpen(true)}
                 className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] font-bold text-sm hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-2"
               >
-                <ShieldCheck className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
                 <span>{t.privacy.openBtn}</span>
               </button>
             </section>
@@ -1203,7 +1356,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 if (digiKhataPasteError) setDigiKhataPasteError('');
               }}
               placeholder={ts.digiKhataPastePlaceholder}
-              className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs font-mono text-[#0F1F1A] focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs font-mono text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
             />
             {digiKhataPasteError && (
               <p className="text-xs font-semibold text-[#B91C1C]" role="alert">
@@ -1214,7 +1367,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <button
                 type="submit"
                 disabled={!digiKhataPasteText.trim()}
-                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] disabled:opacity-45"
+                className="flex-1 min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] disabled:opacity-45"
               >
                 {ts.digiKhataParseBtn}
               </button>
@@ -1263,7 +1416,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div className="rounded-xl bg-[#F7F9F8] border border-[#E2E8F0] p-3.5 space-y-2 text-sm">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
                     <span className="text-[#4A5D56] text-xs">{ts.digiKhataTargetLabel}</span>
-                    <span className="font-bold text-[#0B6B4F]">
+                    <span className="font-bold text-[var(--theme-primary)]">
                       <bdi className="bidi-plain">{digiKhataTargetPreview.name}</bdi>
                     </span>
                   </div>
@@ -1281,7 +1434,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#4A5D56] text-xs">{ts.digiKhataCreditLabel}</span>
-                    <span className="font-bold font-num text-[#0B6B4F]" dir="ltr">
+                    <span className="font-bold font-num text-[var(--theme-primary)]" dir="ltr">
                       {formatPKR(pendingDigiKhataImport.summary.customerTotalCredit)}
                     </span>
                   </div>
@@ -1311,23 +1464,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </p>
                 </div>
 
-                <div
-                  className={`rounded-xl border p-3 text-xs font-semibold flex items-start gap-2 ${
-                    pendingDigiKhataImport.summary.matchesExpectedTotals
-                      ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]'
-                      : 'border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'
-                  }`}
-                >
-                  {pendingDigiKhataImport.summary.matchesExpectedTotals ? (
-                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#0B6B4F]" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
-                  )}
-                  <span>
-                    {pendingDigiKhataImport.summary.matchesExpectedTotals
-                      ? ts.digiKhataMatchOk
-                      : ts.digiKhataMatchDiff}
-                  </span>
+                <div className="rounded-xl border border-[#FCD34D] bg-[#FFFBEB] p-3 text-xs font-semibold text-[#92400E] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
+                  <span>{ts.digiKhataMatchDiff}</span>
                 </div>
 
                 <p className="text-xs text-[#4A5D56] leading-relaxed">
@@ -1341,7 +1480,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 type="button"
                 disabled={importingDigiKhata || !digiKhataTargetPreview}
                 onClick={confirmDigiKhataImport}
-                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] disabled:opacity-45 disabled:cursor-not-allowed"
+                className="flex-1 min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 {importingDigiKhata ? t.pleaseWait : ts.digiKhataConfirmBtn}
               </button>
@@ -1363,6 +1502,27 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         open={privacyOpen}
         lang={lang}
         onClose={() => setPrivacyOpen(false)}
+      />
+
+      {/* DigiKhata PDF Import Screen */}
+      <DigiKhataPdfPreviewScreen
+        open={pdfPreviewOpen}
+        lang={lang}
+        activeBusinessId={activeBusiness?.id ?? null}
+        activeBusinessName={activeBusiness?.name ?? null}
+        existingCustomers={pdfPreviewCustomers}
+        onDataChanged={onRefreshData}
+        onClose={() => setPdfPreviewOpen(false)}
+      />
+
+      {/* Set Installment Plans Screen */}
+      <SetInstallmentPlansScreen
+        open={plansScreenOpen}
+        lang={lang}
+        customers={activeBizCustomers}
+        ledgerEntries={activeBizEntries}
+        onSavePlan={onSaveCustomerSavedPlan}
+        onClose={() => setPlansScreenOpen(false)}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { EntryItem, Language } from '../types/models';
@@ -51,16 +51,55 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   const BackIcon = dir === 'rtl' ? ArrowRight : ArrowLeft;
   const isRed = accent === 'red';
 
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fieldElRefs = useRef<Record<string, HTMLElement | null>>({});
+  const nameBlurTimerRef = useRef<number | null>(null);
+
   const [rows, setRows] = useState<DraftItemRow[]>([]);
   const [activeTarget, setActiveTarget] = useState<{
     rowId: string;
     field: 'qty' | 'price';
   } | null>(null);
+  const [isNameFocused, setIsNameFocused] = useState(false);
   const [error, setError] = useState('');
+
+  const isFieldFocused = isNameFocused || activeTarget !== null;
+
+  const scrollTargetIntoView = (el: HTMLElement | null, immediate = false) => {
+    if (!el) return;
+    const container = scrollRef.current;
+    if (!container) {
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'center', behavior: immediate ? 'auto' : 'smooth' });
+      }
+      return;
+    }
+    const cRect = container.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    const margin = 14;
+    if (eRect.top < cRect.top + margin) {
+      container.scrollTo({
+        top: Math.max(0, container.scrollTop + (eRect.top - cRect.top) - margin),
+        behavior: immediate ? 'auto' : 'smooth',
+      });
+    } else if (eRect.bottom > cRect.bottom - margin) {
+      const targetTop = container.scrollTop + (eRect.bottom - cRect.bottom) + margin;
+      container.scrollTo({
+        top: Math.max(0, targetTop),
+        behavior: immediate ? 'auto' : 'smooth',
+      });
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
     setError('');
+    setIsNameFocused(false);
+    if (nameBlurTimerRef.current !== null) {
+      window.clearTimeout(nameBlurTimerRef.current);
+      nameBlurTimerRef.current = null;
+    }
     if (initialItems && initialItems.length > 0) {
       const seeded = initialItems.map((it) => ({
         id: it.id || generateId('itm'),
@@ -76,6 +115,70 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       setActiveTarget(null);
     }
   }, [open, initialItems]);
+
+  // Keep sheet fitted to visualViewport when the mobile on-screen keyboard opens
+  useEffect(() => {
+    if (!open) return;
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    const sheetEl = sheetRef.current;
+    if (!vv || !sheetEl) return;
+
+    const applyViewport = () => {
+      const el = sheetRef.current;
+      if (!el) return;
+      if (vv.height < window.innerHeight - 20) {
+        el.style.height = `${Math.round(vv.height)}px`;
+        el.style.top = `${Math.round(vv.offsetTop)}px`;
+        el.style.bottom = 'auto';
+      } else {
+        el.style.height = '';
+        el.style.top = '';
+        el.style.bottom = '';
+      }
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && el.contains(focused) && focused.tagName === 'INPUT') {
+        scrollTargetIntoView(focused);
+      }
+    };
+
+    applyViewport();
+    vv.addEventListener('resize', applyViewport);
+    vv.addEventListener('scroll', applyViewport);
+    return () => {
+      vv.removeEventListener('resize', applyViewport);
+      vv.removeEventListener('scroll', applyViewport);
+      if (sheetEl) {
+        sheetEl.style.height = '';
+        sheetEl.style.top = '';
+        sheetEl.style.bottom = '';
+      }
+    };
+  }, [open]);
+
+  // Cleanup pending blur timer on unmount
+  useEffect(() => {
+    return () => {
+      if (nameBlurTimerRef.current !== null) {
+        window.clearTimeout(nameBlurTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Scroll active Qty/Price cell fully into view when built-in keypad docks
+  useEffect(() => {
+    if (!open || !activeTarget) return;
+    const key = `${activeTarget.rowId}:${activeTarget.field}`;
+    const raf = window.requestAnimationFrame(() => {
+      scrollTargetIntoView(fieldElRefs.current[key] ?? null);
+    });
+    const timer = window.setTimeout(() => {
+      scrollTargetIntoView(fieldElRefs.current[key] ?? null);
+    }, 120);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [open, activeTarget]);
 
   const evalToInt = (raw: string): number => {
     const res = evaluateCalcExpression(raw);
@@ -161,6 +264,11 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   };
 
   const focusNumericCell = (rowId: string, field: 'qty' | 'price') => {
+    if (nameBlurTimerRef.current !== null) {
+      window.clearTimeout(nameBlurTimerRef.current);
+      nameBlurTimerRef.current = null;
+    }
+    setIsNameFocused(false);
     // Blur any open text input so the OS keyboard dismisses smoothly
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -214,8 +322,44 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     onSave(valid, false);
   };
 
+  const actionBar = (
+    <div
+      className={
+        isFieldFocused
+          ? 'rounded-2xl bg-white border border-[#E2E8F0] px-3.5 py-2.5 shadow-2xs'
+          : 'shrink-0 bg-white border-t border-[#E2E8F0] px-3.5 py-2.5 pb-safe'
+      }
+    >
+      <div className={isFieldFocused ? 'space-y-2' : 'max-w-lg mx-auto space-y-2'}>
+        <div className="flex items-center justify-between text-xs sm:text-sm">
+          <span className="font-bold text-[#4A5D56]">{ti.grandTotalLabel}</span>
+          <span
+            className={`font-extrabold font-num text-base sm:text-lg ${
+              isRed ? 'text-[#B91C1C]' : 'text-[#15803D]'
+            }`}
+          >
+            {formatPKR(grandTotal)}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleUseTotal}
+          className={`w-full min-h-[48px] px-4 rounded-xl text-white font-extrabold text-sm sm:text-base shadow-sm active:scale-[0.99] transition ${
+            isRed
+              ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+              : 'bg-[#15803D] hover:bg-[#166534]'
+          }`}
+        >
+          {ti.useTotalBtn(formatPKR(grandTotal))}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div
+      ref={sheetRef}
       dir={dir}
       role="dialog"
       aria-modal="true"
@@ -252,7 +396,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       </header>
 
       {/* Scrollable Items List */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         <div className="max-w-lg mx-auto px-3.5 py-3 space-y-3 pb-6">
           {computedRows.map((row, idx) => (
             <div
@@ -264,10 +408,32 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                   {idx + 1}
                 </span>
                 <input
+                  ref={(el) => {
+                    fieldElRefs.current[`${row.id}:name`] = el;
+                  }}
                   type="text"
                   dir="auto"
                   value={row.name}
-                  onFocus={() => setActiveTarget(null)}
+                  onFocus={(e) => {
+                    if (nameBlurTimerRef.current !== null) {
+                      window.clearTimeout(nameBlurTimerRef.current);
+                      nameBlurTimerRef.current = null;
+                    }
+                    setActiveTarget(null);
+                    setIsNameFocused(true);
+                    const inputEl = e.currentTarget;
+                    window.requestAnimationFrame(() => scrollTargetIntoView(inputEl));
+                    window.setTimeout(() => scrollTargetIntoView(inputEl), 250);
+                  }}
+                  onBlur={() => {
+                    if (nameBlurTimerRef.current !== null) {
+                      window.clearTimeout(nameBlurTimerRef.current);
+                    }
+                    nameBlurTimerRef.current = window.setTimeout(() => {
+                      nameBlurTimerRef.current = null;
+                      setIsNameFocused(false);
+                    }, 180);
+                  }}
                   onChange={(e) => {
                     setError('');
                     const val = e.target.value;
@@ -277,7 +443,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                   }}
                   placeholder={ti.itemNamePlaceholder}
                   aria-label={ti.itemNameLabel}
-                  className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-sm sm:text-base font-semibold text-[#0F1F1A] bg-[#F8FAFC] focus:bg-white focus:border-[#0B6B4F] focus:outline-none"
+                  className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-sm sm:text-base font-semibold text-[#0F1F1A] bg-[#F8FAFC] focus:bg-white focus:border-[var(--theme-primary)] focus:outline-none scroll-mt-4 scroll-mb-6"
                 />
                 <button
                   type="button"
@@ -290,31 +456,45 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <CalcAmountBox
-                  variant="compact"
-                  accent={accent}
-                  prefix=""
-                  label={ti.qtyLabel}
-                  rawValue={row.qtyRaw}
-                  active={activeTarget?.rowId === row.id && activeTarget.field === 'qty'}
-                  placeholder="1"
-                  onFocusField={() => focusNumericCell(row.id, 'qty')}
-                  onClearField={() => updateRowRaw(row.id, 'qtyRaw', () => '')}
-                  clearAriaLabel={t.gaveSheet.clearAmountAria}
-                />
+                <div
+                  ref={(el) => {
+                    fieldElRefs.current[`${row.id}:qty`] = el;
+                  }}
+                  className="min-w-0 scroll-mt-4 scroll-mb-6"
+                >
+                  <CalcAmountBox
+                    variant="compact"
+                    accent={accent}
+                    prefix=""
+                    label={ti.qtyLabel}
+                    rawValue={row.qtyRaw}
+                    active={activeTarget?.rowId === row.id && activeTarget.field === 'qty'}
+                    placeholder="1"
+                    onFocusField={() => focusNumericCell(row.id, 'qty')}
+                    onClearField={() => updateRowRaw(row.id, 'qtyRaw', () => '')}
+                    clearAriaLabel={t.gaveSheet.clearAmountAria}
+                  />
+                </div>
 
-                <CalcAmountBox
-                  variant="compact"
-                  accent={accent}
-                  prefix="Rs."
-                  label={ti.unitPriceLabel}
-                  rawValue={row.priceRaw}
-                  active={activeTarget?.rowId === row.id && activeTarget.field === 'price'}
-                  placeholder="0"
-                  onFocusField={() => focusNumericCell(row.id, 'price')}
-                  onClearField={() => updateRowRaw(row.id, 'priceRaw', () => '')}
-                  clearAriaLabel={t.gaveSheet.clearAmountAria}
-                />
+                <div
+                  ref={(el) => {
+                    fieldElRefs.current[`${row.id}:price`] = el;
+                  }}
+                  className="min-w-0 scroll-mt-4 scroll-mb-6"
+                >
+                  <CalcAmountBox
+                    variant="compact"
+                    accent={accent}
+                    prefix="Rs."
+                    label={ti.unitPriceLabel}
+                    rawValue={row.priceRaw}
+                    active={activeTarget?.rowId === row.id && activeTarget.field === 'price'}
+                    placeholder="0"
+                    onFocusField={() => focusNumericCell(row.id, 'price')}
+                    onClearField={() => updateRowRaw(row.id, 'priceRaw', () => '')}
+                    clearAriaLabel={t.gaveSheet.clearAmountAria}
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-between pt-1 border-t border-[#F1F5F3] text-xs">
@@ -333,7 +513,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           <button
             type="button"
             onClick={handleAddRow}
-            className="w-full min-h-[44px] rounded-xl border border-dashed border-[#0B6B4F] bg-white text-[#0B6B4F] text-sm font-bold hover:bg-[#ECFDF5] inline-flex items-center justify-center gap-1.5 transition"
+            className="w-full min-h-[44px] rounded-xl border border-dashed border-[var(--theme-primary)] bg-white text-[var(--theme-primary)] text-sm font-bold hover:bg-[var(--theme-primary-soft)] inline-flex items-center justify-center gap-1.5 transition"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>{ti.addAnotherBtn}</span>
@@ -347,41 +527,22 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
               {error}
             </div>
           )}
+
+          {/* While a field is focused, let the footer scroll with the content */}
+          {isFieldFocused && actionBar}
         </div>
       </div>
 
-      {/* Action Bar: Grand Total + Use total as amount */}
-      <div className="shrink-0 bg-white border-t border-[#E2E8F0] px-3.5 py-2.5 pb-safe">
-        <div className="max-w-lg mx-auto space-y-2">
-          <div className="flex items-center justify-between text-xs sm:text-sm">
-            <span className="font-bold text-[#4A5D56]">{ti.grandTotalLabel}</span>
-            <span
-              className={`font-extrabold font-num text-base sm:text-lg ${
-                isRed ? 'text-[#B91C1C]' : 'text-[#15803D]'
-              }`}
-            >
-              {formatPKR(grandTotal)}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleUseTotal}
-            className={`w-full min-h-[48px] px-4 rounded-xl text-white font-extrabold text-sm sm:text-base shadow-sm active:scale-[0.99] transition ${
-              isRed
-                ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
-                : 'bg-[#15803D] hover:bg-[#166534]'
-            }`}
-          >
-            {ti.useTotalBtn(formatPKR(grandTotal))}
-          </button>
-        </div>
-      </div>
+      {/* Action Bar pinned at bottom only when no field is focused */}
+      {!isFieldFocused && actionBar}
 
       {/* Built-in Calculator Keypad docked when Qty or Price box is active */}
       {activeTarget && (
         <DigiCalculatorKeypad
           accent={accent}
+          desktopCompact
+          hideKeypadLabel={t.calculator.hideKeypadBtn}
+          showKeypadLabel={t.calculator.showKeypadBtn}
           activeRawValue={activeRawValue}
           onKeyPress={handleKeypadPress}
           onRecallMemory={(valStr) => {

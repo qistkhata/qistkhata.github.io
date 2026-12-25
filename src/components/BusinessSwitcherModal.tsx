@@ -76,14 +76,14 @@ export const BusinessSwitcherModal: React.FC<BusinessSwitcherModalProps> = ({
                   onClose();
                 }}
                 className={`w-full min-h-[64px] px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-start transition ${
-                  isActive ? 'bg-[#ECFDF5]' : 'hover:bg-[#F7F9F8]'
+                  isActive ? 'bg-[var(--theme-primary-soft)]' : 'hover:bg-[#F7F9F8]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                       isActive
-                        ? 'bg-[#0B6B4F] text-white'
+                        ? 'bg-[var(--theme-primary)] text-white'
                         : 'bg-[#F1F5F3] text-[#4A5D56]'
                     }`}
                   >
@@ -104,14 +104,14 @@ export const BusinessSwitcherModal: React.FC<BusinessSwitcherModalProps> = ({
                   <div className="text-end">
                     <p
                       className={`text-sm font-bold font-num ${
-                        receivable > 0 ? 'text-[#B91C1C]' : 'text-[#0B6B4F]'
+                        receivable > 0 ? 'text-[#B91C1C]' : 'text-[var(--theme-primary)]'
                       }`}
                       dir="ltr"
                     >
                       {formatPKR(receivable)}
                     </p>
                   </div>
-                  {isActive && <Check className="w-5 h-5 text-[#0B6B4F] shrink-0" />}
+                  {isActive && <Check className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />}
                 </div>
               </button>
             );
@@ -125,7 +125,7 @@ export const BusinessSwitcherModal: React.FC<BusinessSwitcherModalProps> = ({
               onClose();
               onAddBusinessClick();
             }}
-            className="w-full min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+            className="w-full min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-2"
           >
             <Plus className="w-5 h-5 shrink-0" />
             <span>{tb.addNewBusinessBtn}</span>
@@ -235,7 +235,7 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
                 if (error) setError('');
               }}
               placeholder={tb.businessNamePlaceholder}
-              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[var(--theme-primary)]"
             />
           </div>
 
@@ -249,7 +249,7 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder={tb.phonePlaceholder}
-              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[var(--theme-primary)]"
             />
           </div>
 
@@ -263,7 +263,7 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-base hover:bg-[#08543D] disabled:opacity-60"
+              className="flex-1 min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-base hover:bg-[var(--theme-primary-dark)] disabled:opacity-60"
             >
               {saving ? t.saving : t.save}
             </button>

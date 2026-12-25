@@ -64,7 +64,7 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
   if (isCustomer) {
     const ce = props.entry!;
     if (ce.type === 'gave_installment') {
-      typeLabel = td.typeInstallmentSale;
+      typeLabel = ce.isUdhaar ? td.typeUdhaarSale : td.typeInstallmentSale;
       isRed = true;
     } else if (ce.type === 'gave_cash') {
       typeLabel = td.typeCashSale;
@@ -91,10 +91,14 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
     ? props.linkedAdvanceAmount ?? props.entry!.advanceAmount
     : undefined;
   const monthlyVal = isCustomer
-    ? props.entry!.type === 'gave_installment'
+    ? props.entry!.type === 'gave_installment' && !props.entry!.isUdhaar
       ? props.entry!.monthlyInstallmentSnapshot || props.customerMonthlyInstallment
       : undefined
     : undefined;
+  const udhaarDueDate =
+    isCustomer && props.entry!.isUdhaar && props.entry!.firstDueDate
+      ? props.entry!.firstDueDate
+      : undefined;
   const costVal = isCustomer ? props.entry!.costPrice : undefined;
   const receiptNo = isCustomer ? props.entry!.receiptNo : undefined;
   const items = entry.items && entry.items.length > 0 ? entry.items : undefined;
@@ -123,7 +127,7 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
               className={`inline-block mt-1 text-xs font-bold px-2.5 py-0.5 rounded-lg ${
                 isRed
                   ? 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]'
-                  : 'bg-[#ECFDF5] text-[#0B6B4F] border border-[#A7F3D0]'
+                  : 'bg-[#E2F4E8] text-[#1C5E36] border border-[#B4DEC2]'
               }`}
             >
               {typeLabel}
@@ -144,13 +148,13 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
           className={`rounded-2xl p-4 text-center border ${
             isRed
               ? 'bg-[#FEF2F2]/70 border-[#FECACA]'
-              : 'bg-[#ECFDF5]/70 border-[#A7F3D0]'
+              : 'bg-[#E2F4E8]/80 border-[#B4DEC2]'
           }`}
         >
           <p className="text-xs font-semibold text-[#4A5D56]">{td.amountLabel}</p>
           <p
             className={`text-3xl font-extrabold font-num mt-1 ${
-              isRed ? 'text-[#B91C1C]' : 'text-[#0B6B4F]'
+              isRed ? 'text-[#B91C1C]' : 'text-[#1C5E36]'
             }`}
           >
             {formatPKR(entry.amount)}
@@ -192,7 +196,7 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
           {advanceVal !== undefined && advanceVal > 0 && (
             <div className="flex items-center justify-between gap-2">
               <span className="text-[#4A5D56] font-medium">{td.advanceLabel}</span>
-              <span className="font-bold font-num text-[#0B6B4F]">
+              <span className="font-bold font-num text-[var(--theme-primary)]">
                 {formatPKR(advanceVal)}
               </span>
             </div>
@@ -203,6 +207,15 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
               <span className="text-[#4A5D56] font-medium">{td.monthlyLabel}</span>
               <span className="font-bold font-num text-[#0F1F1A]">
                 {formatPKR(monthlyVal)}
+              </span>
+            </div>
+          )}
+
+          {udhaarDueDate && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#4A5D56] font-medium">{t.ledger.udhaarDueLabel}</span>
+              <span className="font-bold text-[#0F1F1A]">
+                {formatDate(udhaarDueDate, lang)}
               </span>
             </div>
           )}
@@ -252,7 +265,7 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
                 entry.runningBalance > 0
                   ? 'text-[#B91C1C]'
                   : entry.runningBalance < 0
-                    ? 'text-[#0B6B4F]'
+                    ? 'text-[var(--theme-primary)]'
                     : 'text-[#4A5D56]'
               }`}
             >
@@ -271,7 +284,7 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
                 onClose();
                 props.onOpenReceipt(target);
               }}
-              className="flex-1 min-h-[46px] px-3 rounded-xl bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D] inline-flex items-center justify-center gap-1.5"
+              className="flex-1 min-h-[46px] px-3 rounded-xl bg-[var(--theme-primary)] text-white text-sm font-bold hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-1.5"
             >
               <Receipt className="w-4 h-4 shrink-0" />
               <span>{td.receiptBtn}</span>
@@ -290,7 +303,7 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
             }}
             className="flex-1 min-h-[46px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] text-sm font-bold hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-1.5"
           >
-            <Edit3 className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+            <Edit3 className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
             <span>{td.editBtn}</span>
           </button>
 

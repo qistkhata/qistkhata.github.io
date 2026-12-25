@@ -160,15 +160,15 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
 
   return (
     <div className="space-y-3 pb-28 sm:pb-24 lg:pb-16">
-      {/* 1. Unified Elevated Emerald Top Summary Card (DigiKhata Style) */}
-      <section className="no-print rounded-2xl bg-gradient-to-br from-[#0B6B4F] to-[#08543D] text-white p-4 shadow-md shadow-[#0B6B4F]/15">
+      {/* 1. Unified Elevated Top Summary Card */}
+      <section className="no-print rounded-2xl bg-gradient-to-br from-[var(--theme-primary)] to-[var(--theme-primary-dark)] text-white p-4 shadow-md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <p className="text-xs font-semibold text-[#A7F3D0] truncate">
+              <p className="text-xs font-semibold text-[var(--theme-primary-on-dark)] truncate">
                 {tc.totalReceivableLabel}
               </p>
-              <span className="shrink-0 text-[11px] font-bold font-num text-white/90 bg-white/15 px-2 py-0.5 rounded-full">
+              <span className="shrink-0 text-[11px] font-bold font-num text-white/95 bg-white/15 px-2 py-0.5 rounded-full">
                 {tc.foundCount(filteredAndSorted.length, customers.length)}
               </span>
             </div>
@@ -185,7 +185,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
             <button
               type="button"
               onClick={onOpenCalculator}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white text-[#0B6B4F] text-xs sm:text-sm font-bold hover:bg-[#ECFDF5] active:scale-[0.98] transition inline-flex items-center gap-1.5 shadow-xs"
+              className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white text-[var(--theme-primary)] text-xs sm:text-sm font-bold hover:bg-[var(--theme-primary-soft)] active:scale-[0.98] transition inline-flex items-center gap-1.5 shadow-xs"
             >
               <Calculator className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>{tc.calculatorShortcutBtn}</span>
@@ -216,7 +216,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tc.searchPlaceholder}
-            className="w-full h-[44px] rounded-xl border border-[#CBD5E1] bg-white ps-9 pe-9 text-base sm:text-sm text-[#0F1F1A] placeholder:text-[#64748B] focus:outline-none focus:border-[#0B6B4F] focus:ring-2 focus:ring-[#0B6B4F]/15 shadow-2xs"
+            className="w-full h-[44px] rounded-xl border border-[#CBD5E1] bg-white ps-9 pe-9 text-base sm:text-sm text-[var(--theme-text)] placeholder:text-[#64748B] focus:outline-none focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 shadow-2xs"
           />
           {query.length > 0 && (
             <button
@@ -226,7 +226,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                 searchInputRef.current?.focus();
               }}
               aria-label={tc.clearSearchLabel}
-              className="absolute end-1 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F3]"
+              className="absolute end-1 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:bg-[var(--theme-bg)]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -238,7 +238,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
             aria-label={tc.sortLabel}
             value={filterSort}
             onChange={(e) => setFilterSort(e.target.value as ToolbarFilterSort)}
-            className="w-full h-[44px] appearance-none rounded-xl border border-[#CBD5E1] bg-white ps-3 pe-7 text-xs sm:text-sm font-bold text-[#0F1F1A] focus:outline-none focus:border-[#0B6B4F] focus:ring-2 focus:ring-[#0B6B4F]/15 shadow-2xs truncate"
+            className="w-full h-[44px] appearance-none rounded-xl border border-[#CBD5E1] bg-white ps-3 pe-7 text-xs sm:text-sm font-bold text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 shadow-2xs truncate"
           >
             <option value="all">{tc.filterAll}</option>
             <option value="owing">{tc.filterOwing}</option>
@@ -260,7 +260,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
             <button
               type="button"
               onClick={() => onOpenAddCustomer(trimmedQuery)}
-              className="min-h-[46px] px-5 rounded-full bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+              className="min-h-[46px] px-5 rounded-full bg-[var(--theme-primary)] text-white text-sm font-bold hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-2"
             >
               <UserPlus className="w-4 h-4 shrink-0" />
               <span>{tc.addFromSearchBtn(trimmedQuery)}</span>
@@ -269,7 +269,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
             <button
               type="button"
               onClick={() => onOpenAddCustomer()}
-              className="min-h-[46px] px-5 rounded-full bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+              className="min-h-[46px] px-5 rounded-full bg-[var(--theme-primary)] text-white text-sm font-bold hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-2"
             >
               <UserPlus className="w-4 h-4 shrink-0" />
               <span>{tc.addNewBtn}</span>
@@ -282,7 +282,11 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
             const avatar = getAvatarColor(customer.name || customer.id);
             const initial = getCustomerInitial(customer.name);
             const hasBalance = summary.receivable > 0;
-            const hasMonthly = Boolean(hasBalance && customer.monthlyInstallment && customer.monthlyInstallment > 0);
+            const hasMonthly = Boolean(
+              hasBalance &&
+                summary.effectiveMonthlyInstallment &&
+                summary.effectiveMonthlyInstallment > 0
+            );
 
             return (
               <button
@@ -309,13 +313,13 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                       {summary.lastActivityDate
                         ? formatDate(summary.lastActivityDate, lang)
                         : tc.noActivityYet}
-                      {summary.isOverdue ? (
+                      {summary.isOverdue && summary.computedNextDueDate ? (
                         <>
                           <span aria-hidden="true"> · </span>
                           <span className="font-bold text-[#B91C1C]">
-                            {tc.overdueMissedTag(
-                              summary.overdueDays,
-                              summary.missedInstallments
+                            {t.ledger.overdueSinceLine(
+                              formatPKR(summary.overdueAmount),
+                              formatDate(summary.computedNextDueDate, lang)
                             )}
                           </span>
                         </>
@@ -323,14 +327,14 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                         <>
                           <span aria-hidden="true"> · </span>
                           <span className="font-bold text-[#B45309]">
-                            {tc.dueTodayTag}
+                            {t.ledger.dueTodayAmountLine(formatPKR(summary.dueTodayAmount))}
                           </span>
                         </>
-                      ) : hasBalance && summary.computedNextDueDate ? (
+                      ) : hasBalance && summary.nextFutureDueDate ? (
                         <>
                           <span aria-hidden="true"> · </span>
                           <span className="text-[#4A5D56] font-medium">
-                            {tc.nextDueShort(formatDate(summary.computedNextDueDate, lang))}
+                            {tc.nextDueShort(formatDate(summary.nextFutureDueDate, lang))}
                           </span>
                         </>
                       ) : null}
@@ -355,7 +359,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                     dir={hasMonthly ? 'ltr' : undefined}
                   >
                     {hasMonthly
-                      ? tc.monthlyShort(formatPKR(customer.monthlyInstallment!))
+                      ? tc.monthlyShort(formatPKR(summary.effectiveMonthlyInstallment!))
                       : hasBalance
                         ? t.ledger.youWillGet
                         : tc.settledLabel}
@@ -371,7 +375,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
       <button
         type="button"
         onClick={() => onOpenAddCustomer(trimmedQuery || undefined)}
-        className="no-print fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom,0px))] lg:bottom-8 end-4 lg:end-8 z-30 min-h-[48px] px-4 sm:px-5 rounded-full bg-[#0B6B4F] text-white font-bold text-sm shadow-lg shadow-[#0B6B4F]/30 hover:bg-[#08543D] active:scale-[0.97] transition inline-flex items-center gap-1.5 whitespace-nowrap"
+        className="no-print fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom,0px))] lg:bottom-8 end-4 lg:end-8 z-30 min-h-[48px] px-4 sm:px-5 rounded-full bg-[var(--theme-primary)] text-white font-bold text-sm shadow-lg hover:bg-[var(--theme-primary-dark)] active:scale-[0.97] transition inline-flex items-center gap-1.5 whitespace-nowrap"
       >
         <Plus className="w-5 h-5 shrink-0 stroke-[2.5]" />
         <span>{tc.addNewBtn}</span>
@@ -416,8 +420,8 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                   {customer.phone || t.noneDash}
                 </td>
                 <td className="py-2 px-2">
-                  {summary.computedNextDueDate
-                    ? formatDate(summary.computedNextDueDate, lang)
+                  {summary.nextFutureDueDate
+                    ? formatDate(summary.nextFutureDueDate, lang)
                     : t.noneDash}
                 </td>
                 <td className="py-2 px-2 text-end font-bold font-num" dir="ltr">

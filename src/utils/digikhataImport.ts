@@ -11,21 +11,6 @@ import type {
 } from '../types/models';
 import { getLocalTodayISO, normalizeLocalDateISO, toAsciiDigits } from './formatters';
 
-export const DIGIKHATA_TARGET_BUSINESS_NAME = 'ابو ہشام کلیکشن';
-export const DIGIKHATA_PROTECTED_BUSINESS_NAME = 'Hisham test shop';
-
-export const DIGIKHATA_EXPECTED_RECONCILIATION = {
-  customersCount: 31,
-  customerTotalDebit: 367300,
-  customerTotalCredit: 100600,
-  customerNetReceivable: 266700,
-  settledCustomerNames: ['baseerat', 'نقد'],
-  suppliersCount: 5,
-  supplierNetPayable: 3300,
-  payableSupplierName: 'Bilal MDR',
-  settledSuppliersCount: 4,
-} as const;
-
 export interface DigiKhataImportCustomerRecord {
   sourceKey: string;
   customer: Customer;
@@ -61,10 +46,6 @@ export interface ParsedDigiKhataImport {
     supplierTotalPurchased: number;
     supplierTotalPaid: number;
     supplierNetPayable: number;
-    hasBaseeratSettled: boolean;
-    hasNaqdSettled: boolean;
-    bilalMdrPayable: number | null;
-    matchesExpectedTotals: boolean;
   };
 }
 
@@ -104,7 +85,7 @@ export function normalizePartyName(raw?: string | null): string {
 }
 
 /** Deterministic compact hex hash for idempotent IDs across repeated imports. */
-function stableHashHex(input: string): string {
+export function stableHashHex(input: string): string {
   let h1 = 0xdeadbeef ^ input.length;
   let h2 = 0x41c6ce57 ^ input.length;
   for (let i = 0; i < input.length; i++) {
@@ -314,7 +295,8 @@ function buildDeterministicSupplierEntryId(
 
 /**
  * Resolves the target existing business for DigiKhata import.
- * Always prefers "ابو ہشام کلیکشن" if present; refuses to target "Hisham test shop".
+ * Matches an optional business hint name first, then the active business,
+ * falling back to the first active business.
  */
 export function resolveDigiKhataTargetBusiness(
   businesses: Business[],
@@ -324,15 +306,9 @@ export function resolveDigiKhataTargetBusiness(
   const active = businesses.filter((b) => !b.deletedAt);
   if (active.length === 0) return null;
 
-  const targetNorm = normalizePartyName(DIGIKHATA_TARGET_BUSINESS_NAME);
-  const protectedNorm = normalizePartyName(DIGIKHATA_PROTECTED_BUSINESS_NAME);
-
-  const exactPreferred = active.find((b) => normalizePartyName(b.name) === targetNorm);
-  if (exactPreferred) return exactPreferred;
-
   if (hintName) {
     const hintNorm = normalizePartyName(hintName);
-    if (hintNorm && hintNorm !== protectedNorm) {
+    if (hintNorm) {
       const matchedHint = active.find((b) => normalizePartyName(b.name) === hintNorm);
       if (matchedHint) return matchedHint;
     }
@@ -340,12 +316,12 @@ export function resolveDigiKhataTargetBusiness(
 
   if (activeBusinessId) {
     const activeBiz = active.find((b) => b.id === activeBusinessId);
-    if (activeBiz && normalizePartyName(activeBiz.name) !== protectedNorm) {
+    if (activeBiz) {
       return activeBiz;
     }
   }
 
-  return active.find((b) => normalizePartyName(b.name) !== protectedNorm) || null;
+  return active[0] || null;
 }
 
 /**
@@ -1121,8 +1097,6 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
   let customerNetReceivable = 0;
   let settledCustomersCount = 0;
   let customerEntriesCount = 0;
-  let hasBaseeratSettled = false;
-  let hasNaqdSettled = false;
 
   for (const c of customers) {
     customerTotalDebit += c.totalDebit;
@@ -1130,9 +1104,6 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
     if (c.netBalance > 0) customerNetReceivable += c.netBalance;
     if (c.netBalance === 0) settledCustomersCount += 1;
     customerEntriesCount += c.entries.length;
-    const norm = normalizePartyName(c.customer.name);
-    if (norm === 'baseerat' && c.netBalance === 0) hasBaseeratSettled = true;
-    if (norm === normalizePartyName('نقد') && c.netBalance === 0) hasNaqdSettled = true;
   }
 
   let supplierTotalPurchased = 0;
@@ -1140,7 +1111,6 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
   let supplierNetPayable = 0;
   let settledSuppliersCount = 0;
   let supplierEntriesCount = 0;
-  let bilalMdrPayable: number | null = null;
 
   for (const s of suppliers) {
     supplierTotalPurchased += s.totalPurchased;
@@ -1148,20 +1118,7 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
     if (s.netPayable > 0) supplierNetPayable += s.netPayable;
     if (s.netPayable === 0) settledSuppliersCount += 1;
     supplierEntriesCount += s.entries.length;
-    if (normalizePartyName(s.supplier.name) === normalizePartyName('Bilal MDR')) {
-      bilalMdrPayable = s.netPayable;
-    }
   }
-
-  const exp = DIGIKHATA_EXPECTED_RECONCILIATION;
-  const matchesExpectedTotals =
-    customers.length === exp.customersCount &&
-    customerTotalDebit === exp.customerTotalDebit &&
-    customerTotalCredit === exp.customerTotalCredit &&
-    customerNetReceivable === exp.customerNetReceivable &&
-    suppliers.length === exp.suppliersCount &&
-    supplierNetPayable === exp.supplierNetPayable &&
-    settledSuppliersCount === exp.settledSuppliersCount;
 
   return {
     customers,
@@ -1180,10 +1137,6 @@ export function parseReconciledDigiKhataJson(rawText: string): ParsedDigiKhataIm
       supplierTotalPurchased,
       supplierTotalPaid,
       supplierNetPayable,
-      hasBaseeratSettled,
-      hasNaqdSettled,
-      bilalMdrPayable,
-      matchesExpectedTotals,
     },
   };
 }

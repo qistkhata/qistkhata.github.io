@@ -42,6 +42,7 @@ import {
   generateId,
   getTodayISO,
 } from '../utils/formatters';
+import { addDaysLocalISO } from '../utils/localDate';
 import { AddItemsSheet } from './AddItemsSheet';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
@@ -69,7 +70,7 @@ interface IGaveSheetProps {
   onClose: () => void;
 }
 
-type SaleMode = 'installments' | 'cash';
+type SaleMode = 'cash' | 'udhaar' | 'installments';
 type ActiveField = 'amount' | 'cost' | 'advance' | 'monthly';
 
 export const IGaveSheet: React.FC<IGaveSheetProps> = ({
@@ -106,6 +107,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   const [showSaleDatePicker, setShowSaleDatePicker] = useState(false);
   const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
   const [mode, setMode] = useState<SaleMode>('installments');
+  const [udhaarPromiseDate, setUdhaarPromiseDate] = useState(() => addDaysLocalISO(today, 15));
+  const [udhaarPromiseDateManual, setUdhaarPromiseDateManual] = useState(false);
+  const [showUdhaarDatePicker, setShowUdhaarDatePicker] = useState(false);
   const [advanceRaw, setAdvanceRaw] = useState('');
   const [monthlyRaw, setMonthlyRaw] = useState('');
   const [firstDueDate, setFirstDueDate] = useState(() => addMonthsISO(today, 1));
@@ -150,6 +154,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     setShowSaleDatePicker(false);
     setMoreDetailsOpen(false);
     setMode('installments');
+    setUdhaarPromiseDate(addDaysLocalISO(todayStr, 15));
+    setUdhaarPromiseDateManual(false);
+    setShowUdhaarDatePicker(false);
     setAdvanceRaw('');
     setMonthlyRaw(
       customer.monthlyInstallment && customer.monthlyInstallment > 0
@@ -344,7 +351,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
       const updatedCustomer: Customer = {
         ...customer,
-        updatedAt: nowISO,
+        updatedAt: customer.updatedAt,
         deletedAt: customer.deletedAt ?? null,
       };
 
@@ -385,6 +392,68 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       return;
     }
 
+    if (mode === 'udhaar') {
+      const cleanPromiseDate = udhaarPromiseDate.trim() || undefined;
+      const udhaarEntry: LedgerEntry = {
+        id: generateId('le'),
+        businessId: business.id,
+        customerId: customer.id,
+        type: 'gave_installment',
+        isUdhaar: true,
+        amount: finalAmount,
+        costPrice: finalCost > 0 ? finalCost : undefined,
+        markupAmount: finalMarkup,
+        installmentMonths: cleanPromiseDate ? 1 : undefined,
+        date: effectiveSaleDate,
+        note: note.trim() || undefined,
+        items: savedItems,
+        previousBalance: currentBalance,
+        monthlyInstallmentSnapshot: cleanPromiseDate ? finalAmount : undefined,
+        firstDueDate: cleanPromiseDate,
+        createdAt: nowISO,
+        updatedAt: nowISO,
+        deletedAt: null,
+      };
+
+      const updatedCustomer: Customer = {
+        ...customer,
+        updatedAt: customer.updatedAt,
+        deletedAt: customer.deletedAt ?? null,
+      };
+
+      const billSummary: BillSummaryParams = {
+        customerName: customer.name,
+        customerPhone: customer.phone,
+        itemNote: note.trim() || undefined,
+        items: savedItems,
+        date: effectiveSaleDate,
+        isSale: true,
+        previousBalance: currentBalance,
+        thisSale: finalAmount,
+        totalDueNow: currentBalance + finalAmount,
+        showPreviousBalanceBreakdown: currentBalance !== 0 || existingSalesCount > 0,
+        nextDueDate: cleanPromiseDate,
+        shopName: business.name,
+        shopPhone: business.phone,
+        shopAddress: business.address,
+      };
+
+      setSaving(true);
+      try {
+        await onSaveEntries({
+          entries: [udhaarEntry],
+          updatedCustomer,
+          receiptCountDelta: 0,
+          billSummary,
+          walletAccountId: null,
+        });
+        onClose();
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     // Installments mode
     if (finalAdvance > finalAmount) {
       setError(tg.errAdvanceTooHigh);
@@ -415,7 +484,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       items: savedItems,
       previousBalance: currentBalance,
       advanceAmount: finalAdvance,
-      monthlyInstallmentSnapshot: finalMonthly > 0 ? finalMonthly : customer.monthlyInstallment,
+      monthlyInstallmentSnapshot: finalMonthly > 0 ? finalMonthly : undefined,
+      firstDueDate: remaining > 0 ? firstDueDate : undefined,
       createdAt: nowISO,
       updatedAt: nowISO,
       deletedAt: null,
@@ -448,15 +518,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
     const updatedCustomer: Customer = {
       ...customer,
-      monthlyInstallment: finalMonthly > 0 ? finalMonthly : customer.monthlyInstallment,
-      firstDueDate:
-        remaining > 0
-          ? currentBalance <= 0 || !customer.firstDueDate
-            ? firstDueDate
-            : customer.firstDueDate
-          : customer.firstDueDate,
-      nextDueDate: remaining > 0 ? firstDueDate : customer.nextDueDate,
-      updatedAt: nowISO,
+      updatedAt: customer.updatedAt,
       deletedAt: customer.deletedAt ?? null,
     };
 
@@ -473,8 +535,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       paymentReceived: finalAdvance > 0 ? finalAdvance : undefined,
       totalDueNow: currentBalance + remaining,
       showPreviousBalanceBreakdown: currentBalance !== 0 || existingSalesCount > 0,
-      monthlyInstallment: updatedCustomer.monthlyInstallment,
-      nextDueDate: updatedCustomer.nextDueDate,
+      monthlyInstallment: finalMonthly > 0 ? finalMonthly : undefined,
+      nextDueDate: remaining > 0 ? firstDueDate : undefined,
       shopName: business.name,
       shopPhone: business.phone,
       shopAddress: business.address,
@@ -641,15 +703,20 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                 dir="ltr"
                 value={saleDate}
                 onChange={(e) => {
-                  if (e.target.value) setSaleDate(e.target.value);
+                  const nextDate = e.target.value;
+                  if (!nextDate) return;
+                  setSaleDate(nextDate);
+                  if (!udhaarPromiseDateManual) {
+                    setUdhaarPromiseDate(addDaysLocalISO(nextDate, 15));
+                  }
                 }}
                 className="w-full min-h-[42px] rounded-lg border border-[#CBD5E1] px-3 text-base font-num"
               />
             )}
           </div>
 
-          {/* 3. Compact Sale Type Pill Toggle: Cash vs Installments */}
-          <div className="rounded-xl bg-[#E9EFEC] p-1 grid grid-cols-2 gap-1">
+          {/* 3. Compact Sale Type Pill Toggle: Cash vs Udhaar vs Installments */}
+          <div className="rounded-xl bg-[#E9EFEC] p-1 grid grid-cols-3 gap-1">
             <button
               type="button"
               onClick={() => {
@@ -659,7 +726,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                   setActiveField('amount');
                 }
               }}
-              className={`min-h-[38px] px-3 rounded-lg text-xs sm:text-sm font-bold transition ${
+              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate ${
                 mode === 'cash'
                   ? 'bg-[#15803D] text-white shadow-xs'
                   : 'text-[#334155] hover:text-[#0F1F1A]'
@@ -670,10 +737,27 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
             <button
               type="button"
               onClick={() => {
+                setMode('udhaar');
+                setError('');
+                if (activeField === 'advance' || activeField === 'monthly') {
+                  setActiveField('amount');
+                }
+              }}
+              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate ${
+                mode === 'udhaar'
+                  ? 'bg-[#D97706] text-white shadow-xs'
+                  : 'text-[#334155] hover:text-[#0F1F1A]'
+              }`}
+            >
+              {tg.modeUdhaar}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 setMode('installments');
                 setError('');
               }}
-              className={`min-h-[38px] px-3 rounded-lg text-xs sm:text-sm font-bold transition ${
+              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate ${
                 mode === 'installments'
                   ? 'bg-[#B91C1C] text-white shadow-xs'
                   : 'text-[#334155] hover:text-[#0F1F1A]'
@@ -762,7 +846,87 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
             )}
           </div>
 
-          {/* 5. Installments Fields: Advance + Monthly Installment + Live Summary + First Due Date */}
+          {/* 5a. Udhaar Fields: Optional Promise Date + Live Summary */}
+          {mode === 'udhaar' && (
+            <div className="space-y-2.5">
+              <div className="rounded-xl bg-white border border-[#DDE5E1] px-3 py-2 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-1.5 text-[#4A5D56]">
+                    <Calendar className="w-4 h-4 text-[#D97706] shrink-0" />
+                    <span>{tg.udhaarPromiseDateLabel}:</span>
+                    <strong className="text-[#0F1F1A]">
+                      {udhaarPromiseDate
+                        ? formatDate(udhaarPromiseDate, lang)
+                        : tg.udhaarNoPromiseDate}
+                    </strong>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {udhaarPromiseDate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUdhaarPromiseDate('');
+                          setUdhaarPromiseDateManual(true);
+                          setShowUdhaarDatePicker(false);
+                        }}
+                        className="text-xs font-bold text-[#B91C1C] hover:underline py-0.5"
+                      >
+                        {tg.udhaarClearDateLink}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowUdhaarDatePicker((v) => !v)}
+                      className="text-xs font-bold text-[#0B6B4F] hover:underline py-0.5"
+                    >
+                      {showUdhaarDatePicker
+                        ? tg.hideDateLink
+                        : udhaarPromiseDate
+                          ? tg.changeDateLink
+                          : tg.udhaarSetDateLink}
+                    </button>
+                  </div>
+                </div>
+
+                {showUdhaarDatePicker && (
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={udhaarPromiseDate}
+                    onChange={(e) => {
+                      setUdhaarPromiseDate(e.target.value);
+                      setUdhaarPromiseDateManual(true);
+                    }}
+                    className="w-full min-h-[42px] rounded-lg border border-[#CBD5E1] px-3 text-base font-num"
+                  />
+                )}
+              </div>
+
+              {amount > 0 && (
+                <div className="rounded-xl bg-white border border-[#DDE5E1] px-3 py-2 space-y-1">
+                  <p className="text-xs sm:text-sm font-bold text-[#0F1F1A] font-num">
+                    {udhaarPromiseDate
+                      ? tg.udhaarSummaryWithDate(
+                          formatPKR(amount),
+                          formatDate(udhaarPromiseDate, lang)
+                        )
+                      : tg.udhaarSummaryNoDate(formatPKR(amount))}
+                  </p>
+                  {currentBalance > 0 && (
+                    <p className="text-[11px] font-semibold text-[#991B1B]">
+                      {tg.previousBalanceNotice(
+                        formatPKR(currentBalance),
+                        formatPKR(amount),
+                        formatPKR(currentBalance + amount)
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 5b. Installments Fields: Advance + Monthly Installment + Live Summary + First Due Date */}
           {mode === 'installments' && (
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
@@ -937,7 +1101,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                   ? t.saving
                   : mode === 'cash'
                     ? tg.saveCashBtn
-                    : tg.saveInstallmentBtn}
+                    : mode === 'udhaar'
+                      ? tg.saveUdhaarBtn
+                      : tg.saveInstallmentBtn}
               </button>
             </div>
           )}
@@ -957,17 +1123,26 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                   ? t.saving
                   : mode === 'cash'
                     ? tg.saveCashBtn
-                    : tg.saveInstallmentBtn}
+                    : mode === 'udhaar'
+                      ? tg.saveUdhaarBtn
+                      : tg.saveInstallmentBtn}
               </button>
             </div>
 
             <DigiCalculatorKeypad
               accent="red"
+              desktopCompact
+              hideKeypadLabel={t.calculator.hideKeypadBtn}
+              showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={activeRawValue}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
               enableKeyboard={
-                !itemsSheetOpen && !noteFocused && !showDatePicker && !showSaleDatePicker
+                !itemsSheetOpen &&
+                !noteFocused &&
+                !showDatePicker &&
+                !showSaleDatePicker &&
+                !showUdhaarDatePicker
               }
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
@@ -992,11 +1167,17 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
             </div>
             <DigiCalculatorKeypad
               accent="red"
+              desktopCompact
+              showDesktopToggle={false}
               activeRawValue={activeRawValue}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
               enableKeyboard={
-                !itemsSheetOpen && !noteFocused && !showDatePicker && !showSaleDatePicker
+                !itemsSheetOpen &&
+                !noteFocused &&
+                !showDatePicker &&
+                !showSaleDatePicker &&
+                !showUdhaarDatePicker
               }
               backspaceAriaLabel={t.pin.backspaceLabel}
             />

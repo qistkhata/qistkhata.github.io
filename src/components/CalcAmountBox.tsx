@@ -229,7 +229,7 @@ export const CalcAmountBox: React.FC<CalcAmountBoxProps> = ({
                 )}
               </div>
               {hasLiveResult && (
-                <div className="text-[11px] font-bold font-num text-[#0B6B4F] leading-tight">
+                <div className="text-[11px] font-bold font-num text-[var(--theme-primary)] leading-tight">
                   = {formatNumber(Math.max(0, Math.round(evalRes.value!)))}
                 </div>
               )}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CornerDownLeft, Delete } from 'lucide-react';
+import { Calculator, ChevronDown, CornerDownLeft, Delete } from 'lucide-react';
 import {
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
@@ -36,6 +36,16 @@ interface DigiCalculatorKeypadProps {
   accent?: 'red' | 'green';
   /** Compact height variant for dense screens like the 4-row Bill & Qist Calculator */
   compact?: boolean;
+  /** Extra-compact sizing on wide screens (768px and up) while keeping phone sizing unchanged */
+  desktopCompact?: boolean;
+  /** Hide the visual keypad while keeping the physical keyboard listener active */
+  hidden?: boolean;
+  /** Show a built-in Hide / Show toggle bar on wide screens (768px+). Defaults to true when desktopCompact is enabled. */
+  showDesktopToggle?: boolean;
+  /** Localized label for hiding the keypad on wide screens */
+  hideKeypadLabel?: string;
+  /** Localized label for showing the keypad on wide screens */
+  showKeypadLabel?: string;
   /** Current raw expression of the active numeric field (used by M+ / M-) */
   activeRawValue?: string;
   /** Called for standard key presses (digits, operators, %, ., AC, BACKSPACE, =, ENTER) */
@@ -65,6 +75,11 @@ interface DigiCalculatorKeypadProps {
 export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
   accent = 'green',
   compact = false,
+  desktopCompact = true,
+  hidden = false,
+  showDesktopToggle = true,
+  hideKeypadLabel = 'Hide keypad',
+  showKeypadLabel = 'Show keypad',
   activeRawValue = '',
   onKeyPress,
   onRecallMemory,
@@ -73,6 +88,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
   enterAriaLabel = 'Enter / Next',
 }) => {
   const [memory, setMemory] = useState<number>(0);
+  const [desktopOpen, setDesktopOpen] = useState<boolean>(true);
 
   const handleMemoryOp = (sign: 1 | -1) => {
     const res = evaluateCalcExpression(activeRawValue);
@@ -129,13 +145,21 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [enableKeyboard, onKeyPress]);
 
-  const rowHeight = compact ? 'min-h-[48px] h-[48px] sm:h-[50px]' : 'min-h-[48px] h-[48px] sm:h-[52px]';
-  const digitText = 'text-xl sm:text-2xl';
-  const opText = 'text-lg sm:text-xl';
-  const fnText = 'text-sm sm:text-base';
+  if (hidden) return null;
+
+  const useDesktopToggle = desktopCompact && showDesktopToggle;
+  const phoneRowHeight = compact
+    ? 'min-h-[48px] h-[48px] sm:h-[50px]'
+    : 'min-h-[48px] h-[48px] sm:h-[52px]';
+  const rowHeight = desktopCompact
+    ? `${phoneRowHeight} md:min-h-[34px] md:h-[34px]`
+    : phoneRowHeight;
+  const digitText = desktopCompact ? 'text-xl sm:text-2xl md:text-base' : 'text-xl sm:text-2xl';
+  const opText = desktopCompact ? 'text-lg sm:text-xl md:text-sm' : 'text-lg sm:text-xl';
+  const fnText = desktopCompact ? 'text-sm sm:text-base md:text-xs' : 'text-sm sm:text-base';
 
   const digitClass = `${rowHeight} rounded-lg bg-white border border-[#CBD5E1] ${digitText} font-bold font-num text-[#0F1F1A] active:bg-[#E2E8F0] active:scale-[0.97] transition shadow-2xs flex items-center justify-center select-none`;
-  const opClass = `${rowHeight} rounded-lg bg-[#DCFCE7] border border-[#86EFAC] ${opText} font-bold font-num text-[#065F46] active:bg-[#BBF7D0] active:scale-[0.97] transition flex items-center justify-center select-none`;
+  const opClass = `${rowHeight} rounded-lg bg-[var(--theme-primary-soft)] border border-[var(--theme-primary-border)] ${opText} font-bold font-num text-[var(--theme-primary-text)] active:brightness-95 active:scale-[0.97] transition flex items-center justify-center select-none`;
   const memClass = `${rowHeight} rounded-lg bg-[#F1F5F9] border border-[#CBD5E1] ${fnText} font-bold font-num text-[#334155] active:bg-[#E2E8F0] active:scale-[0.97] transition flex items-center justify-center select-none`;
   const enterBg =
     accent === 'red'
@@ -143,10 +167,35 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
       : 'bg-[#15803D] border-[#15803D] active:bg-[#166534]';
 
   return (
-    <div
-      dir="ltr"
-      className="shrink-0 bg-[#E6ECE9] border-t border-[#CBD5E1] px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] select-none"
-    >
+    <div dir="ltr" className="shrink-0 select-none">
+      {useDesktopToggle && (
+        <div className="hidden md:block bg-white border-t border-[#DDE5E1] px-2 py-1">
+          <button
+            type="button"
+            onClick={() => setDesktopOpen((prev) => !prev)}
+            aria-expanded={desktopOpen}
+            className="w-full min-h-[28px] px-2 rounded-lg border border-[#DDE5E1] bg-[#F7F9F8] hover:bg-[var(--theme-primary-soft)] text-[11px] font-bold text-[#334155] flex items-center justify-center gap-1.5 transition"
+          >
+            {desktopOpen ? (
+              <>
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                <span>{hideKeypadLabel}</span>
+              </>
+            ) : (
+              <>
+                <Calculator className="w-3.5 h-3.5 shrink-0 text-[var(--theme-primary)]" />
+                <span>{showKeypadLabel}</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      <div
+        className={`bg-[#E6ECE9] border-t border-[#CBD5E1] px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] ${
+          desktopCompact ? 'md:px-2 md:py-1' : ''
+        } ${useDesktopToggle && !desktopOpen ? 'md:hidden' : ''}`}
+      >
       {/* Optional tiny memory recall indicator when M != 0 */}
       {memory !== 0 && (
         <div className="mb-1 flex items-center justify-between px-1.5 py-0.5 rounded-md bg-white/90 border border-[#CBD5E1] text-[11px] font-bold font-num text-[#334155]">
@@ -155,7 +204,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
             onClick={() =>
               onRecallMemory?.(formatEvaluatedFieldValue(Math.abs(memory), 'money'))
             }
-            className="text-[#0B6B4F] hover:underline"
+            className="text-[var(--theme-primary)] hover:underline"
           >
             MR: {memory < 0 ? '-' : ''}
             {formatNumber(Math.round(Math.abs(memory)))}
@@ -200,7 +249,9 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
           aria-label={backspaceAriaLabel}
           className={`${rowHeight} rounded-lg bg-[#FEE2E2] border border-[#FCA5A5] text-[#B91C1C] active:bg-[#FECACA] active:scale-[0.97] transition flex items-center justify-center select-none`}
         >
-          <Delete className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
+          <Delete
+            className={`${compact ? 'w-4 h-4' : 'w-5 h-5'} ${desktopCompact ? 'md:w-3.5 md:h-3.5' : ''}`}
+          />
         </button>
 
         {/* Row 2: %, ÷, ×, - */}
@@ -266,7 +317,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         <button
           type="button"
           onClick={() => onKeyPress('=')}
-          className={`${rowHeight} rounded-lg bg-[#0B6B4F] border border-[#0B6B4F] ${opText} font-bold font-num text-white active:bg-[#08543D] active:scale-[0.97] transition flex items-center justify-center select-none`}
+          className={`${rowHeight} rounded-lg bg-[var(--theme-primary)] border border-[var(--theme-primary)] ${opText} font-bold font-num text-white active:bg-[var(--theme-primary-dark)] active:scale-[0.97] transition flex items-center justify-center select-none`}
         >
           =
         </button>
@@ -288,7 +339,9 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
           aria-label={enterAriaLabel}
           className={`row-span-2 h-full rounded-lg border text-white font-bold active:scale-[0.97] transition flex items-center justify-center shadow-xs select-none ${enterBg}`}
         >
-          <CornerDownLeft className={compact ? 'w-5 h-5' : 'w-6 h-6'} />
+          <CornerDownLeft
+            className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} ${desktopCompact ? 'md:w-4 md:h-4' : ''}`}
+          />
         </button>
 
         {/* Row 6: wide 2-col 0, and . */}
@@ -306,6 +359,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         >
           .
         </button>
+      </div>
       </div>
     </div>
   );

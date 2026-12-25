@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -49,6 +49,7 @@ import {
   resetAllLocalData,
   saveBusiness,
   saveCustomer,
+  saveCustomerPlanUpdate,
   saveLedgerEntriesTransaction,
   saveSettings,
   saveSupplier,
@@ -72,19 +73,21 @@ import { SupplierLedgerScreen } from './screens/SupplierLedgerScreen';
 import { SuppliersScreen } from './screens/SuppliersScreen';
 import { WalletScreen } from './screens/WalletScreen';
 import {
-  DriveSyncConflictError,
   OAuthRedirectInitiatedError,
   checkOAuthRedirectCallback,
   clearDriveSession,
   deleteDriveBackupFiles,
   downloadDriveBackup,
   fetchDriveAccountInfo,
-  findCanonicalSyncFiles,
+  findCanonicalSyncFilesWithServerTime,
+  getActiveDriveToken,
   listDriveBackups,
   normalizeBackupPayload,
+  readAllCanonicalSyncFiles,
   requestDriveAccessToken,
   unlockEncryptedBackup,
   upsertCanonicalSyncFile,
+  verifyDriveServerClockWithFallback,
 } from './services/googleDrive';
 import type {
   ActiveTab,
@@ -115,6 +118,7 @@ import {
   addMonthsISO,
   computeCustomerLedger,
   computeSupplierLedger,
+  computeUpdatedPlanState,
   formatBytes,
   formatDateTime,
   formatPKR,
@@ -123,6 +127,10 @@ import {
 } from './utils/formatters';
 import { dismissStartupSplash, hasStartupSplash } from './utils/splash';
 import { applySwUpdate, subscribeSwUpdate } from './utils/swUpdater';
+import {
+  type AutoSyncController,
+  createAutoSyncController,
+} from './utils/autoSyncController';
 import { type NormalizedSyncPayload, mergeSyncData } from './utils/syncMerge';
 import { getDefaultBusinessWalletAccountId } from './utils/wallet';
 
@@ -274,6 +282,22 @@ export default function App() {
   const t = getTranslations(lang);
   const dir = getLanguageDir(lang);
 
+  const autoSyncRef = useRef<AutoSyncController | null>(null);
+  const autoSyncReadyRef = useRef(false);
+  const lastEntriesSinceBackupRef = useRef<number | null>(null);
+  const wasOnlineRef = useRef<boolean>(isOnline);
+  const manualSyncBusyRef = useRef(false);
+  const syncPasswordBlockedRef = useRef(false);
+  const encryptedRestorePromptRef = useRef(encryptedRestorePrompt);
+  const latestSettingsRef = useRef<AppSettings>(snapshot.settings);
+  const latestLangRef = useRef<Language>(lang);
+  const latestIsOnlineRef = useRef<boolean>(isOnline);
+
+  encryptedRestorePromptRef.current = encryptedRestorePrompt;
+  latestSettingsRef.current = snapshot.settings;
+  latestLangRef.current = lang;
+  latestIsOnlineRef.current = isOnline;
+
   useEffect(() => {
     if (isOnline && syncError === t.driveErrors.offline) {
       setSyncError(null);
@@ -390,39 +414,36 @@ export default function App() {
       token: string,
       activeLang: Language,
       providedPassword?: string,
-      attempt = 0
+      attempt = 0,
+      isAuto = false
     ): Promise<void> => {
       const tr = getTranslations(activeLang);
       if (attempt === 0) {
         setSyncError(null);
       }
 
-      const [canonicalFiles, accountInfo] = await Promise.all([
-        findCanonicalSyncFiles(token, activeLang),
+      const [canonicalRes, accountInfo] = await Promise.all([
+        findCanonicalSyncFilesWithServerTime(token, activeLang),
         attempt === 0 ? fetchDriveAccountInfo(token) : Promise.resolve(null),
       ]);
 
+      const clockCheck = await verifyDriveServerClockWithFallback({
+        serverDateHeader: canonicalRes.serverDateHeader,
+        accessToken: token,
+        lang: activeLang,
+      });
+      if (!clockCheck.ok) {
+        throw new Error(clockCheck.errorMessage);
+      }
+
+      const canonicalFiles = canonicalRes.files;
       const current = await getAllData();
       const primaryFile = canonicalFiles[0];
-      const extraCanonicalFiles = canonicalFiles.slice(1);
-      const readableDuplicateIds: string[] = [];
-      const extraNormalizedPayloads: NormalizedSyncPayload[] = [];
-      let skippedUnreadableCount = 0;
-      let primaryRevision:
-        | {
-            etag?: string;
-            headRevisionId?: string;
-            version?: string;
-            modifiedTime?: string;
-          }
-        | undefined;
+      let mergedSourceIds: string[] = [];
       let adoptedPassword: string | undefined;
       let latestSnapshot: AppDataSnapshot = current;
 
       if (primaryFile) {
-        const downloaded = await downloadDriveBackup(token, primaryFile.id, activeLang);
-        primaryRevision = downloaded.revision;
-
         const candidatePassword =
           providedPassword !== undefined
             ? providedPassword
@@ -430,81 +451,43 @@ export default function App() {
               ? current.settings.backupPassword
               : undefined;
 
-        let primaryPayload: BackupPayload;
-        if (downloaded.encrypted) {
-          if (!candidatePassword || !candidatePassword.trim()) {
-            setEncryptedRestorePrompt({
-              envelope: downloaded.envelope,
-              file: primaryFile,
-              mode: 'sync',
-              token,
-              obsoleteCanonicalIds: [],
-            });
-            setDecryptPassword('');
-            setDecryptError('');
-            return;
-          }
+        const readRes = await readAllCanonicalSyncFiles({
+          accessToken: token,
+          canonicalFiles,
+          lang: activeLang,
+          candidatePassword,
+          hasLocalPasswordEnabled: Boolean(current.settings.backupPasswordEnabled),
+        });
 
-          try {
-            primaryPayload = await unlockEncryptedBackup(
-              downloaded.envelope,
-              candidatePassword,
-              activeLang
-            );
-            if (!current.settings.backupPasswordEnabled) {
-              adoptedPassword = candidatePassword;
-            }
-          } catch (err) {
-            const msg =
-              err instanceof Error ? err.message : tr.driveErrors.wrongPassword;
-            setSyncError(msg);
-            setEncryptedRestorePrompt({
-              envelope: downloaded.envelope,
-              file: primaryFile,
-              mode: 'sync',
-              token,
-              obsoleteCanonicalIds: [],
-            });
-            setDecryptPassword('');
-            setDecryptError(msg);
-            return;
+        if (!readRes.ok) {
+          syncPasswordBlockedRef.current = true;
+          autoSyncRef.current?.pauseError();
+          setSyncError(readRes.errorMessage);
+          if (isAuto) {
+            throw new Error(readRes.errorMessage);
           }
-        } else {
-          primaryPayload = downloaded.payload;
+          setEncryptedRestorePrompt({
+            envelope: readRes.envelope,
+            file: readRes.failedFile,
+            mode: 'sync',
+            token,
+            obsoleteCanonicalIds: [],
+          });
+          setDecryptPassword('');
+          setDecryptError(readRes.errorMessage);
+          return;
         }
 
-        // If race-created duplicate canonical files exist, fold only readable ones in.
-        // Never mark unreadable/decryption-failed duplicates for deletion.
-        for (const extraFile of extraCanonicalFiles) {
-          try {
-            const extraDownloaded = await downloadDriveBackup(
-              token,
-              extraFile.id,
-              activeLang
-            );
-            let extraPayload: BackupPayload | null = null;
-            if (!extraDownloaded.encrypted) {
-              extraPayload = extraDownloaded.payload;
-            } else if (candidatePassword && candidatePassword.trim()) {
-              extraPayload = await unlockEncryptedBackup(
-                extraDownloaded.envelope,
-                candidatePassword,
-                activeLang
-              );
-            }
-            if (extraPayload) {
-              extraNormalizedPayloads.push(normalizeBackupPayload(extraPayload));
-              readableDuplicateIds.push(extraFile.id);
-            } else {
-              skippedUnreadableCount += 1;
-            }
-          } catch {
-            // Skip unreadable secondary canonical duplicate and keep it on Drive
-            skippedUnreadableCount += 1;
-          }
-        }
+        adoptedPassword = readRes.adoptedPassword;
+        mergedSourceIds = [
+          readRes.primaryFile.id,
+          ...readRes.extraFiles.map((extraFile) => extraFile.id),
+        ];
 
-        const normalizedPrimary = normalizeBackupPayload(primaryPayload);
+        const normalizedPrimary = normalizeBackupPayload(readRes.primaryPayload);
+        const extraNormalizedPayloads = readRes.extraPayloads.map((p) =>
+          normalizeBackupPayload(p)
+        );
         latestSnapshot = await mergeAndSaveSyncSnapshot(
           (latestLocal, localDeviceId, nowISO) => {
             let acc = latestLocal;
@@ -540,37 +523,21 @@ export default function App() {
       }
 
       const syncedEntriesCount = latestSnapshot.settings.entriesSinceLastBackup;
-      const uploadPassword = latestSnapshot.settings.backupPasswordEnabled
-        ? latestSnapshot.settings.backupPassword
-        : adoptedPassword || providedPassword;
+      const uploadPassword =
+        providedPassword !== undefined && providedPassword.trim()
+          ? providedPassword
+          : latestSnapshot.settings.backupPasswordEnabled
+            ? latestSnapshot.settings.backupPassword
+            : adoptedPassword;
 
-      let uploadRes: { uploaded: DriveBackupFile; encrypted: boolean };
-      try {
-        uploadRes = await upsertCanonicalSyncFile({
-          accessToken: token,
-          snapshot: latestSnapshot,
-          lang: activeLang,
-          encryptionPassword: uploadPassword,
-          existingFileId: primaryFile?.id,
-          expectedEtag: primaryRevision?.etag,
-          expectedHeadRevisionId: primaryRevision?.headRevisionId,
-          expectedVersion: primaryRevision?.version,
-          obsoleteCanonicalIds: readableDuplicateIds,
-        });
-      } catch (err) {
-        if (err instanceof DriveSyncConflictError) {
-          if (attempt === 0) {
-            return executeDriveBackupWithToken(
-              token,
-              activeLang,
-              adoptedPassword || providedPassword,
-              1
-            );
-          }
-          throw new Error(tr.driveErrors.syncConflict);
-        }
-        throw err;
-      }
+      const uploadRes = await upsertCanonicalSyncFile({
+        accessToken: token,
+        snapshot: latestSnapshot,
+        lang: activeLang,
+        encryptionPassword: uploadPassword,
+        deviceId: latestSnapshot.settings.deviceId,
+        mergedSourceIds,
+      });
 
       const syncedAt =
         uploadRes.uploaded.modifiedTime ||
@@ -585,20 +552,14 @@ export default function App() {
       });
       setSnapshot((prev) => ({ ...prev, settings: savedSettings }));
 
-      if (skippedUnreadableCount > 0) {
-        const skipWarn = tr.toasts.syncSkippedUnreadableDuplicates(
-          skippedUnreadableCount
-        );
-        setSyncError(skipWarn);
-        showToast(skipWarn, true);
-      } else {
-        setSyncError(null);
-        showToast(
-          uploadRes.encrypted
-            ? tr.toasts.backupEncryptedSuccess
-            : tr.toasts.backupSuccess
-        );
-      }
+      setSyncError(null);
+      syncPasswordBlockedRef.current = false;
+      autoSyncRef.current?.resetError();
+      showToast(
+        uploadRes.encrypted
+          ? tr.toasts.backupEncryptedSuccess
+          : tr.toasts.backupSuccess
+      );
     },
     [showToast]
   );
@@ -608,12 +569,22 @@ export default function App() {
       const tr = getTranslations(activeLang);
       setSyncError(null);
 
-      const [files, canonicalFiles, accountInfo] = await Promise.all([
+      const [files, canonicalRes, accountInfo] = await Promise.all([
         listDriveBackups(token, activeLang),
-        findCanonicalSyncFiles(token, activeLang),
+        findCanonicalSyncFilesWithServerTime(token, activeLang),
         fetchDriveAccountInfo(token),
       ]);
 
+      const clockCheck = await verifyDriveServerClockWithFallback({
+        serverDateHeader: canonicalRes.serverDateHeader,
+        accessToken: token,
+        lang: activeLang,
+      });
+      if (!clockCheck.ok) {
+        throw new Error(clockCheck.errorMessage);
+      }
+
+      const canonicalFiles = canonicalRes.files;
       const current = await getAllData();
       if (accountInfo?.email || accountInfo?.name) {
         const updatedSettings: AppSettings = {
@@ -693,6 +664,11 @@ export default function App() {
             action: 'backup',
           });
         }
+        if (mounted) {
+          lastEntriesSinceBackupRef.current = data.settings.entriesSinceLastBackup;
+          autoSyncReadyRef.current = true;
+          autoSyncRef.current?.triggerImmediate();
+        }
       } catch {
         if (mounted) {
           showToast(getTranslations('ur').toasts.dbLoadError, true);
@@ -707,10 +683,83 @@ export default function App() {
     };
   }, [showToast, executeDriveBackupWithToken, executeDriveRestoreWithToken]);
 
+  useEffect(() => {
+    const controller = createAutoSyncController({
+      canRun: () => {
+        const s = latestSettingsRef.current;
+        return (
+          Boolean(s.autoSyncEnabled) &&
+          latestIsOnlineRef.current &&
+          (typeof navigator === 'undefined' || navigator.onLine !== false) &&
+          Boolean(getActiveDriveToken()) &&
+          Boolean(s.lastBackupAt) &&
+          !manualSyncBusyRef.current &&
+          !syncPasswordBlockedRef.current &&
+          !encryptedRestorePromptRef.current
+        );
+      },
+      runSync: async () => {
+        const token = getActiveDriveToken();
+        if (!token) return;
+        const activeLang = latestLangRef.current;
+        setBackupBusy(true);
+        try {
+          await executeDriveBackupWithToken(token, activeLang, undefined, 0, true);
+        } finally {
+          setBackupBusy(false);
+        }
+      },
+      onError: (err) => {
+        const activeLang = latestLangRef.current;
+        const errMsg =
+          err instanceof Error
+            ? err.message
+            : getTranslations(activeLang).toasts.backupError;
+        setSyncError(errMsg);
+      },
+    });
+    autoSyncRef.current = controller;
+    return () => {
+      controller.dispose();
+      autoSyncRef.current = null;
+    };
+  }, [executeDriveBackupWithToken]);
+
+  useEffect(() => {
+    const wasOnline = wasOnlineRef.current;
+    wasOnlineRef.current = isOnline;
+    if (!wasOnline && isOnline && autoSyncReadyRef.current) {
+      autoSyncRef.current?.triggerImmediate();
+    }
+  }, [isOnline]);
+
+  useEffect(() => {
+    const count = snapshot.settings.entriesSinceLastBackup;
+    const prev = lastEntriesSinceBackupRef.current;
+    lastEntriesSinceBackupRef.current = count;
+    if (!autoSyncReadyRef.current || prev === null) return;
+    if (count > prev) {
+      autoSyncRef.current?.notifyChange();
+    }
+  }, [snapshot.settings.entriesSinceLastBackup]);
+
   // Core IndexedDB mutations
   const handleSaveSettings = async (next: AppSettings) => {
+    const prevAutoSync = Boolean(snapshot.settings.autoSyncEnabled);
+    const prevBackupPass = snapshot.settings.backupPassword || '';
+    const prevBackupPassEnabled = Boolean(snapshot.settings.backupPasswordEnabled);
     const saved = await saveSettings(next);
     setSnapshot((prev) => ({ ...prev, settings: saved }));
+    const nextAutoSync = Boolean(saved.autoSyncEnabled);
+    const passwordChanged =
+      (saved.backupPassword || '') !== prevBackupPass ||
+      Boolean(saved.backupPasswordEnabled) !== prevBackupPassEnabled;
+    if (prevAutoSync && !nextAutoSync) {
+      autoSyncRef.current?.cancelPending();
+    } else if ((!prevAutoSync && nextAutoSync) || passwordChanged) {
+      syncPasswordBlockedRef.current = false;
+      autoSyncRef.current?.resetError();
+    }
   };
 
   const handleChangeLanguage = async (nextLang: Language) => {
@@ -810,22 +859,44 @@ export default function App() {
   const handleUpdateCustomerPlan = async (
     customer: Customer,
     monthlyInstallment: number | undefined,
-    nextDueDate: string | undefined
+    nextDueDate: string | undefined,
+    targetPlanId?: string
   ) => {
-    const summary = computeCustomerLedger(
-      { ...customer, monthlyInstallment },
-      businessEntries
-    );
-    const derivedFirstDueDate = nextDueDate
-      ? addMonthsISO(nextDueDate, -summary.paidInstallmentsCount)
-      : undefined;
+    const { updatedCustomer, updatedEntry } = computeUpdatedPlanState({
+      customer,
+      entries: businessEntries,
+      targetPlanId,
+      monthlyInstallment,
+      nextDueDate,
+    });
+    const nextSettings = await saveCustomerPlanUpdate(updatedCustomer, updatedEntry);
+    setSnapshot((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) =>
+        c.id === updatedCustomer.id ? updatedCustomer : c
+      ),
+      ledgerEntries: updatedEntry
+        ? prev.ledgerEntries.map((e) =>
+            e.id === updatedEntry.id ? updatedEntry : e
+          )
+        : prev.ledgerEntries,
+      settings: nextSettings,
+    }));
+    showToast(t.toasts.planUpdated);
+  };
 
+  const handleSaveSavedInstallmentPlan = async (
+    customer: Customer,
+    monthlyAmount: number,
+    firstDueDate: string
+  ) => {
+    const nowISO = new Date().toISOString();
     const updated: Customer = {
       ...customer,
-      monthlyInstallment,
-      firstDueDate: derivedFirstDueDate,
-      nextDueDate,
-      updatedAt: new Date().toISOString(),
+      savedPlanMonthly: Math.round(monthlyAmount),
+      savedPlanFirstDueDate: firstDueDate,
+      savedPlanSetAt: nowISO,
+      updatedAt: nowISO,
       deletedAt: customer.deletedAt ?? null,
     };
     const nextSettings = await saveCustomer(updated, false);
@@ -867,10 +938,27 @@ export default function App() {
       },
     });
     await reloadData();
+    const fresh = await getAllData();
+    const freshCustomer =
+      fresh.customers.find((c) => c.id === params.updatedCustomer.id && !c.deletedAt) ||
+      params.updatedCustomer;
+    const freshEntries = fresh.ledgerEntries.filter(
+      (e) => e.customerId === params.updatedCustomer.id && !e.deletedAt
+    );
+    const freshSummary = computeCustomerLedger(freshCustomer, freshEntries);
+    const enrichedBill: BillSummaryParams = {
+      ...params.billSummary,
+      activePlans: freshSummary.activePlans,
+      monthlyInstallment: freshSummary.effectiveMonthlyInstallment,
+      remainingMonths: freshSummary.remainingMonths,
+      lastInstallment: freshSummary.lastInstallment,
+      nextDueDate: freshSummary.computedNextDueDate,
+      nextPaymentAmount: freshSummary.dueAmount,
+    };
     setGaveTargetCustomerId(null);
     setGotTargetCustomerId(null);
     showToast(t.toasts.entrySaved);
-    setBillPreview({ bill: params.billSummary, isFreshSave: true });
+    setBillPreview({ bill: enrichedBill, isFreshSave: true });
   };
 
   const reconcileCustomerPlanAfterMutation = async (customerId: string) => {
@@ -908,7 +996,7 @@ export default function App() {
           ...customer,
           firstDueDate,
           nextDueDate,
-          updatedAt: new Date().toISOString(),
+          updatedAt: customer.updatedAt,
           deletedAt: customer.deletedAt ?? null,
         },
         false
@@ -1089,6 +1177,7 @@ export default function App() {
     setEncryptedRestorePrompt(null);
     setDecryptPassword('');
     setDecryptError('');
+    syncPasswordBlockedRef.current = false;
     setSyncError(null);
     setPrunePrompt(null);
     setUnlocked(true);
@@ -1099,6 +1188,8 @@ export default function App() {
   // Google Drive Two-Way Sync Now
   const handleBackupNow = async () => {
     setSyncError(null);
+    syncPasswordBlockedRef.current = false;
+    manualSyncBusyRef.current = true;
     setBackupBusy(true);
     try {
       const token = await requestDriveAccessToken(lang, {
@@ -1117,6 +1208,7 @@ export default function App() {
         action: 'backup',
       });
     } finally {
+      manualSyncBusyRef.current = false;
       setBackupBusy(false);
     }
   };
@@ -1325,6 +1417,7 @@ export default function App() {
     if (!encryptedRestorePrompt) return;
     setDecryptError('');
     setBackupBusy(true);
+    manualSyncBusyRef.current = true;
     try {
       const payload = await unlockEncryptedBackup(
         encryptedRestorePrompt.envelope,
@@ -1346,11 +1439,16 @@ export default function App() {
         );
       }
     } catch (err) {
+      if (encryptedRestorePrompt.mode === 'sync') {
+        syncPasswordBlockedRef.current = true;
+        autoSyncRef.current?.pauseError();
+      }
       const errMsg =
         err instanceof Error ? err.message : t.toasts.wrongDecryptPassword;
       setDecryptError(errMsg);
       setSyncError(errMsg);
     } finally {
+      manualSyncBusyRef.current = false;
       setBackupBusy(false);
     }
   };
@@ -1524,30 +1622,30 @@ export default function App() {
   return (
     <div
       dir={dir}
-      className="min-h-[100dvh] bg-[#F7F9F8] text-[#0F1F1A] flex flex-col lg:flex-row overflow-x-clip"
+      className="min-h-[100dvh] bg-[var(--theme-bg)] text-[var(--theme-text)] flex flex-col lg:flex-row overflow-x-clip"
     >
       {/* Desktop Sidebar (Logical start side: Right in RTL Urdu, Left in LTR Roman/English) */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:start-0 bg-white border-e border-[#DDE5E1] z-30">
-        <div className="h-16 px-3.5 border-b border-[#EBF0EE] flex items-center">
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:start-0 bg-white border-e border-[var(--theme-border)] z-30">
+        <div className="h-16 px-3.5 border-b border-[var(--theme-divider)] flex items-center">
           {activeBusiness ? (
             <button
               type="button"
               onClick={() => setBusinessSwitcherOpen(true)}
-              className="w-full min-h-[44px] px-2.5 rounded-xl flex items-center justify-between gap-2 hover:bg-[#F1F5F3] transition text-start"
+              className="w-full min-h-[44px] px-2.5 rounded-xl flex items-center justify-between gap-2 hover:bg-[var(--theme-bg)] transition text-start"
               title={t.business.switcherTitle}
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <Logo size={36} label={t.logoAriaLabel} className="shrink-0" />
-                <span className="text-base font-bold text-[#0F1F1A] truncate">
+                <span className="text-base font-bold text-[var(--theme-text)] truncate">
                   <bdi className="bidi-plain">{activeBusiness.name}</bdi>
                 </span>
               </span>
-              <ChevronDown className="w-4 h-4 text-[#4A5D56] shrink-0" />
+              <ChevronDown className="w-4 h-4 text-[var(--theme-text-muted)] shrink-0" />
             </button>
           ) : (
             <div className="px-2 flex items-center gap-2.5 min-w-0">
               <Logo size={36} label={t.logoAriaLabel} className="shrink-0" />
-              <span className="text-base font-bold text-[#0F1F1A] truncate">
+              <span className="text-base font-bold text-[var(--theme-text)] truncate">
                 {t.appDefaultName}
               </span>
             </div>
@@ -1572,8 +1670,8 @@ export default function App() {
                 onClick={() => handleSelectTab(item.id)}
                 className={`w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-sm font-bold transition whitespace-nowrap disabled:opacity-40 ${
                   active
-                    ? 'bg-[#0B6B4F] text-white'
-                    : 'text-[#334155] hover:bg-[#F1F5F3] hover:text-[#0F1F1A]'
+                    ? 'bg-[var(--theme-primary)] text-white'
+                    : 'text-[#334155] hover:bg-[var(--theme-bg)] hover:text-[var(--theme-text)]'
                 }`}
               >
                 <Icon className="w-5 h-5 shrink-0" />
@@ -1583,7 +1681,7 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#EBF0EE]">
+        <div className="p-4 border-t border-[var(--theme-divider)]">
           <PWAInstallButton lang={lang} variant="compact" />
         </div>
       </aside>
@@ -1591,7 +1689,7 @@ export default function App() {
       {/* Main Content Area (Logical start padding matches sidebar width) */}
       <div className="flex-1 flex flex-col lg:ps-64 min-w-0">
         {/* Universal Top Bar on EVERY screen (fits cleanly down to 320px width) */}
-        <header className="no-print sticky top-0 z-30 pt-safe bg-white/95 backdrop-blur-sm border-b border-[#DDE5E1]">
+        <header className="no-print sticky top-0 z-30 pt-safe bg-[var(--header-bg)] text-[var(--header-fg)] border-b border-[var(--header-border)] [box-shadow:var(--header-shadow)]">
           <div className="min-h-[54px] px-3 min-[360px]:px-4 sm:px-6 px-safe flex items-center justify-between gap-1.5 sm:gap-2">
             {/* Mobile: Single Business Switcher trigger; Desktop: Current Screen Title */}
             <div className="min-w-0 flex-1">
@@ -1599,23 +1697,23 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setBusinessSwitcherOpen(true)}
-                  className="lg:hidden inline-flex items-center gap-2 max-w-full min-w-0 min-h-[40px] px-1.5 -ms-1.5 rounded-xl hover:bg-[#F1F5F3] transition text-start"
+                  className="lg:hidden inline-flex items-center gap-2 max-w-full min-w-0 min-h-[40px] px-1.5 -ms-1.5 rounded-xl hover:bg-[var(--header-hover-bg)] transition text-start"
                   aria-label={t.business.switcherTitle}
                 >
                   <Logo size={36} label={t.logoAriaLabel} className="shrink-0" />
-                  <span className="text-xs min-[360px]:text-sm sm:text-base font-bold text-[#0F1F1A] truncate">
+                  <span className="text-xs min-[360px]:text-sm sm:text-base font-bold text-[var(--header-fg)] truncate">
                     <bdi className="bidi-plain">{activeBusiness.name}</bdi>
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 min-[360px]:w-4 min-[360px]:h-4 text-[#4A5D56] shrink-0" />
+                  <ChevronDown className="w-3.5 h-3.5 min-[360px]:w-4 min-[360px]:h-4 text-[var(--header-muted)] shrink-0" />
                 </button>
               ) : (
-                <span className="lg:hidden inline-flex items-center gap-2 max-w-full min-w-0 text-xs min-[360px]:text-sm sm:text-base font-bold text-[#0F1F1A] truncate">
+                <span className="lg:hidden inline-flex items-center gap-2 max-w-full min-w-0 text-xs min-[360px]:text-sm sm:text-base font-bold text-[var(--header-fg)] truncate">
                   <Logo size={36} label={t.logoAriaLabel} className="shrink-0" />
                   <span className="truncate">{t.appDefaultName}</span>
                 </span>
               )}
 
-              <span className="hidden lg:inline text-base font-bold text-[#0F1F1A] truncate">
+              <span className="hidden lg:inline text-base font-bold text-[var(--header-fg)] truncate">
                 <bdi className="bidi-plain">{currentScreenTitle}</bdi>
               </span>
             </div>
@@ -1651,9 +1749,9 @@ export default function App() {
           !supplierModal.open &&
           !businessFormModal.open &&
           !isCalculatorView && (
-            <div className="no-print bg-[#ECFDF5] border-b border-[#A7F3D0] px-4 py-2 text-xs font-semibold text-[#065F46] flex flex-wrap items-center justify-center gap-2.5">
+            <div className="no-print bg-[var(--theme-primary-soft)] border-b border-[var(--theme-primary-border)] px-4 py-2 text-xs font-semibold text-[var(--theme-primary-text)] flex flex-wrap items-center justify-center gap-2.5">
               <div className="inline-flex items-center gap-1.5">
-                <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#0B6B4F]" />
+                <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[var(--theme-primary)]" />
                 <span>{t.pwa.updateReadyText}</span>
               </div>
               <button
@@ -1661,7 +1759,7 @@ export default function App() {
                 onClick={() => {
                   void applySwUpdate();
                 }}
-                className="min-h-[30px] px-3 rounded-lg bg-[#0B6B4F] text-white text-xs font-bold hover:bg-[#08543D] transition"
+                className="min-h-[30px] px-3 rounded-lg bg-[var(--theme-primary)] text-white text-xs font-bold hover:bg-[var(--theme-primary-dark)] transition"
               >
                 {t.pwa.refreshBtn}
               </button>
@@ -1874,6 +1972,10 @@ export default function App() {
               onDisconnectGoogleAccount={handleDisconnectGoogleAccount}
               onImportCsvData={handleImportCsvData}
               onImportDigiKhataJson={handleImportDigiKhataJson}
+              onSaveCustomerSavedPlan={handleSaveSavedInstallmentPlan}
+              onRefreshData={async () => {
+                await reloadData();
+              }}
               onResetAllData={handleResetAllData}
               onShowToast={showToast}
             />
@@ -1883,7 +1985,7 @@ export default function App() {
 
       {/* Mobile Fixed 5-Tab Bottom Navigation Bar (hidden on Customer & Supplier Ledger Pages) */}
       {showBottomNav && (
-        <nav className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 fixed-bottom-nav bg-white border-t border-[#DDE5E1] px-safe shadow-[0_-2px_10px_rgba(15,31,26,0.05)]">
+        <nav className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 fixed-bottom-nav bg-white border-t border-[var(--theme-border)] px-safe shadow-[0_-2px_10px_rgba(15,31,26,0.05)]">
           <div className="grid grid-cols-5 h-16">
             {mobileNavItems.map((item) => {
               const Icon = item.icon;
@@ -1895,8 +1997,8 @@ export default function App() {
                   onClick={() => handleSelectTab(item.id)}
                   className={`flex flex-col items-center justify-center gap-1 min-h-[44px] px-1 transition ${
                     active
-                      ? 'text-[#0B6B4F] font-bold'
-                      : 'text-[#4A5D56] font-medium'
+                      ? 'text-[var(--theme-primary)] font-bold'
+                      : 'text-[var(--theme-text-muted)] font-medium'
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
@@ -2059,12 +2161,12 @@ export default function App() {
               </button>
             </div>
 
-            <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 text-sm space-y-1">
-              <p className="font-bold text-[#065F46]">{t.modals.latestFound}</p>
-              <p className="text-xs font-mono text-[#065F46] truncate" dir="ltr">
+            <div className="rounded-xl bg-[var(--theme-primary-soft)] border border-[var(--theme-primary-border)] p-4 text-sm space-y-1">
+              <p className="font-bold text-[var(--theme-primary-text)]">{t.modals.latestFound}</p>
+              <p className="text-xs font-mono text-[var(--theme-primary-text)] truncate" dir="ltr">
                 {selectedBackupToRestore.name}
               </p>
-              <p className="text-[#0F1F1A]">
+              <p className="text-[var(--theme-text)]">
                 {t.modals.dateLabel}{' '}
                 <strong>
                   {formatDateTime(
@@ -2074,7 +2176,7 @@ export default function App() {
                   )}
                 </strong>
               </p>
-              <p className="text-[#0F1F1A]">
+              <p className="text-[var(--theme-text)]">
                 {t.modals.sizeLabel}{' '}
                 <strong className="font-num">
                   {formatBytes(selectedBackupToRestore.size)}
@@ -2084,10 +2186,10 @@ export default function App() {
 
             {driveBackupsList.files.length > 1 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-[#4A5D56]">
+                <p className="text-xs font-semibold text-[var(--theme-text-muted)]">
                   {t.modals.availableBackups(driveBackupsList.files.length)}
                 </p>
-                <div className="max-h-40 overflow-y-auto divide-y divide-[#EBF0EE] border border-[#DDE5E1] rounded-xl">
+                <div className="max-h-40 overflow-y-auto divide-y divide-[var(--theme-divider)] border border-[var(--theme-border)] rounded-xl">
                   {driveBackupsList.files.map((f) => (
                     <button
                       key={f.id}
@@ -2095,8 +2197,8 @@ export default function App() {
                       onClick={() => setSelectedBackupToRestore(f)}
                       className={`w-full px-3 py-2.5 text-start text-xs flex items-center justify-between gap-2 ${
                         selectedBackupToRestore.id === f.id
-                          ? 'bg-[#ECFDF5] font-bold text-[#0B6B4F]'
-                          : 'bg-white text-[#334155] hover:bg-[#F7F9F8]'
+                          ? 'bg-[var(--theme-primary-soft)] font-bold text-[var(--theme-primary-text)]'
+                          : 'bg-white text-[#334155] hover:bg-[var(--theme-bg)]'
                       }`}
                     >
                       <span className="truncate">
@@ -2116,7 +2218,7 @@ export default function App() {
                 type="button"
                 disabled={backupBusy}
                 onClick={handleConfirmDriveRestore}
-                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] disabled:opacity-60"
+                className="flex-1 min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] disabled:opacity-60"
               >
                 {backupBusy ? t.modals.restoringBtn : t.modals.confirmRestoreBtn}
               </button>
@@ -2165,13 +2267,17 @@ export default function App() {
               <button
                 type="submit"
                 disabled={backupBusy}
-                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] disabled:opacity-60"
+                className="flex-1 min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] disabled:opacity-60"
               >
                 {backupBusy ? t.modals.decryptingBtn : t.modals.decryptSubmitBtn}
               </button>
               <button
                 type="button"
                 onClick={() => {
+                  if (encryptedRestorePrompt.mode === 'sync') {
+                    syncPasswordBlockedRef.current = true;
+                    autoSyncRef.current?.pauseError();
+                  }
                   setEncryptedRestorePrompt(null);
                   setDecryptPassword('');
                   setDecryptError('');
@@ -2229,7 +2335,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleQuickCsvBackupFallback}
-                  className="w-full min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+                  className="w-full min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-2"
                 >
                   <FileSpreadsheet className="w-4 h-4 shrink-0" />
                   <span>{t.modals.driveFallbackCsvBtn}</span>
@@ -2241,7 +2347,7 @@ export default function App() {
                     setDriveFallbackModal(null);
                     handleSelectTab('settings');
                   }}
-                  className="w-full min-h-[48px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] inline-flex items-center justify-center gap-2"
+                  className="w-full min-h-[48px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-2"
                 >
                   <FileSpreadsheet className="w-4 h-4 shrink-0" />
                   <span>{t.modals.driveFallbackOpenSettingsBtn}</span>
@@ -2260,14 +2366,14 @@ export default function App() {
                       void handleStartGoogleRestore();
                     }
                   }}
-                  className="flex-1 min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white text-sm font-semibold text-[#0F1F1A] hover:bg-[#F7F9F8]"
+                  className="flex-1 min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white text-sm font-semibold text-[var(--theme-text)] hover:bg-[var(--theme-bg)]"
                 >
                   {t.modals.driveFallbackTryAgainBtn}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDriveFallbackModal(null)}
-                  className="min-h-[44px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-sm font-semibold text-[#4A5D56] hover:bg-[#F7F9F8]"
+                  className="min-h-[44px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-sm font-semibold text-[var(--theme-text-muted)] hover:bg-[var(--theme-bg)]"
                 >
                   {t.close}
                 </button>

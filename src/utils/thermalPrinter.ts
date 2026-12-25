@@ -6,6 +6,7 @@ import {
   formatDate,
   formatNumber,
   formatPKR,
+  getTodayISO,
 } from './formatters';
 
 export type ReceiptPaperSize = 'a4' | '80mm' | '58mm';
@@ -761,31 +762,75 @@ export function renderThermalReceiptCanvas(
   // Installment info when balance > 0
   if (
     params.totalDueNow > 0 &&
-    ((params.monthlyInstallment && params.monthlyInstallment > 0) || params.nextDueDate)
+    ((params.activePlans && params.activePlans.length > 0) ||
+      (params.monthlyInstallment && params.monthlyInstallment > 0) ||
+      params.nextDueDate)
   ) {
-    if (params.monthlyInstallment && params.monthlyInstallment > 0) {
-      pushKeyValueRow(tr.monthlyInstallment, formatPKR(params.monthlyInstallment), {
-        isNum: true,
-        bold: true,
-      });
-    }
-    if (plan && plan.months > 0) {
-      pushKeyValueRow(tr.remainingMonths, tb.remainingMonthsCount(plan.months), { bold: true });
-      pushKeyValueRow(
-        tr.installmentPlan,
-        tb.remainingMonthsBreakdown(
-          plan.regularCount,
-          formatPKR(plan.regularAmount),
-          plan.months,
-          plan.hasDifferentLast ? formatPKR(plan.lastInstallment) : undefined
-        ),
-        { isNum: true }
-      );
-    }
-    if (params.nextDueDate) {
-      pushKeyValueRow(tr.nextDueDate, formatDate(params.nextDueDate, params.lang), {
-        bold: true,
-      });
+    if (params.activePlans && params.activePlans.length > 0) {
+      for (const p of params.activePlans) {
+        const title = p.isSavedPlan
+          ? t.ledger.savedPlanLabel
+          : p.isUdhaar
+            ? p.label
+              ? `${t.ledger.udhaarLabel} — ${p.label}`
+              : t.ledger.udhaarLabel
+            : p.label ||
+              (p.saleDate
+                ? formatDate(p.saleDate, params.lang)
+                : tr.monthlyInstallment);
+        pushKeyValueRow(title, formatPKR(p.remainingAmount), {
+          isNum: true,
+          bold: true,
+        });
+        pushKeyValueRow(
+          p.isUdhaar
+            ? t.ledger.udhaarSingleLabel
+            : `${formatPKR(p.monthlyAmount)} · ${t.ledger.planMonthsLeft(p.monthsLeft)}`,
+          p.nextFutureDueDate ? formatDate(p.nextFutureDueDate, params.lang) : ''
+        );
+        if (p.overdueAmount > 0 && p.overdueSinceDate) {
+          pushKeyValueRow(
+            t.ledger.overdueSinceLine(
+              formatPKR(p.overdueAmount),
+              formatDate(p.overdueSinceDate, params.lang)
+            ),
+            '',
+            { bold: true }
+          );
+        }
+        if (p.dueTodayAmount > 0) {
+          pushKeyValueRow(
+            t.ledger.dueTodayAmountLine(formatPKR(p.dueTodayAmount)),
+            '',
+            { bold: true }
+          );
+        }
+      }
+    } else {
+      if (params.monthlyInstallment && params.monthlyInstallment > 0) {
+        pushKeyValueRow(tr.monthlyInstallment, formatPKR(params.monthlyInstallment), {
+          isNum: true,
+          bold: true,
+        });
+      }
+      if (plan && plan.months > 0) {
+        pushKeyValueRow(tr.remainingMonths, tb.remainingMonthsCount(plan.months), { bold: true });
+        pushKeyValueRow(
+          tr.installmentPlan,
+          tb.remainingMonthsBreakdown(
+            plan.regularCount,
+            formatPKR(plan.regularAmount),
+            plan.months,
+            plan.hasDifferentLast ? formatPKR(plan.lastInstallment) : undefined
+          ),
+          { isNum: true }
+        );
+      }
+      if (params.nextDueDate && params.nextDueDate > getTodayISO()) {
+        pushKeyValueRow(tr.nextDueDate, formatDate(params.nextDueDate, params.lang), {
+          bold: true,
+        });
+      }
     }
     pushDashedRule();
   }

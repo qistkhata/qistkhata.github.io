@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Contact, X } from 'lucide-react';
 import { getTranslations } from '../i18n/translations';
 import type { Customer, Language } from '../types/models';
@@ -56,10 +56,39 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const tc = t.customers;
   const canPickContacts = supportsContactPicker();
 
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const nameFieldWrapRef = useRef<HTMLDivElement | null>(null);
+
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState('');
   const [duplicateMatch, setDuplicateMatch] = useState<Customer | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const scrollFieldIntoView = (el: HTMLElement | null) => {
+    if (!el) return;
+    const container = dialogRef.current;
+    if (!container) {
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      return;
+    }
+    const cRect = container.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    const margin = 12;
+    if (eRect.top < cRect.top + margin) {
+      container.scrollTo({
+        top: Math.max(0, container.scrollTop + (eRect.top - cRect.top) - margin),
+        behavior: 'smooth',
+      });
+    } else if (eRect.bottom > cRect.bottom - margin) {
+      container.scrollTo({
+        top: Math.max(0, container.scrollTop + (eRect.bottom - cRect.bottom) + margin),
+        behavior: 'smooth',
+      });
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -81,6 +110,64 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     setError('');
     setDuplicateMatch(null);
   }, [open, editingCustomer, initialName]);
+
+  // Fit modal backdrop to visualViewport and keep focused input visible when OS keyboard opens
+  useEffect(() => {
+    if (!open) return;
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    const backdropEl = backdropRef.current;
+
+    const ensureFocusedVisible = () => {
+      const dialog = dialogRef.current;
+      const active = document.activeElement;
+      if (dialog && active instanceof HTMLElement && dialog.contains(active) && active.tagName === 'INPUT') {
+        const target =
+          active.getAttribute('data-field') === 'customer-name'
+            ? nameFieldWrapRef.current || active
+            : active;
+        scrollFieldIntoView(target);
+      }
+    };
+
+    const applyViewport = () => {
+      const el = backdropRef.current;
+      if (!vv || !el) return;
+      if (vv.height < window.innerHeight - 20) {
+        el.style.height = `${Math.round(vv.height)}px`;
+        el.style.top = `${Math.round(vv.offsetTop)}px`;
+        el.style.bottom = 'auto';
+      } else {
+        el.style.height = '';
+        el.style.top = '';
+        el.style.bottom = '';
+      }
+      ensureFocusedVisible();
+    };
+
+    const raf = window.requestAnimationFrame(() => {
+      applyViewport();
+      ensureFocusedVisible();
+    });
+    const timer = window.setTimeout(ensureFocusedVisible, 250);
+
+    if (vv) {
+      vv.addEventListener('resize', applyViewport);
+      vv.addEventListener('scroll', applyViewport);
+    }
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      if (vv) {
+        vv.removeEventListener('resize', applyViewport);
+        vv.removeEventListener('scroll', applyViewport);
+      }
+      if (backdropEl) {
+        backdropEl.style.height = '';
+        backdropEl.style.top = '';
+        backdropEl.style.bottom = '';
+      }
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -157,11 +244,15 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+    <div
+      ref={backdropRef}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 pt-2 sm:p-4"
+    >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        className="w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] p-5 sm:p-6 pb-safe-modal shadow-xl"
+        className="w-full sm:max-w-lg max-h-full sm:max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] p-5 sm:p-6 pb-safe-modal shadow-xl"
       >
         <div className="flex items-center justify-between gap-2 mb-4">
           <h2 className="text-lg font-bold text-[#0F1F1A] min-w-0">
@@ -182,7 +273,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           <button
             type="button"
             onClick={handlePickContact}
-            className="mb-4 w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] text-sm font-bold hover:bg-[#D1FAE5] inline-flex items-center justify-center gap-2 transition"
+            className="mb-4 w-full min-h-[44px] px-3 py-2 rounded-xl border border-[var(--theme-primary-border)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary-text)] text-sm font-bold hover:bg-[#D1FAE5] inline-flex items-center justify-center gap-2 transition"
           >
             <Contact className="w-4 h-4 shrink-0" />
             <span>{tc.pickFromContactsBtn}</span>
@@ -190,13 +281,29 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         )}
 
         {/* Only Name is required — no required attributes, no asterisks, form has noValidate */}
-        <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          <div>
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          onFocusCapture={(e) => {
+            const target = e.target;
+            if (target instanceof HTMLElement && target.tagName === 'INPUT') {
+              const scrollEl =
+                target.getAttribute('data-field') === 'customer-name'
+                  ? nameFieldWrapRef.current || target
+                  : target;
+              window.requestAnimationFrame(() => scrollFieldIntoView(scrollEl));
+              window.setTimeout(() => scrollFieldIntoView(scrollEl), 250);
+            }
+          }}
+          className="space-y-4"
+        >
+          <div ref={nameFieldWrapRef} className="scroll-mt-4 scroll-mb-6">
             <label className="block text-sm font-semibold text-[#0F1F1A] mb-1">
               {tc.nameLabel}
             </label>
             <input
               type="text"
+              data-field="customer-name"
               autoFocus
               value={form.name}
               onChange={(e) => {
@@ -205,7 +312,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 if (duplicateMatch) setDuplicateMatch(null);
               }}
               placeholder={tc.namePlaceholder}
-              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[var(--theme-primary)] scroll-mt-4 scroll-mb-6"
             />
           </div>
 
@@ -223,7 +330,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   if (duplicateMatch) setDuplicateMatch(null);
                 }}
                 placeholder={tc.phonePlaceholder}
-                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[#0B6B4F]"
+                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[var(--theme-primary)]"
               />
             </div>
 
@@ -237,7 +344,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 value={form.cnic}
                 onChange={(e) => setForm({ ...form, cnic: e.target.value })}
                 placeholder={tc.cnicPlaceholder}
-                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[#0B6B4F]"
+                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[var(--theme-primary)]"
               />
             </div>
           </div>
@@ -251,7 +358,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
               placeholder={tc.addressPlaceholder}
-              className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[var(--theme-primary)]"
             />
           </div>
 
@@ -265,7 +372,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 value={form.guarantorName}
                 onChange={(e) => setForm({ ...form, guarantorName: e.target.value })}
                 placeholder={tc.guarantorNamePlaceholder}
-                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[#0B6B4F]"
+                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[var(--theme-primary)]"
               />
             </div>
 
@@ -279,7 +386,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 value={form.guarantorPhone}
                 onChange={(e) => setForm({ ...form, guarantorPhone: e.target.value })}
                 placeholder={tc.guarantorPhonePlaceholder}
-                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[#0B6B4F]"
+                className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num text-left focus:outline-none focus:border-[var(--theme-primary)]"
               />
             </div>
           </div>
@@ -305,7 +412,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                       onClose();
                       onOpenExistingCustomer(targetId);
                     }}
-                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-[#0B6B4F] text-white text-xs sm:text-sm font-bold hover:bg-[#08543D]"
+                    className="flex-1 min-h-[42px] px-3 rounded-xl bg-[var(--theme-primary)] text-white text-xs sm:text-sm font-bold hover:bg-[var(--theme-primary-dark)]"
                   >
                     {tc.duplicateOpenBtn}
                   </button>
@@ -334,7 +441,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#0B6B4F] text-white font-bold text-base hover:bg-[#08543D] disabled:opacity-60"
+              className="flex-1 min-h-[48px] px-4 rounded-xl bg-[var(--theme-primary)] text-white font-bold text-base hover:bg-[var(--theme-primary-dark)] disabled:opacity-60"
             >
               {saving ? t.saving : t.save}
             </button>

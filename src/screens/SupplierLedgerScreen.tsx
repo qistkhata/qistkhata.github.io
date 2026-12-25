@@ -276,22 +276,16 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
         <div
           className={`rounded-xl p-4 border flex flex-wrap items-center justify-between gap-3 ${
             isPayable
-              ? 'bg-[#FFFBEB] border-[#FCD34D]'
-              : 'bg-[#ECFDF5] border-[#A7F3D0]'
+              ? 'bg-[var(--card-payable-bg)] border-[var(--card-payable-border)] text-[var(--card-payable-fg)]'
+              : 'bg-[var(--card-collection-bg)] border-[var(--card-collection-border)] text-[var(--card-collection-fg)]'
           }`}
         >
           <div>
-            <p
-              className={`text-xs font-semibold ${
-                isPayable ? 'text-[#92400E]' : 'text-[#065F46]'
-              }`}
-            >
+            <p className="text-xs font-bold opacity-90">
               {isAdvance ? ts.advanceLabel : ts.totalPayableHeaderLabel}
             </p>
             <p
-              className={`text-2xl sm:text-3xl font-bold font-num mt-0.5 ${
-                isPayable ? 'text-[#B45309]' : 'text-[#0B6B4F]'
-              }`}
+              className="text-2xl sm:text-3xl font-extrabold font-num mt-0.5"
               dir="ltr"
             >
               {formatPKR(Math.abs(summary.balance))}
@@ -389,7 +383,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
         <button
           type="button"
           onClick={() => onOpenEntrySheet('payment')}
-          className="min-h-[52px] rounded-xl bg-[#0B6B4F] hover:bg-[#08543D] text-white font-bold text-base flex items-center justify-center gap-2 transition"
+          className="min-h-[52px] rounded-xl bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] text-white font-bold text-base flex items-center justify-center gap-2 transition"
         >
           <ArrowDownLeft className="w-5 h-5" />
           <span>{ts.paySupplierBtn}</span>
@@ -523,7 +517,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
           <button
             type="button"
             onClick={() => onOpenEntrySheet('payment')}
-            className="min-h-[52px] px-2.5 py-1.5 rounded-xl bg-[#0B6B4F] hover:bg-[#08543D] active:scale-[0.98] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 text-center leading-snug transition"
+            className="min-h-[52px] px-2.5 py-1.5 rounded-xl bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] active:scale-[0.98] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 text-center leading-snug transition"
           >
             <ArrowDownLeft className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             <span>{ts.paySupplierBtn}</span>
@@ -623,6 +617,9 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
             <DigiCalculatorKeypad
               accent={editingEntry.type === 'purchase' ? 'red' : 'green'}
               compact
+              desktopCompact
+              hideKeypadLabel={t.calculator.hideKeypadBtn}
+              showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={editAmountStr}
               onKeyPress={handleEditKeypadPress}
               onRecallMemory={(valStr) => setEditAmountStr(valStr)}

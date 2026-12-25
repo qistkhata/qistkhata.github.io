@@ -408,10 +408,10 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   return (
     <div className="space-y-4 pb-8">
       {/* 1. TOP TOTAL MONEY & ACCOUNTS CARD */}
-      <section className="rounded-2xl bg-[#0B6B4F] text-white p-4 sm:p-5 shadow-sm space-y-4">
+      <section className="rounded-2xl bg-gradient-to-br from-[var(--theme-primary)] to-[var(--theme-primary-dark)] text-white p-4 sm:p-5 shadow-md space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#D1FAE5] flex items-center gap-1.5">
+            <p className="text-xs font-semibold text-[var(--theme-primary-on-dark)] flex items-center gap-1.5">
               <Wallet className="w-4 h-4 shrink-0" />
               <span>{tw.totalMoney}</span>
             </p>
@@ -434,7 +434,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
 
         {/* Accounts List */}
         <div className="space-y-2">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[#A7F3D0]">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--theme-primary-on-dark)]">
             {tw.accountsTitle}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -449,13 +449,13 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-                      <Icon className="w-4 h-4 text-[#D1FAE5]" />
+                      <Icon className="w-4 h-4 text-[var(--theme-primary-on-dark)]" />
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-white truncate leading-snug">
                         <bdi className="bidi-plain">{displayName}</bdi>
                       </p>
-                      <p className="text-[11px] text-[#A7F3D0] leading-tight">
+                      <p className="text-[11px] text-[var(--theme-primary-on-dark)] leading-tight">
                         {tw.accountTypes[acc.type]}
                       </p>
                     </div>
@@ -475,7 +475,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                       onClick={() => openEditAccount(acc)}
                       aria-label={tw.renameAccount}
                       title={tw.renameAccount}
-                      className="w-7 h-7 rounded-lg hover:bg-white/20 flex items-center justify-center text-[#D1FAE5] hover:text-white transition"
+                      className="w-7 h-7 rounded-lg hover:bg-white/20 flex items-center justify-center text-[var(--theme-primary-on-dark)] hover:text-white transition"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -521,19 +521,19 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
           onClick={() => handleOpenEntry('transfer')}
           className="min-h-[48px] px-2.5 rounded-xl bg-white hover:bg-[#F1F5F3] active:scale-[0.98] border border-[#CBD5E1] text-[#0F1F1A] font-bold text-xs sm:text-sm shadow-2xs flex items-center justify-center gap-1.5 transition"
         >
-          <ArrowLeftRight className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+          <ArrowLeftRight className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
           <span className="truncate">{tw.transferBtn}</span>
         </button>
       </section>
 
       {/* 3. MONTH & YEAR SELECTOR + 3 SUMMARY CARDS */}
-      <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 space-y-3.5">
+      <section className="rounded-2xl bg-white border border-[var(--theme-border)] p-4 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => handleShiftMonth(-1)}
             aria-label={tw.prevMonthAria}
-            className="w-10 h-10 rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] hover:bg-[#EBF0EE] flex items-center justify-center text-[#0F1F1A] transition"
+            className="w-10 h-10 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] hover:bg-[var(--theme-switcher-bg)] flex items-center justify-center text-[var(--theme-text)] transition"
           >
             <PrevIcon className="w-5 h-5" />
           </button>
@@ -543,7 +543,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               aria-label={tw.dateLabel}
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              className="min-h-[38px] rounded-lg border border-[#DDE5E1] bg-[#F7F9F8] px-2.5 text-sm font-bold text-[#0F1F1A]"
+              className="min-h-[38px] rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg)] px-2.5 text-sm font-bold text-[var(--theme-text)]"
             >
               {t.months.map((mName, idx) => (
                 <option key={idx} value={idx + 1}>
@@ -556,7 +556,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               dir="ltr"
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="min-h-[38px] rounded-lg border border-[#DDE5E1] bg-[#F7F9F8] px-2.5 text-sm font-bold font-num text-[#0F1F1A]"
+              className="min-h-[38px] rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg)] px-2.5 text-sm font-bold font-num text-[var(--theme-text)]"
             >
               {Array.from({ length: 7 }, (_, i) => initialParts[0] - 3 + i).map((yr) => (
                 <option key={yr} value={yr}>
@@ -570,7 +570,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
             type="button"
             onClick={() => handleShiftMonth(1)}
             aria-label={tw.nextMonthAria}
-            className="w-10 h-10 rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] hover:bg-[#EBF0EE] flex items-center justify-center text-[#0F1F1A] transition"
+            className="w-10 h-10 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg)] hover:bg-[var(--theme-switcher-bg)] flex items-center justify-center text-[var(--theme-text)] transition"
           >
             <NextIcon className="w-5 h-5" />
           </button>
@@ -593,8 +593,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 onClick={() => setSourceFilter(chip.id)}
                 className={`flex-1 min-h-[34px] px-3 rounded-lg text-xs font-bold transition ${
                   active
-                    ? 'bg-[#0B6B4F] text-white shadow-2xs'
-                    : 'bg-[#F1F5F3] text-[#334155] hover:bg-[#E2E8F0]'
+                    ? 'bg-[var(--theme-primary)] text-white shadow-2xs'
+                    : 'bg-[var(--theme-switcher-bg)] text-[#334155] hover:bg-[var(--theme-border)]'
                 }`}
               >
                 {chip.label}
@@ -662,7 +662,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               setNewCatInput('');
               setCategoriesModalOpen(true);
             }}
-            className="min-h-[34px] px-3 rounded-lg border border-[#DDE5E1] bg-[#F7F9F8] hover:bg-[#EBF0EE] text-xs font-bold text-[#0B6B4F] inline-flex items-center gap-1.5 transition"
+            className="min-h-[34px] px-3 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg)] hover:bg-[var(--theme-switcher-bg)] text-xs font-bold text-[var(--theme-primary)] inline-flex items-center gap-1.5 transition"
           >
             <Tags className="w-3.5 h-3.5 shrink-0" />
             <span>{tw.manageCategoriesBtn}</span>
@@ -755,7 +755,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                   onClick={() => setEntryFilter(chip.id)}
                   className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition ${
                     active
-                      ? 'bg-[#0B6B4F] text-white'
+                      ? 'bg-[var(--theme-primary)] text-white'
                       : 'bg-[#F1F5F3] text-[#334155] hover:bg-[#E2E8F0]'
                   }`}
                 >
@@ -841,7 +841,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                           {entry.note ? ` · ${entry.note}` : ''}
                         </span>
                         {isBusiness && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#0B6B4F] bg-[#ECFDF5] border border-[#A7F3D0] px-1.5 py-0.5 rounded shrink-0">
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--theme-primary-text)] bg-[var(--theme-primary-soft)] border border-[var(--theme-primary-border)] px-1.5 py-0.5 rounded shrink-0">
                             <Briefcase className="w-2.5 h-2.5 shrink-0" />
                             <span>{tw.businessBadge}</span>
                           </span>
@@ -873,7 +873,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#0B6B4F] flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-lg bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] flex items-center justify-center shrink-0">
               <Link2 className="w-4 h-4" />
             </span>
             <div className="min-w-0">
@@ -900,7 +900,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               });
             }}
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-              walletLinkBusiness ? 'bg-[#0B6B4F]' : 'bg-[#CBD5E1]'
+              walletLinkBusiness ? 'bg-[var(--theme-primary)]' : 'bg-[#CBD5E1]'
             }`}
           >
             <span
@@ -943,7 +943,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               <button
                 type="button"
                 onClick={() => openAddAccount(true)}
-                className="min-h-[40px] px-3 rounded-xl border border-[#0B6B4F]/30 bg-[#ECFDF5] hover:bg-[#D1FAE5] text-xs font-bold text-[#0B6B4F] shrink-0 transition whitespace-nowrap"
+                className="min-h-[40px] px-3 rounded-xl border border-[var(--theme-primary-border)] bg-[var(--theme-primary-soft)] hover:brightness-95 text-xs font-bold text-[var(--theme-primary-text)] shrink-0 transition whitespace-nowrap"
               >
                 {tw.addShopAccountBtn}
               </button>
@@ -1027,7 +1027,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                         onClick={() => setAccType(typeOpt)}
                         className={`min-h-[42px] rounded-xl border text-xs font-bold transition ${
                           accType === typeOpt
-                            ? 'bg-[#0B6B4F] text-white border-[#0B6B4F]'
+                            ? 'bg-[var(--theme-primary)] text-white border-[var(--theme-primary)]'
                             : 'bg-[#F7F9F8] text-[#334155] border-[#DDE5E1]'
                         }`}
                       >
@@ -1064,7 +1064,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               <button
                 type="submit"
                 disabled={accBusy}
-                className="flex-1 min-h-[48px] rounded-xl bg-[#0B6B4F] hover:bg-[#08543D] text-white font-bold text-sm disabled:opacity-60"
+                className="flex-1 min-h-[48px] rounded-xl bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] text-white font-bold text-sm disabled:opacity-60"
               >
                 {accBusy ? t.saving : t.save}
               </button>
@@ -1144,7 +1144,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               />
               <button
                 type="submit"
-                className="min-h-[44px] px-4 rounded-xl bg-[#0B6B4F] hover:bg-[#08543D] text-white text-xs font-bold shrink-0"
+                className="min-h-[44px] px-4 rounded-xl bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] text-white text-xs font-bold shrink-0"
               >
                 {tw.addCategoryBtn}
               </button>
@@ -1173,13 +1173,13 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                               void handleSaveRenameCategory(cat);
                             }
                           }}
-                          className="flex-1 min-h-[38px] rounded-lg border border-[#0B6B4F] px-2.5 text-sm"
+                          className="flex-1 min-h-[38px] rounded-lg border border-[var(--theme-primary)] px-2.5 text-sm"
                         />
                         <button
                           type="button"
                           onClick={() => void handleSaveRenameCategory(cat)}
                           aria-label={t.save}
-                          className="w-9 h-9 rounded-lg bg-[#0B6B4F] text-white flex items-center justify-center shrink-0"
+                          className="w-9 h-9 rounded-lg bg-[var(--theme-primary)] text-white flex items-center justify-center shrink-0"
                         >
                           <Check className="w-4 h-4" />
                         </button>
@@ -1199,7 +1199,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                             <bdi className="bidi-plain">{displayName}</bdi>
                           </span>
                           {cat.isSystem ? (
-                            <span className="text-[10px] font-bold text-[#0B6B4F] bg-[#ECFDF5] border border-[#A7F3D0] px-1.5 py-0.5 rounded shrink-0">
+                            <span className="text-[10px] font-bold text-[var(--theme-primary-text)] bg-[var(--theme-primary-soft)] border border-[var(--theme-primary-border)] px-1.5 py-0.5 rounded shrink-0">
                               {tw.systemBadge}
                             </span>
                           ) : cat.isDefault ? (

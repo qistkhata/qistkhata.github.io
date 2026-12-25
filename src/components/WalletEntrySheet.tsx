@@ -215,7 +215,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
       : effectiveKind === 'in'
         ? 'bg-[#15803D] hover:bg-[#166534]'
-        : 'bg-[#0B6B4F] hover:bg-[#08543D]';
+        : 'bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)]';
 
   const headerTitle = isEdit
     ? effectiveKind === 'in'
@@ -468,7 +468,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
                       if (isCompactDevice) hideKeypad();
                       setAddingCatOpen((prev) => !prev);
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#0B6B4F] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--theme-primary)] hover:underline"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{tw.addCategoryBtn}</span>
@@ -498,7 +498,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleQuickAddCatSubmit()}
-                      className="min-h-[40px] px-3 rounded-lg bg-[#0B6B4F] text-white text-xs font-bold hover:bg-[#08543D]"
+                      className="min-h-[40px] px-3 rounded-lg bg-[var(--theme-primary)] text-white text-xs font-bold hover:bg-[var(--theme-primary-dark)]"
                     >
                       {tw.addCategoryBtn}
                     </button>
@@ -566,7 +566,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
             {/* Date Row */}
             <div className="px-3 py-2.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-[#4A5D56] shrink-0">
-                <Calendar className="w-4 h-4 text-[#0B6B4F]" />
+                <Calendar className="w-4 h-4 text-[var(--theme-primary)]" />
                 <span>{tw.dateLabel}</span>
               </div>
               <div className="flex items-center gap-2">
@@ -667,6 +667,9 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
 
             <DigiCalculatorKeypad
               accent={accentColor}
+              desktopCompact
+              hideKeypadLabel={t.calculator.hideKeypadBtn}
+              showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => setAmountRaw(valStr)}
@@ -694,6 +697,8 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
             </div>
             <DigiCalculatorKeypad
               accent={accentColor}
+              desktopCompact
+              showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => setAmountRaw(valStr)}

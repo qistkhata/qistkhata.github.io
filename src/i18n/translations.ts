@@ -283,14 +283,26 @@ export interface TranslationStrings {
       last: string
     ) => string;
     combinedPlanSingle: (total: string, amount: string) => string;
+    activePlansHeading: (count: number) => string;
+    savedPlanLabel: string;
+    planRemainingLabel: string;
+    planMonthsLeft: (months: number) => string;
+    unplannedDebtLabel: string;
     planModalTitle: string;
+    planSelectLabel: string;
     planMonthlyInputLabel: string;
     planDueDateInputLabel: string;
     planClearDueDate: string;
+    overdueSinceLine: (amount: string, date: string) => string;
+    dueTodayAmountLine: (amount: string) => string;
     entriesHeading: (count: number) => string;
     noEntries: string;
     entryGaveInstallment: string;
     entryGaveCash: string;
+    entryGaveUdhaar: string;
+    udhaarLabel: string;
+    udhaarSingleLabel: string;
+    udhaarDueLabel: string;
     entryGot: string;
     entryAdvance: string;
     runningBalanceLabel: string;
@@ -327,6 +339,8 @@ export interface TranslationStrings {
     printSubtitle: string;
     datePrefix: string;
     costNotEnteredBadge: string;
+    importedBadge: string;
+    noDueDateSet: string;
     overdueDetail: (days: number, missed: number) => string;
   };
 
@@ -339,8 +353,16 @@ export interface TranslationStrings {
     entryDatePrefix: string;
     modeCash: string;
     modeCashDesc: string;
+    modeUdhaar: string;
+    modeUdhaarDesc: string;
     modeInstallments: string;
     modeInstallmentsDesc: string;
+    udhaarPromiseDateLabel: string;
+    udhaarNoPromiseDate: string;
+    udhaarSetDateLink: string;
+    udhaarClearDateLink: string;
+    udhaarSummaryWithDate: (amount: string, date: string) => string;
+    udhaarSummaryNoDate: (amount: string) => string;
     advanceLabel: string;
     advancePlaceholder: string;
     monthlyLabel: string;
@@ -361,6 +383,7 @@ export interface TranslationStrings {
     changeDateLink: string;
     hideDateLink: string;
     saveCashBtn: string;
+    saveUdhaarBtn: string;
     saveInstallmentBtn: string;
     errAmountRequired: string;
     errAdvanceTooHigh: string;
@@ -404,6 +427,7 @@ export interface TranslationStrings {
     titleSale: string;
     titlePayment: string;
     savedSuccess: string;
+    doneBtn: string;
     itemsLabel: string;
     itemNoteLabel: string;
     previousBalance: string;
@@ -499,6 +523,7 @@ export interface TranslationStrings {
     editBtn: string;
     deleteBtn: string;
     typeCashSale: string;
+    typeUdhaarSale: string;
     typeInstallmentSale: string;
     typePayment: string;
     typeAdvance: string;
@@ -744,6 +769,12 @@ export interface TranslationStrings {
     urduFontDesc: string;
     urduFontNastaliq: string;
     urduFontSimple: string;
+    colorThemeTitle: string;
+    colorThemeDesc: string;
+    themeMulticolor: string;
+    themeCalmBlue: string;
+    themeSoftGreen: string;
+    themeLocalOnlyNote: string;
     thermalOptionTitle: string;
     thermalOptionDesc: string;
     thermalOptionOn: string;
@@ -770,6 +801,8 @@ export interface TranslationStrings {
     syncStatusLabel: string;
     syncStatusReady: string;
     remind20Label: string;
+    autoSyncLabel: string;
+    autoSyncDesc: string;
     encryptionTitle: string;
     encryptionWarning: string;
     encryptionActive: string;
@@ -821,7 +854,6 @@ export interface TranslationStrings {
     digiKhataSuppliersLabel: string;
     digiKhataPayableLabel: string;
     digiKhataSettledNote: (custSettled: number, supSettled: number) => string;
-    digiKhataMatchOk: string;
     digiKhataMatchDiff: string;
     digiKhataSafeNote: string;
     digiKhataNoTargetError: string;
@@ -840,11 +872,12 @@ export interface TranslationStrings {
   whatsappTemplates: {
     reminder: (p: {
       customerName: string;
+      overdueAmount?: string;
+      overdueSinceDate?: string;
+      dueTodayAmount?: string;
       totalBalance: string;
-      monthlyInstallment?: string;
-      remainingMonthsCountText?: string;
-      remainingMonthsBreakdownText?: string;
-      nextDueDate?: string;
+      planLines?: string[];
+      nextPaymentLine?: string;
       shopName: string;
       shopPhone?: string;
       isOverdue?: boolean;
@@ -861,10 +894,8 @@ export interface TranslationStrings {
       totalDueNow: string;
       isCredit?: boolean;
       isCashSale?: boolean;
-      monthlyInstallment?: string;
-      remainingMonthsCountText?: string;
-      remainingMonthsBreakdownText?: string;
-      nextDueDate?: string;
+      planLines?: string[];
+      nextPaymentLine?: string;
       shopName: string;
       shopPhone?: string;
       shopAddress?: string;
@@ -1058,6 +1089,10 @@ export interface TranslationStrings {
     invalidFormat: string;
     wrongPassword: string;
     syncConflict: string;
+    syncUnreadablePasswordRequired: string;
+    firstSyncBusinessConflict: (localName: string, remoteName: string) => string;
+    clockSkewWarning: (diffMinutes: number) => string;
+    serverTimeUnavailable: string;
   };
 
   csvErrors: {
@@ -1437,14 +1472,26 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `کل بقایا ${total} | ${months} ماہ، ماہانہ ${monthly} | آخری قسط ${last}`,
       combinedPlanSingle: (total, amount) =>
         `کل بقایا ${total} | 1 قسط (${amount})`,
+      activePlansHeading: (count) => `فعال اقساط پلان (${count})`,
+      savedPlanLabel: 'پرانا پلان',
+      planRemainingLabel: 'بقایا',
+      planMonthsLeft: (months) => (months === 1 ? '1 ماہ باقی' : `${months} ماہ باقی`),
+      unplannedDebtLabel: 'بغیر پلان بقایا',
       planModalTitle: 'ماہانہ قسط اور اگلی تاریخ',
+      planSelectLabel: 'پلان منتخب کریں',
       planMonthlyInputLabel: 'ماہانہ قسط (PKR)',
-      planDueDateInputLabel: 'اگلی قسط کی تاریخ',
+      planDueDateInputLabel: 'غیر ادا شدہ اقساط کی شروعاتی تاریخ',
       planClearDueDate: 'تاریخ ختم کریں',
+      overdueSinceLine: (amount, date) => `زائد المیعاد: ${amount}، ${date} سے`,
+      dueTodayAmountLine: (amount) => `آج واجب الادا: ${amount}`,
       entriesHeading: (count) => `کھاتہ اندراجات (${count})`,
       noEntries: 'ابھی کوئی اندراج نہیں۔ نیچے "میں نے دیا" یا "مجھے ملا" دبائیں۔',
       entryGaveInstallment: 'میں نے دیا (اقساط)',
       entryGaveCash: 'نقد فروخت (بقایا میں شامل نہیں)',
+      entryGaveUdhaar: 'میں نے دیا (ادھار)',
+      udhaarLabel: 'ادھار',
+      udhaarSingleLabel: 'یکمشت ادائیگی',
+      udhaarDueLabel: 'ادائیگی کی تاریخ',
       entryGot: 'مجھے ملا',
       entryAdvance: 'ایڈوانس وصولی',
       runningBalanceLabel: 'بقایا',
@@ -1455,7 +1502,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       colGave: 'میں نے دیا',
       colGot: 'مجھے ملا',
       colBalance: 'بقایا',
-      totalDueNowLabel: 'اب کل واجب الادا',
+      totalDueNowLabel: 'کل بقایا',
       phonePrefix: 'فون:',
       cnicPrefix: 'شناختی کارڈ:',
       addressPrefix: 'پتہ:',
@@ -1483,6 +1530,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       printSubtitle: 'گاہک کا مکمل کھاتہ اسٹیٹمنٹ',
       datePrefix: 'تاریخ:',
       costNotEnteredBadge: 'لاگت درج نہیں',
+      importedBadge: 'درآمد شدہ',
+      noDueDateSet: 'قسط کی تاریخ مقرر نہیں',
       overdueDetail: (days, missed) => `${days} دن زائد المیعاد · ${missed} قسط باقی`,
     },
 
@@ -1495,8 +1544,16 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       entryDatePrefix: 'تاریخ:',
       modeCash: 'نقد (Cash)',
       modeCashDesc: 'بقایا نہیں بدلے گا، ریکارڈ محفوظ رہے گا',
+      modeUdhaar: 'ادھار',
+      modeUdhaarDesc: 'بعد میں ایک ساتھ ادائیگی، بقایا میں شامل ہو گا',
       modeInstallments: 'اقساط پر',
       modeInstallmentsDesc: 'بقایا کھاتے میں شامل ہو گا',
+      udhaarPromiseDateLabel: 'ادائیگی کی تاریخ (اختیاری)',
+      udhaarNoPromiseDate: 'تاریخ نہیں دی گئی',
+      udhaarSetDateLink: 'تاریخ لگائیں',
+      udhaarClearDateLink: 'تاریخ ہٹائیں',
+      udhaarSummaryWithDate: (amount, date) => `ادھار ${amount} — ادائیگی کی تاریخ: ${date}`,
+      udhaarSummaryNoDate: (amount) => `ادھار ${amount} — بغیر پلان بقایا میں شامل ہو گا`,
       advanceLabel: 'ایڈوانس رقم (اختیاری)',
       advancePlaceholder: '0',
       monthlyLabel: 'ماہانہ قسط (PKR)',
@@ -1518,6 +1575,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       changeDateLink: 'تاریخ بدلیں',
       hideDateLink: 'ٹھیک ہے',
       saveCashBtn: 'نقد فروخت محفوظ کریں',
+      saveUdhaarBtn: 'ادھار محفوظ کریں',
       saveInstallmentBtn: 'اقساط پر محفوظ کریں',
       errAmountRequired: 'براہِ کرم صفر سے زیادہ رقم درج کریں۔',
       errAdvanceTooHigh: 'ایڈوانس رقم کل رقم سے زیادہ نہیں ہو سکتی۔',
@@ -1562,12 +1620,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       titleSale: 'فروخت کا بل',
       titlePayment: 'وصولی کی رسید',
       savedSuccess: 'اندراج کامیابی سے محفوظ ہو گیا',
+      doneBtn: 'مکمل',
       itemsLabel: 'آئٹمز / سامان',
       itemNoteLabel: 'تفصیل / سامان',
       previousBalance: 'پچھلا بقایا',
       thisSale: 'یہ فروخت',
       paymentReceived: 'وصول شدہ رقم',
-      totalDueNow: 'اب کل واجب الادا',
+      totalDueNow: 'کل بقایا',
       customerCredit: 'گاہک کا کریڈٹ (جمع)',
       monthlyInstallmentLabel: 'ماہانہ قسط',
       remainingMonthsLabel: 'باقی مہینے',
@@ -1657,6 +1716,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       editBtn: 'ترمیم',
       deleteBtn: 'حذف',
       typeCashSale: 'نقد فروخت',
+      typeUdhaarSale: 'ادھار',
       typeInstallmentSale: 'اقساط فروخت',
       typePayment: 'وصولی',
       typeAdvance: 'ایڈوانس وصولی',
@@ -1930,6 +1990,12 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'اردو تحریر کے لیے نستعلیق یا سادہ فونٹ منتخب کریں۔ انگریزی حروف اور اعداد ہمیشہ سادہ فونٹ میں رہتے ہیں۔',
       urduFontNastaliq: 'نستعلیق',
       urduFontSimple: 'سادہ',
+      colorThemeTitle: 'رنگوں کی تھیم (Color theme)',
+      colorThemeDesc: 'اپنی پسند کے رنگ منتخب کریں۔ باقی، آج واجب اور وصول رقم کے رنگ ہمیشہ واضح رہتے ہیں۔',
+      themeMulticolor: 'ملٹی کلر (Multicolor)',
+      themeCalmBlue: 'ہلکا نیلا (Calm Blue)',
+      themeSoftGreen: 'نرم سبز (Soft Green)',
+      themeLocalOnlyNote: 'یہ انتخاب صرف اس ڈیوائس پر محفوظ رہتا ہے اور گوگل ڈرائیو میں سنک نہیں ہوتا۔',
       driveTitle: 'گوگل ڈرائیو سنک اور بیک اپ',
       signOutBtn: 'اکاؤنٹ منقطع کریں',
       switchAccountBtn: 'گوگل اکاؤنٹ بدلیں',
@@ -1957,6 +2023,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       syncStatusLabel: 'سنک کی صورتحال:',
       syncStatusReady: 'سنک کے لیے تیار',
       remind20Label: 'ہر 20 نئے اندراجات کے بعد سنک کی یاد دہانی دکھائیں',
+      autoSyncLabel: 'آٹو سنک (گوگل ڈرائیو)',
+      autoSyncDesc: 'آن ہونے پر ایپ کھلنے، انٹرنیٹ آنے اور آخری تبدیلی کے تقریباً 30 سیکنڈ بعد خودکار سنک کرے گا (صرف پہلے دستی سنک کے بعد)۔',
       encryptionTitle: 'بیک اپ پاس ورڈ (AES-GCM انکرپشن)',
       encryptionWarning:
         'اہم انتباہ: اگر آپ بیک اپ پاس ورڈ سیٹ کریں اور بعد میں بھول جائیں تو انکرپٹڈ بیک اپ کو کسی صورت واپس نہیں کھولا جا سکے گا۔ پاس ورڈ محفوظ جگہ لکھ لیں۔',
@@ -2006,7 +2074,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvConfirmBtn: 'ہاں، بحال کریں',
       digiKhataTitle: 'تصدیق شدہ DigiKhata JSON ضم کریں',
       digiKhataDesc:
-        'موجودہ ڈیٹا صاف کیے بغیر تصدیق شدہ DigiKhata JSON فائل سے گاہک (بشمول بیلنس کلیئر شدہ) اور سپلائرز کو "ابو ہشام کلیکشن" میں محفوظ طریقے سے ضم کریں۔ "Hisham test shop" اور دیگر کاروبار محفوظ رہیں گے۔',
+        'موجودہ ڈیٹا صاف کیے بغیر تصدیق شدہ DigiKhata JSON فائل سے گاہک (بشمول بیلنس کلیئر شدہ) اور سپلائرز کو موجودہ کاروبار میں محفوظ طریقے سے ضم کریں۔ دیگر کاروبار محفوظ رہیں گے۔',
       digiKhataPickFileBtn: 'JSON فائل منتخب کریں',
       digiKhataPasteBtn: 'JSON ٹیکسٹ پیسٹ کریں',
       digiKhataPasteTitle: 'Reconciled DigiKhata JSON پیسٹ کریں',
@@ -2022,12 +2090,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       digiKhataPayableLabel: 'خالص واجب الادا:',
       digiKhataSettledNote: (custSettled, supSettled) =>
         `شامل کلیئر شدہ کھاتے: ${custSettled} گاہک، ${supSettled} سپلائرز`,
-      digiKhataMatchOk: 'متوقع تصدیق شدہ رقم سے مکمل مطابقت رکھتا ہے',
       digiKhataMatchDiff: 'ضم کرنے سے پہلے نیچے درج کل رقم چیک کر لیں',
       digiKhataSafeNote:
-        'حفاظتی یقین دہانی: کوئی بھی موجودہ ڈیٹا صاف نہیں ہوگا اور "Hisham test shop" یا والٹ ریکارڈ میں کوئی تبدیلی نہیں ہوگی۔',
+        'حفاظتی یقین دہانی: کوئی بھی موجودہ ڈیٹا صاف نہیں ہوگا اور دیگر کاروبار یا والٹ ریکارڈ میں کوئی تبدیلی نہیں ہوگی۔',
       digiKhataNoTargetError:
-        'مطلوبہ کاروبار "ابو ہشام کلیکشن" نہیں ملا۔ "Hisham test shop" محفوظ ہے اس لیے امپورٹ روک دیا گیا۔',
+        'امپورٹ کے لیے کوئی فعال کاروبار نہیں ملا۔ براہ کرم پہلے کاروبار منتخب کریں یا بنائیں۔',
       digiKhataConfirmBtn: 'ہاں، ضم کریں',
     },
 
@@ -2050,23 +2117,27 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
             ? 'آپ کے کھاتے میں قسط کی ادائیگی واجب الادا ہے'
             : 'آپ کے کھاتے کی یاد دہانی',
           '',
-          'اب کل واجب الادا:',
-          p.totalBalance,
         ];
-        if (p.monthlyInstallment) {
-          lines.push('ماہانہ قسط:');
-          lines.push(p.monthlyInstallment);
+        if (p.overdueAmount) {
+          lines.push(
+            p.overdueSinceDate
+              ? `زائد المیعاد: ${p.overdueAmount}، ${p.overdueSinceDate} سے`
+              : `زائد المیعاد: ${p.overdueAmount}`
+          );
         }
-        if (p.remainingMonthsCountText) {
-          lines.push('باقی مہینے:');
-          lines.push(p.remainingMonthsCountText);
-          if (p.remainingMonthsBreakdownText) {
-            lines.push(p.remainingMonthsBreakdownText);
+        if (p.dueTodayAmount) {
+          lines.push(`آج واجب الادا: ${p.dueTodayAmount}`);
+        }
+        lines.push(`کل بقایا: ${p.totalBalance}`);
+        if (p.planLines && p.planLines.length > 0) {
+          lines.push('');
+          for (const planLine of p.planLines) {
+            lines.push(planLine);
           }
         }
-        if (p.nextDueDate) {
-          lines.push('اگلی قسط کی تاریخ:');
-          lines.push(p.nextDueDate);
+        if (p.nextPaymentLine) {
+          lines.push('');
+          lines.push(p.nextPaymentLine);
         }
         lines.push('');
         lines.push('براہِ کرم وقت پر ادائیگی فرما دیں۔ شکریہ');
@@ -2087,8 +2158,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
           p.date,
         ];
         if (p.receiptNo) {
-          lines.push('رسید نمبر:');
-          lines.push(p.receiptNo);
+          lines.push(`رسید نمبر: ${p.receiptNo}`);
         }
         if (p.itemLines && p.itemLines.length > 0) {
           lines.push('آئٹمز:');
@@ -2097,45 +2167,32 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
           }
         }
         if (p.itemNote) {
-          lines.push('تفصیل / سامان:');
-          lines.push(p.itemNote);
+          lines.push(`تفصیل: ${p.itemNote}`);
         }
         lines.push('');
         if (p.previousBalance !== undefined) {
-          lines.push('پچھلا بقایا:');
-          lines.push(p.previousBalance);
+          lines.push(`پچھلا بقایا: ${p.previousBalance}`);
         }
         if (p.thisSale !== undefined) {
-          lines.push('یہ فروخت:');
-          lines.push(p.thisSale);
+          lines.push(`یہ فروخت: ${p.thisSale}`);
         }
         if (p.paymentReceived !== undefined) {
-          lines.push('وصول شدہ رقم:');
-          lines.push(p.paymentReceived);
+          lines.push(`وصول شدہ: ${p.paymentReceived}`);
         }
-        lines.push(p.isCredit ? 'گاہک کا کریڈٹ (جمع):' : 'اب کل واجب الادا:');
-        lines.push(p.totalDueNow);
-        if (
-          p.monthlyInstallment ||
-          p.remainingMonthsCountText ||
-          p.nextDueDate
-        ) {
+        lines.push(
+          p.isCredit
+            ? `گاہک کا کریڈٹ (جمع): ${p.totalDueNow}`
+            : `کل بقایا: ${p.totalDueNow}`
+        );
+        if (p.planLines && p.planLines.length > 0) {
           lines.push('');
-        }
-        if (p.monthlyInstallment) {
-          lines.push('ماہانہ قسط:');
-          lines.push(p.monthlyInstallment);
-        }
-        if (p.remainingMonthsCountText) {
-          lines.push('باقی مہینے:');
-          lines.push(p.remainingMonthsCountText);
-          if (p.remainingMonthsBreakdownText) {
-            lines.push(p.remainingMonthsBreakdownText);
+          for (const planLine of p.planLines) {
+            lines.push(planLine);
           }
         }
-        if (p.nextDueDate) {
-          lines.push('اگلی قسط کی تاریخ:');
-          lines.push(p.nextDueDate);
+        if (p.nextPaymentLine) {
+          lines.push('');
+          lines.push(p.nextPaymentLine);
         }
         lines.push('');
         lines.push('شکریہ');
@@ -2276,7 +2333,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       previousBalance: 'پچھلا بقایا',
       thisSale: 'یہ فروخت',
       paymentReceived: 'وصول شدہ رقم',
-      totalDueNow: 'اب کل واجب الادا',
+      totalDueNow: 'کل بقایا',
       customerCredit: 'گاہک کا کریڈٹ (جمع)',
       monthlyInstallment: 'ماہانہ قسط',
       remainingMonths: 'باقی مہینے',
@@ -2296,7 +2353,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       colGave: 'دیا',
       colGot: 'ملا',
       colBalance: 'بقایا',
-      totalDueNow: 'اب کل واجب الادا',
+      totalDueNow: 'کل بقایا',
       noEntries: 'ابھی کوئی اندراج نہیں۔',
       moreEntriesNote: (count) => `مزید ${count} پرانے اندراجات PDF رپورٹ میں دیکھیں`,
     },
@@ -2404,6 +2461,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       invalidFormat: 'یہ درست قسط کھاتہ سنک/بیک اپ فائل نہیں ہے۔',
       wrongPassword: 'غلط بیک اپ پاس ورڈ — ڈیٹا ان لاک نہیں ہو سکا۔',
       syncConflict: 'دوسرے آلے پر ابھی تبدیلی ہوئی تھی — براہِ کرم دوبارہ "ابھی سنک کریں" دبائیں۔',
+      syncUnreadablePasswordRequired:
+        'ڈرائیو پر موجود ایک یا زیادہ سنک فائلیں موجودہ پاس ورڈ سے نہیں کھل سکیں۔ سنک روک دیا گیا ہے اور کوئی تبدیلی نہیں کی گئی۔ براہِ کرم درست پاس ورڈ درج کریں۔',
+      firstSyncBusinessConflict: (localName, remoteName) =>
+        `پہلی سنک روک دی گئی ہے کیونکہ اس آلے ("${localName}") اور ڈرائیو ("${remoteName}") دونوں میں ایک ہی پرانی ڈیفالٹ دکان ID اور الگ الگ ڈیٹا موجود ہے۔ کوئی تبدیلی یا اپلوڈ نہیں کیا گیا۔ براہِ کرم سنک سے پہلے کسی ایک کا نام/ڈیٹا چیک کریں۔`,
+      clockSkewWarning: (diffMinutes) =>
+        `آلے کی گھڑی گوگل کے وقت سے ${diffMinutes} منٹ مختلف ہے۔ سنک روک دیا گیا ہے اور کوئی تبدیلی یا اپلوڈ نہیں کیا گیا۔ براہِ کرم آلے کی تاریخ اور وقت درست کریں۔`,
+      serverTimeUnavailable:
+        'گوگل ڈرائیو سے سرور کا وقت حاصل نہیں ہو سکا، اس لیے محفوظ رہنے کے لیے سنک روک دیا گیا ہے۔ کوئی تبدیلی یا اپلوڈ نہیں کیا گیا۔',
     },
 
     csvErrors: {
@@ -2800,14 +2865,26 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `Kul baqaya ${total} | ${months} mahine, mahana ${monthly} | aakhri qist ${last}`,
       combinedPlanSingle: (total, amount) =>
         `Kul baqaya ${total} | 1 qist (${amount})`,
+      activePlansHeading: (count) => `Active Qist Plans (${count})`,
+      savedPlanLabel: 'Purana Plan',
+      planRemainingLabel: 'Baqaya',
+      planMonthsLeft: (months) => (months === 1 ? '1 mahina baqi' : `${months} mahine baqi`),
+      unplannedDebtLabel: 'Baghair plan baqaya',
       planModalTitle: 'Mahana Qist aur Agli Tarikh',
+      planSelectLabel: 'Plan chunein',
       planMonthlyInputLabel: 'Mahana Qist (PKR)',
-      planDueDateInputLabel: 'Agli Qist Ki Tarikh',
+      planDueDateInputLabel: 'Ada na hui qiston ki shuru ki tarikh',
       planClearDueDate: 'Tarikh hatayein',
+      overdueSinceLine: (amount, date) => `Zaaid-ul-Mead: ${amount}, ${date} se`,
+      dueTodayAmountLine: (amount) => `Aaj wajib-ul-ada: ${amount}`,
       entriesHeading: (count) => `Khata Entries (${count})`,
       noEntries: 'Abhi koi entry nahi. Neeche "Maine Diya" ya "Mujhe Mila" dabayein.',
       entryGaveInstallment: 'Maine Diya (Iqsat)',
       entryGaveCash: 'Cash Farokht (Baqaya nahi badla)',
+      entryGaveUdhaar: 'Maine Diya (Udhaar)',
+      udhaarLabel: 'Udhaar',
+      udhaarSingleLabel: 'Ek payment',
+      udhaarDueLabel: 'Tareekh',
       entryGot: 'Mujhe Mila',
       entryAdvance: 'Advance Wasooli',
       runningBalanceLabel: 'Baqaya',
@@ -2818,7 +2895,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       colGave: 'Maine Diya',
       colGot: 'Mujhe Mila',
       colBalance: 'Baqaya',
-      totalDueNowLabel: 'Ab Kul Baqaya',
+      totalDueNowLabel: 'Kul Baqaya',
       phonePrefix: 'Phone:',
       cnicPrefix: 'CNIC:',
       addressPrefix: 'Pata:',
@@ -2846,6 +2923,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       printSubtitle: 'Customer Khata Statement',
       datePrefix: 'Tarikh:',
       costNotEnteredBadge: 'Laagat darj nahi',
+      importedBadge: 'Imported',
+      noDueDateSet: 'Due date set nahi',
       overdueDetail: (days, missed) => `${days} din late · ${missed} qist baqi`,
     },
 
@@ -2858,8 +2937,16 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       entryDatePrefix: 'Tarikh:',
       modeCash: 'Cash (Naqd)',
       modeCashDesc: 'Baqaya nahi badlega, history mein rahega',
+      modeUdhaar: 'Udhaar',
+      modeUdhaarDesc: 'Baad mein ek saath adaigi, baqaya mein shamil hoga',
       modeInstallments: 'Iqsat (Installments)',
       modeInstallmentsDesc: 'Baqaya khate mein shamil hoga',
+      udhaarPromiseDateLabel: 'Wada tareekh (optional)',
+      udhaarNoPromiseDate: 'Koi tareekh nahi',
+      udhaarSetDateLink: 'Tareekh lagayein',
+      udhaarClearDateLink: 'Tareekh hatayein',
+      udhaarSummaryWithDate: (amount, date) => `Udhaar ${amount} — adaigi ki tareekh: ${date}`,
+      udhaarSummaryNoDate: (amount) => `Udhaar ${amount} — baghair plan baqaya mein shamil hoga`,
       advanceLabel: 'Advance (optional)',
       advancePlaceholder: '0',
       monthlyLabel: 'Mahana Qist (PKR)',
@@ -2881,6 +2968,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       changeDateLink: 'Tarikh badlein',
       hideDateLink: 'Theek hai',
       saveCashBtn: 'Cash Farokht Save Karein',
+      saveUdhaarBtn: 'Udhaar Save Karein',
       saveInstallmentBtn: 'Iqsat Par Save Karein',
       errAmountRequired: 'Barah-e-karam zero se zyada raqam darj karein.',
       errAdvanceTooHigh: 'Advance raqam kul raqam se zyada nahi ho sakti.',
@@ -2925,12 +3013,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       titleSale: 'Farokht Bill',
       titlePayment: 'Wasooli Raseed',
       savedSuccess: 'Entry kamyabi se save ho gayi',
+      doneBtn: 'Theek hai (Done)',
       itemsLabel: 'Items / Samaan',
       itemNoteLabel: 'Tafseel / Samaan',
       previousBalance: 'Pichla Baqaya',
       thisSale: 'Yeh Farokht',
       paymentReceived: 'Wasooli',
-      totalDueNow: 'Ab Kul Baqaya',
+      totalDueNow: 'Kul Baqaya',
       customerCredit: 'Customer Credit (Jama)',
       monthlyInstallmentLabel: 'Mahana Qist',
       remainingMonthsLabel: 'Baqi Mahine',
@@ -3019,6 +3108,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       editBtn: 'Edit',
       deleteBtn: 'Delete',
       typeCashSale: 'Cash Farokht',
+      typeUdhaarSale: 'Udhaar',
       typeInstallmentSale: 'Iqsat Farokht',
       typePayment: 'Wasooli',
       typeAdvance: 'Advance Wasooli',
@@ -3292,6 +3382,12 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'Urdu likhai ke liye Nastaliq ya Simple font chunein. English huroof aur numbers hamesha simple font mein rehte hain.',
       urduFontNastaliq: 'Nastaliq',
       urduFontSimple: 'Simple',
+      colorThemeTitle: 'Color theme (Rang)',
+      colorThemeDesc: 'Apni pasand ke rang chunein. Overdue hamesha surkh, aaj wali qist peeli/amber aur wasool raqam sabz rehti hai.',
+      themeMulticolor: 'Multicolor',
+      themeCalmBlue: 'Calm Blue',
+      themeSoftGreen: 'Soft Green',
+      themeLocalOnlyNote: 'Ye pasand sirf is device par save hoti hai aur Google Drive par sync nahi hoti.',
       driveTitle: 'Google Drive Sync aur Backup',
       signOutBtn: 'Disconnect',
       switchAccountBtn: 'Google Account Badlein',
@@ -3319,6 +3415,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       syncStatusLabel: 'Sync Status:',
       syncStatusReady: 'Sync ke liye tayyar',
       remind20Label: 'Har 20 naye indraj ke baad sync ki yaad dehani dikhayein',
+      autoSyncLabel: 'Auto-sync (Google Drive)',
+      autoSyncDesc: 'On hone par app khulne, internet aane aur aakhri tabdeeli ke taqreeban 30 second baad khudkar sync karega (sirf pehle manual sync ke baad).',
       encryptionTitle: 'Backup Password (AES-GCM Encryption)',
       encryptionWarning:
         'Aham Intibah: Agar aap backup password set kar ke bhool jayein to encrypted backup kisi soorat wapas nahi khul sakega. Password mehfooz jagah likh lein.',
@@ -3369,7 +3467,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvConfirmBtn: 'Haan, Bahal Karein',
       digiKhataTitle: 'Import Reconciled DigiKhata JSON',
       digiKhataDesc:
-        'Maujooda data saaf kiye baghair reconciled DigiKhata JSON file se customers (settled samait) aur suppliers ko "ابو ہشام کلیکشن" mein mehfooz tareeqe se merge karein. "Hisham test shop" bilkul mehfooz rahega.',
+        'Maujooda data saaf kiye baghair reconciled DigiKhata JSON file se customers (settled samait) aur suppliers ko maujooda karobar mein mehfooz tareeqe se merge karein. Doosre karobar mehfooz rahenge.',
       digiKhataPickFileBtn: 'JSON File Chunein',
       digiKhataPasteBtn: 'JSON Paste Karein',
       digiKhataPasteTitle: 'Reconciled DigiKhata JSON Paste Karein',
@@ -3385,12 +3483,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       digiKhataPayableLabel: 'Net Payable:',
       digiKhataSettledNote: (custSettled, supSettled) =>
         `Settled accounts shamil: ${custSettled} customers, ${supSettled} suppliers`,
-      digiKhataMatchOk: 'Expected reconciled totals se bilkul match karta hai',
       digiKhataMatchDiff: 'Merge karne se pehle neechay diye totals verify kar lein',
       digiKhataSafeNote:
-        'Mehfooz merge: Koi store clear nahi hoga aur "Hisham test shop" ya wallet records ko chhua nahi jayega.',
+        'Mehfooz merge: Koi store clear nahi hoga aur doosre karobar ya wallet records ko chhua nahi jayega.',
       digiKhataNoTargetError:
-        'Target karobar "ابو ہشام کلیکشن" nahi mila. "Hisham test shop" ko mehfooz rakhne ke liye import roka gaya.',
+        'Import ke liye koi active karobar nahi mila. Pehle karobar chunein ya banayein.',
       digiKhataConfirmBtn: 'Haan, Merge Karein',
     },
 
@@ -3413,23 +3510,27 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
             ? 'Aap ke khate mein qist ki adaigi late ho chuki hai'
             : 'Aap ke khate ki yaad dehani',
           '',
-          'Ab Kul Baqaya:',
-          p.totalBalance,
         ];
-        if (p.monthlyInstallment) {
-          lines.push('Mahana Qist:');
-          lines.push(p.monthlyInstallment);
+        if (p.overdueAmount) {
+          lines.push(
+            p.overdueSinceDate
+              ? `Zaaid-ul-Mead: ${p.overdueAmount}, ${p.overdueSinceDate} se`
+              : `Zaaid-ul-Mead: ${p.overdueAmount}`
+          );
         }
-        if (p.remainingMonthsCountText) {
-          lines.push('Baqi Mahine:');
-          lines.push(p.remainingMonthsCountText);
-          if (p.remainingMonthsBreakdownText) {
-            lines.push(p.remainingMonthsBreakdownText);
+        if (p.dueTodayAmount) {
+          lines.push(`Aaj wajib-ul-ada: ${p.dueTodayAmount}`);
+        }
+        lines.push(`Kul Baqaya: ${p.totalBalance}`);
+        if (p.planLines && p.planLines.length > 0) {
+          lines.push('');
+          for (const planLine of p.planLines) {
+            lines.push(planLine);
           }
         }
-        if (p.nextDueDate) {
-          lines.push('Agli Qist Ki Tarikh:');
-          lines.push(p.nextDueDate);
+        if (p.nextPaymentLine) {
+          lines.push('');
+          lines.push(p.nextPaymentLine);
         }
         lines.push('');
         lines.push('Barah-e-karam waqt par adaigi farma dein. Shukriya');
@@ -3450,8 +3551,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
           p.date,
         ];
         if (p.receiptNo) {
-          lines.push('Raseed No:');
-          lines.push(p.receiptNo);
+          lines.push(`Raseed No: ${p.receiptNo}`);
         }
         if (p.itemLines && p.itemLines.length > 0) {
           lines.push('Items:');
@@ -3460,45 +3560,32 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
           }
         }
         if (p.itemNote) {
-          lines.push('Tafseel / Samaan:');
-          lines.push(p.itemNote);
+          lines.push(`Tafseel: ${p.itemNote}`);
         }
         lines.push('');
         if (p.previousBalance !== undefined) {
-          lines.push('Pichla Baqaya:');
-          lines.push(p.previousBalance);
+          lines.push(`Pichla Baqaya: ${p.previousBalance}`);
         }
         if (p.thisSale !== undefined) {
-          lines.push('Yeh Farokht:');
-          lines.push(p.thisSale);
+          lines.push(`Yeh Farokht: ${p.thisSale}`);
         }
         if (p.paymentReceived !== undefined) {
-          lines.push('Wasooli:');
-          lines.push(p.paymentReceived);
+          lines.push(`Wasooli: ${p.paymentReceived}`);
         }
-        lines.push(p.isCredit ? 'Customer Credit (Jama):' : 'Ab Kul Baqaya:');
-        lines.push(p.totalDueNow);
-        if (
-          p.monthlyInstallment ||
-          p.remainingMonthsCountText ||
-          p.nextDueDate
-        ) {
+        lines.push(
+          p.isCredit
+            ? `Customer Credit (Jama): ${p.totalDueNow}`
+            : `Kul Baqaya: ${p.totalDueNow}`
+        );
+        if (p.planLines && p.planLines.length > 0) {
           lines.push('');
-        }
-        if (p.monthlyInstallment) {
-          lines.push('Mahana Qist:');
-          lines.push(p.monthlyInstallment);
-        }
-        if (p.remainingMonthsCountText) {
-          lines.push('Baqi Mahine:');
-          lines.push(p.remainingMonthsCountText);
-          if (p.remainingMonthsBreakdownText) {
-            lines.push(p.remainingMonthsBreakdownText);
+          for (const planLine of p.planLines) {
+            lines.push(planLine);
           }
         }
-        if (p.nextDueDate) {
-          lines.push('Agli Qist Ki Tarikh:');
-          lines.push(p.nextDueDate);
+        if (p.nextPaymentLine) {
+          lines.push('');
+          lines.push(p.nextPaymentLine);
         }
         lines.push('');
         lines.push('Shukriya');
@@ -3639,7 +3726,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       previousBalance: 'Pichla Baqaya',
       thisSale: 'Yeh Farokht',
       paymentReceived: 'Wasooli',
-      totalDueNow: 'Ab Kul Baqaya',
+      totalDueNow: 'Kul Baqaya',
       customerCredit: 'Customer Credit (Jama)',
       monthlyInstallment: 'Mahana Qist',
       remainingMonths: 'Baqi Mahine',
@@ -3659,7 +3746,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       colGave: 'Diya',
       colGot: 'Mila',
       colBalance: 'Baqaya',
-      totalDueNow: 'Ab Kul Baqaya',
+      totalDueNow: 'Kul Baqaya',
       noEntries: 'Abhi koi entry nahi.',
       moreEntriesNote: (count) => `Mazeed ${count} purani entries PDF Report mein dekhein`,
     },
@@ -3767,6 +3854,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       invalidFormat: 'Yeh durust Qist Khata sync/backup file nahi hai.',
       wrongPassword: 'Galat backup password — data unlock nahi ho saka.',
       syncConflict: 'Doosre device par abhi tabdeeli hui thi — barah-e-karam dobara "Abhi Sync Karein" dabayein.',
+      syncUnreadablePasswordRequired:
+        'Drive par maujood ek ya zyada sync files maujooda password se nahi khul sakein. Sync rok diya gaya hai aur koi tabdeeli nahi ki gayi. Barah-e-karam sahi password darj karein.',
+      firstSyncBusinessConflict: (localName, remoteName) =>
+        `Pehli sync rok di gayi hai kyunke is device ("${localName}") aur Drive ("${remoteName}") dono mein ek hi purani default dukaan ID aur alag alag data maujood hai. Koi tabdeeli ya upload nahi kiya gaya. Barah-e-karam pehle data check karein.`,
+      clockSkewWarning: (diffMinutes) =>
+        `Device ki ghari Google ke waqt se ${diffMinutes} minute mukhtalif hai. Sync rok diya gaya hai aur koi tabdeeli ya upload nahi kiya gaya. Barah-e-karam device ki date aur time sahi karein.`,
+      serverTimeUnavailable:
+        'Google Drive se server ka waqt hasil nahi ho saka, is liye mehfooz rehne ke liye sync rok diya gaya hai. Koi tabdeeli ya upload nahi kiya gaya.',
     },
 
     csvErrors: {
@@ -4165,14 +4260,26 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `Total balance ${total} | ${months} months at ${monthly} | last installment ${last}`,
       combinedPlanSingle: (total, amount) =>
         `Total balance ${total} | 1 installment of ${amount}`,
+      activePlansHeading: (count) => `Active Installment Plans (${count})`,
+      savedPlanLabel: 'Saved Plan',
+      planRemainingLabel: 'Remaining',
+      planMonthsLeft: (months) => (months === 1 ? '1 month left' : `${months} months left`),
+      unplannedDebtLabel: 'Unplanned balance',
       planModalTitle: 'Installment Plan & Due Date',
+      planSelectLabel: 'Select Plan',
       planMonthlyInputLabel: 'Monthly Installment (PKR)',
-      planDueDateInputLabel: 'Next Due Date',
+      planDueDateInputLabel: 'Unpaid installments start from',
       planClearDueDate: 'Clear due date',
+      overdueSinceLine: (amount, date) => `Overdue: ${amount}, since ${date}`,
+      dueTodayAmountLine: (amount) => `Due today: ${amount}`,
       entriesHeading: (count) => `Ledger Entries (${count})`,
       noEntries: 'No entries yet. Tap "I GAVE" or "I GOT" below.',
       entryGaveInstallment: 'I Gave (Installments)',
       entryGaveCash: 'Cash Sale (Balance unchanged)',
+      entryGaveUdhaar: 'I Gave (Udhaar)',
+      udhaarLabel: 'Udhaar',
+      udhaarSingleLabel: 'One-time payment',
+      udhaarDueLabel: 'Due',
       entryGot: 'I Got',
       entryAdvance: 'Advance Received',
       runningBalanceLabel: 'Bal',
@@ -4183,7 +4290,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       colGave: 'I Gave',
       colGot: 'I Got',
       colBalance: 'Balance',
-      totalDueNowLabel: 'Total due now',
+      totalDueNowLabel: 'Total balance',
       phonePrefix: 'Phone:',
       cnicPrefix: 'CNIC:',
       addressPrefix: 'Area:',
@@ -4211,6 +4318,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       printSubtitle: 'Customer Ledger Statement',
       datePrefix: 'Date:',
       costNotEnteredBadge: 'Cost not entered',
+      importedBadge: 'Imported',
+      noDueDateSet: 'No due date set',
       overdueDetail: (days, missed) =>
         `Overdue by ${days} ${days === 1 ? 'day' : 'days'} · ${missed} missed ${
           missed === 1 ? 'installment' : 'installments'
@@ -4226,8 +4335,16 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       entryDatePrefix: 'Date:',
       modeCash: 'Cash',
       modeCashDesc: 'Balance unchanged, saved in history',
+      modeUdhaar: 'Udhaar',
+      modeUdhaarDesc: 'Pay later in one payment, adds to balance',
       modeInstallments: 'Installments',
       modeInstallmentsDesc: 'Adds remaining to customer balance',
+      udhaarPromiseDateLabel: 'Promise date (optional)',
+      udhaarNoPromiseDate: 'No promise date',
+      udhaarSetDateLink: 'Set date',
+      udhaarClearDateLink: 'Clear date',
+      udhaarSummaryWithDate: (amount, date) => `Udhaar ${amount} — due on ${date}`,
+      udhaarSummaryNoDate: (amount) => `Udhaar ${amount} — added as unplanned balance`,
       advanceLabel: 'Advance (optional)',
       advancePlaceholder: '0',
       monthlyLabel: 'Monthly Installment (PKR)',
@@ -4249,6 +4366,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       changeDateLink: 'Change date',
       hideDateLink: 'Done',
       saveCashBtn: 'Save Cash Entry',
+      saveUdhaarBtn: 'Save Udhaar',
       saveInstallmentBtn: 'Save Installment Sale',
       errAmountRequired: 'Please enter an amount greater than 0.',
       errAdvanceTooHigh: 'Advance cannot exceed the total amount.',
@@ -4293,12 +4411,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       titleSale: 'Sale Bill',
       titlePayment: 'Payment Receipt',
       savedSuccess: 'Entry saved successfully',
+      doneBtn: 'Done',
       itemsLabel: 'Items',
       itemNoteLabel: 'Item / Note',
       previousBalance: 'Previous balance',
       thisSale: 'This sale',
       paymentReceived: 'Payment received',
-      totalDueNow: 'Total due now',
+      totalDueNow: 'Total balance',
       customerCredit: 'Customer Credit',
       monthlyInstallmentLabel: 'Monthly installment',
       remainingMonthsLabel: 'Remaining months',
@@ -4389,6 +4508,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       editBtn: 'Edit',
       deleteBtn: 'Delete',
       typeCashSale: 'Cash Sale',
+      typeUdhaarSale: 'Udhaar',
       typeInstallmentSale: 'Installment Sale',
       typePayment: 'Payment Received',
       typeAdvance: 'Advance Payment',
@@ -4663,6 +4783,12 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'Choose Nastaliq or Simple font for Urdu script. English letters and numbers always stay in the normal system font.',
       urduFontNastaliq: 'Nastaliq',
       urduFontSimple: 'Simple',
+      colorThemeTitle: 'Color theme',
+      colorThemeDesc: 'Choose your preferred look. Overdue stays red, due today amber, and received money green in every theme.',
+      themeMulticolor: 'Multicolor',
+      themeCalmBlue: 'Calm Blue',
+      themeSoftGreen: 'Soft Green',
+      themeLocalOnlyNote: 'Saved on this device only. It is not synced to Google Drive.',
       driveTitle: 'Google Drive Sync & Backup',
       signOutBtn: 'Disconnect',
       switchAccountBtn: 'Switch Google Account',
@@ -4690,6 +4816,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       syncStatusLabel: 'Sync status:',
       syncStatusReady: 'Ready to sync',
       remind20Label: 'Show sync reminder after every 20 new changes',
+      autoSyncLabel: 'Auto-sync (Google Drive)',
+      autoSyncDesc: 'When enabled, syncs automatically on app open, when coming online, and ~30 seconds after the last change (only after at least one manual sync).',
       encryptionTitle: 'Backup Password (AES-GCM Encryption)',
       encryptionWarning:
         'Important warning: If you set a backup password and forget it, your encrypted backup can NEVER be recovered. Write it down safely.',
@@ -4739,7 +4867,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       csvConfirmBtn: 'Yes, Restore',
       digiKhataTitle: 'Import Reconciled DigiKhata JSON',
       digiKhataDesc:
-        'Safely merge customers (including settled accounts) and suppliers from a reconciled DigiKhata JSON file into "ابو ہشام کلیکشن" without clearing existing data. "Hisham test shop" stays untouched.',
+        'Safely merge customers (including settled accounts) and suppliers from a reconciled DigiKhata JSON file into your selected business without clearing existing data. Other businesses stay untouched.',
       digiKhataPickFileBtn: 'Select JSON File',
       digiKhataPasteBtn: 'Paste JSON',
       digiKhataPasteTitle: 'Paste Reconciled DigiKhata JSON',
@@ -4755,12 +4883,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       digiKhataPayableLabel: 'Net Payable:',
       digiKhataSettledNote: (custSettled, supSettled) =>
         `Settled accounts included: ${custSettled} customers, ${supSettled} suppliers`,
-      digiKhataMatchOk: 'Matches expected reconciled totals exactly',
       digiKhataMatchDiff: 'Please review the computed totals below before merging',
       digiKhataSafeNote:
-        'Safe merge: No stores are cleared, and "Hisham test shop" and wallet records will not be modified or deleted.',
+        'Safe merge: No stores are cleared, and other businesses and wallet records will not be modified or deleted.',
       digiKhataNoTargetError:
-        'Target business "ابو ہشام کلیکشن" was not found. Import stopped to keep "Hisham test shop" safe.',
+        'No active target business was found for import. Please create or select a business first.',
       digiKhataConfirmBtn: 'Yes, Merge Safely',
     },
 
@@ -4783,23 +4910,27 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
             ? 'Payment reminder - your installment is overdue'
             : 'Friendly ledger reminder',
           '',
-          'Total due now:',
-          p.totalBalance,
         ];
-        if (p.monthlyInstallment) {
-          lines.push('Monthly installment:');
-          lines.push(p.monthlyInstallment);
+        if (p.overdueAmount) {
+          lines.push(
+            p.overdueSinceDate
+              ? `Overdue: ${p.overdueAmount}, since ${p.overdueSinceDate}`
+              : `Overdue: ${p.overdueAmount}`
+          );
         }
-        if (p.remainingMonthsCountText) {
-          lines.push('Remaining months:');
-          lines.push(p.remainingMonthsCountText);
-          if (p.remainingMonthsBreakdownText) {
-            lines.push(p.remainingMonthsBreakdownText);
+        if (p.dueTodayAmount) {
+          lines.push(`Due today: ${p.dueTodayAmount}`);
+        }
+        lines.push(`Total balance: ${p.totalBalance}`);
+        if (p.planLines && p.planLines.length > 0) {
+          lines.push('');
+          for (const planLine of p.planLines) {
+            lines.push(planLine);
           }
         }
-        if (p.nextDueDate) {
-          lines.push('Next due date:');
-          lines.push(p.nextDueDate);
+        if (p.nextPaymentLine) {
+          lines.push('');
+          lines.push(p.nextPaymentLine);
         }
         lines.push('');
         lines.push('Please arrange payment on time. Thank you');
@@ -4820,8 +4951,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
           p.date,
         ];
         if (p.receiptNo) {
-          lines.push('Receipt No:');
-          lines.push(p.receiptNo);
+          lines.push(`Receipt No: ${p.receiptNo}`);
         }
         if (p.itemLines && p.itemLines.length > 0) {
           lines.push('Items:');
@@ -4830,45 +4960,32 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
           }
         }
         if (p.itemNote) {
-          lines.push('Item / Note:');
-          lines.push(p.itemNote);
+          lines.push(`Item: ${p.itemNote}`);
         }
         lines.push('');
         if (p.previousBalance !== undefined) {
-          lines.push('Previous balance:');
-          lines.push(p.previousBalance);
+          lines.push(`Previous balance: ${p.previousBalance}`);
         }
         if (p.thisSale !== undefined) {
-          lines.push('This sale:');
-          lines.push(p.thisSale);
+          lines.push(`This sale: ${p.thisSale}`);
         }
         if (p.paymentReceived !== undefined) {
-          lines.push('Payment received:');
-          lines.push(p.paymentReceived);
+          lines.push(`Payment received: ${p.paymentReceived}`);
         }
-        lines.push(p.isCredit ? 'Customer Credit:' : 'Total due now:');
-        lines.push(p.totalDueNow);
-        if (
-          p.monthlyInstallment ||
-          p.remainingMonthsCountText ||
-          p.nextDueDate
-        ) {
+        lines.push(
+          p.isCredit
+            ? `Customer Credit: ${p.totalDueNow}`
+            : `Total balance: ${p.totalDueNow}`
+        );
+        if (p.planLines && p.planLines.length > 0) {
           lines.push('');
-        }
-        if (p.monthlyInstallment) {
-          lines.push('Monthly installment:');
-          lines.push(p.monthlyInstallment);
-        }
-        if (p.remainingMonthsCountText) {
-          lines.push('Remaining months:');
-          lines.push(p.remainingMonthsCountText);
-          if (p.remainingMonthsBreakdownText) {
-            lines.push(p.remainingMonthsBreakdownText);
+          for (const planLine of p.planLines) {
+            lines.push(planLine);
           }
         }
-        if (p.nextDueDate) {
-          lines.push('Next due date:');
-          lines.push(p.nextDueDate);
+        if (p.nextPaymentLine) {
+          lines.push('');
+          lines.push(p.nextPaymentLine);
         }
         lines.push('');
         lines.push('Thank you');
@@ -5009,7 +5126,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       previousBalance: 'Previous balance',
       thisSale: 'This sale',
       paymentReceived: 'Payment received',
-      totalDueNow: 'Total due now',
+      totalDueNow: 'Total balance',
       customerCredit: 'Customer Credit',
       monthlyInstallment: 'Monthly installment',
       remainingMonths: 'Remaining months',
@@ -5029,7 +5146,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       colGave: 'Gave',
       colGot: 'Got',
       colBalance: 'Balance',
-      totalDueNow: 'Total due now',
+      totalDueNow: 'Total balance',
       noEntries: 'No entries yet.',
       moreEntriesNote: (count) => `See ${count} earlier entries in PDF Report`,
     },
@@ -5137,6 +5254,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       invalidFormat: 'This is not a valid Qist Khata sync/backup file.',
       wrongPassword: 'Incorrect backup password — unable to decrypt data.',
       syncConflict: 'Another device just updated Drive at the same time. Please tap Sync Now again.',
+      syncUnreadablePasswordRequired:
+        'One or more sync files on Drive could not be read or decrypted with the current password. Sync stopped with no changes. Please enter the correct password.',
+      firstSyncBusinessConflict: (localName, remoteName) =>
+        `First sync stopped because both this device ("${localName}") and Drive ("${remoteName}") share the legacy default business ID with different names and separate data. Nothing was changed or uploaded.`,
+      clockSkewWarning: (diffMinutes) =>
+        `Your device clock differs from Google's time by ${diffMinutes} minutes. Sync stopped with no changes or upload. Please fix your device date and time.`,
+      serverTimeUnavailable:
+        'Could not read Google Drive server time, so sync was stopped instead of guessing. Nothing was changed or uploaded.',
     },
 
     csvErrors: {

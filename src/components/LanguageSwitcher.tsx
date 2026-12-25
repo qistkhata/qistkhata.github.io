@@ -26,8 +26,8 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
               aria-pressed={active}
               className={`min-h-[48px] px-2.5 rounded-xl border text-xs sm:text-sm font-bold transition whitespace-nowrap ${
                 active
-                  ? 'bg-[#0B6B4F] text-white border-[#0B6B4F]'
-                  : 'bg-white text-[#0F1F1A] border-[#CBD5E1] hover:bg-[#F7F9F8]'
+                  ? 'bg-[var(--theme-primary)] text-white border-[var(--theme-primary)]'
+                  : 'bg-white text-[var(--theme-text)] border-[#CBD5E1] hover:bg-[var(--theme-bg)]'
               }`}
             >
               {opt.fullLabel}
@@ -40,7 +40,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
 
   return (
     <div
-      className="inline-flex items-center p-0.5 rounded-lg bg-[#E9EFEC] border border-[#D5DFDA] shrink-0"
+      className="inline-flex items-center p-0.5 rounded-lg bg-[var(--theme-switcher-bg)] border border-[var(--theme-switcher-border)] shrink-0"
       role="group"
       aria-label="Language"
       dir="ltr"
@@ -55,8 +55,8 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
             aria-pressed={active}
             className={`min-h-[32px] px-1.5 min-[360px]:px-2 min-[400px]:px-2.5 rounded-md text-[11px] min-[360px]:text-xs font-bold transition whitespace-nowrap ${
               active
-                ? 'bg-[#0B6B4F] text-white shadow-xs'
-                : 'text-[#334155] hover:text-[#0F1F1A]'
+                ? 'bg-[var(--theme-primary)] text-white shadow-xs'
+                : 'text-[#334155] hover:text-[var(--theme-text)]'
             }`}
           >
             {opt.shortLabel}

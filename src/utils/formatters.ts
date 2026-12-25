@@ -90,31 +90,37 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-const DEVICE_ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function normalizeDeviceId(raw?: string | null): string | undefined {
   if (!raw || typeof raw !== 'string') return undefined;
-  const cleaned = raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const trimmed = raw.trim();
+  if (UUID_REGEX.test(trimmed)) return trimmed.toLowerCase();
+  const cleaned = trimmed.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (cleaned.length < 3 || cleaned.length > 12) return undefined;
   return cleaned;
 }
 
-export function generateDeviceId(length = 8): string {
-  const chars: string[] = [];
+export function generateDeviceId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    const bytes = new Uint8Array(length);
     crypto.getRandomValues(bytes);
-    for (let i = 0; i < length; i++) {
-      chars.push(DEVICE_ID_ALPHABET[bytes[i] % DEVICE_ID_ALPHABET.length]);
+  } else {
+    for (let i = 0; i < 16; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
     }
-    return chars.join('');
   }
-  for (let i = 0; i < length; i++) {
-    chars.push(
-      DEVICE_ID_ALPHABET[Math.floor(Math.random() * DEVICE_ID_ALPHABET.length)]
-    );
-  }
-  return chars.join('');
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(
+    16,
+    20
+  )}-${hex.slice(20)}`;
 }
 
 export function formatReceiptNo(
@@ -126,7 +132,7 @@ export function formatReceiptNo(
   const seqStr = String(cleanSeq).padStart(4, '0');
   const cleanDevice = normalizeDeviceId(deviceId);
   if (cleanDevice) {
-    return `QK-${cleanDevice}-${seqStr}`;
+    return `QK-${cleanDevice.toUpperCase()}-${seqStr}`;
   }
   return `QK-${seqStr}`;
 }
@@ -138,10 +144,11 @@ export function parseDeviceReceiptSeq(
   if (!receiptNo) return null;
   const cleanDevice = normalizeDeviceId(deviceId);
   if (!cleanDevice) return null;
+  const escaped = cleanDevice.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = receiptNo
     .trim()
     .toUpperCase()
-    .match(new RegExp(`^QK-${cleanDevice}-(\\d+)$`));
+    .match(new RegExp(`^QK-${escaped}-(\\d+)$`));
   if (!match) return null;
   const n = Number(match[1]);
   return Number.isFinite(n) && n >= 1 ? Math.round(n) : null;
@@ -266,15 +273,138 @@ export function buildSmsUrl(phone: string | undefined, message: string): string 
   return `sms:${cleaned}?&body=${encoded}`;
 }
 
+function formatMessagePlans(
+  params: {
+    balance: number;
+    activePlans?: ActiveInstallmentPlan[];
+    nextPaymentAmount?: number;
+    nextDueDate?: string;
+    todayISO?: string;
+  },
+  lang: Language
+): { planLines?: string[]; nextPaymentLine?: string } {
+  if (params.balance <= 0) {
+    return {};
+  }
+
+  const t = getTranslations(lang);
+  const todayLocal = normalizeLocalDateISO(params.todayISO, getLocalTodayISO());
+  const plans = params.activePlans && params.activePlans.length > 0 ? params.activePlans : [];
+  const planLines: string[] = [];
+
+  for (const p of plans) {
+    if (p.isUdhaar) {
+      const title = p.saleDate && p.label
+        ? `${t.ledger.udhaarLabel} — ${p.label} (${formatDate(p.saleDate, lang)})`
+        : p.saleDate
+          ? `${t.ledger.udhaarLabel} (${formatDate(p.saleDate, lang)})`
+          : p.label
+            ? `${t.ledger.udhaarLabel} — ${p.label}`
+            : t.ledger.udhaarLabel;
+      const duePart =
+        p.overdueAmount > 0 && p.overdueSinceDate
+          ? t.ledger.overdueSinceLine(
+              formatPKR(p.overdueAmount),
+              formatDate(p.overdueSinceDate, lang)
+            )
+          : p.dueTodayAmount > 0
+            ? t.ledger.dueTodayAmountLine(formatPKR(p.dueTodayAmount))
+            : `${t.ledger.udhaarDueLabel}: ${formatDate(p.nextFutureDueDate || p.nextDueDate, lang)}`;
+      planLines.push(`• ${title}`);
+      planLines.push(`${t.ledger.planRemainingLabel} ${formatPKR(p.remainingAmount)} | ${duePart}`);
+      continue;
+    }
+
+    const title = p.isSavedPlan
+      ? t.ledger.savedPlanLabel
+      : p.saleDate && p.label
+        ? `${p.label} (${formatDate(p.saleDate, lang)})`
+        : p.saleDate
+          ? formatDate(p.saleDate, lang)
+          : p.label || t.ledger.savedPlanLabel;
+
+    const monthlyLabel =
+      lang === 'ur' ? 'ماہانہ' : lang === 'roman' ? 'Mahana' : 'Monthly';
+    planLines.push(`• ${title}`);
+    planLines.push(
+      `${t.ledger.planRemainingLabel} ${formatPKR(p.remainingAmount)} | ${monthlyLabel} ${formatPKR(p.monthlyAmount)} | ${t.ledger.planMonthsLeft(p.monthsLeft)}`
+    );
+  }
+
+  // "Next payment" MUST strictly be a future date (> todayLocal), never past or today.
+  let futureDate: string | undefined;
+  let unpaidOnFuture = 0;
+
+  if (plans.length > 0) {
+    const futureCandidates = plans
+      .map((p) => {
+        const d =
+          p.nextFutureDueDate && p.nextFutureDueDate > todayLocal
+            ? p.nextFutureDueDate
+            : p.nextDueDate > todayLocal
+              ? p.nextDueDate
+              : undefined;
+        const amt =
+          p.nextFutureDueDate && p.nextFutureDueDate > todayLocal
+            ? p.nextFutureDueAmount ?? p.nextDueAmount
+            : p.nextDueDate > todayLocal
+              ? p.nextDueAmount
+              : 0;
+        return d && amt > 0 ? { date: d, amount: amt } : null;
+      })
+      .filter((x): x is { date: string; amount: number } => x !== null);
+
+    if (futureCandidates.length > 0) {
+      futureDate = futureCandidates.reduce(
+        (min, c) => (c.date < min ? c.date : min),
+        futureCandidates[0].date
+      );
+      unpaidOnFuture = futureCandidates
+        .filter((c) => c.date === futureDate)
+        .reduce((sum, c) => sum + c.amount, 0);
+    }
+  } else if (params.nextDueDate && params.nextDueDate > todayLocal) {
+    futureDate = params.nextDueDate;
+    unpaidOnFuture =
+      params.nextPaymentAmount && params.nextPaymentAmount > 0
+        ? Math.round(params.nextPaymentAmount)
+        : 0;
+  }
+
+  let nextPaymentLine: string | undefined;
+  if (futureDate && futureDate > todayLocal && unpaidOnFuture > 0) {
+    const formattedAmount = formatPKR(unpaidOnFuture);
+    const formattedDate = formatDate(futureDate, lang);
+    if (lang === 'ur') {
+      nextPaymentLine = `اگلی ادائیگی: ${formattedAmount} (${formattedDate})`;
+    } else if (lang === 'roman') {
+      nextPaymentLine = `Agli adaigi: ${formattedAmount} (${formattedDate})`;
+    } else {
+      nextPaymentLine = `Next payment: ${formattedAmount} on ${formattedDate}`;
+    }
+  }
+
+  return {
+    planLines: planLines.length > 0 ? planLines : undefined,
+    nextPaymentLine,
+  };
+}
+
 export interface WhatsAppReminderParams {
   phone?: string;
   customerName: string;
   totalBalance: number;
+  overdueAmount?: number;
+  overdueSinceDate?: string;
+  dueTodayAmount?: number;
   monthlyInstallment?: number;
   nextDueDate?: string;
+  nextPaymentAmount?: number;
+  activePlans?: ActiveInstallmentPlan[];
   shopName: string;
   shopPhone?: string;
   isOverdue?: boolean;
+  todayISO?: string;
 }
 
 export function buildWhatsAppReminderMessage(
@@ -282,36 +412,51 @@ export function buildWhatsAppReminderMessage(
   lang: Language
 ): string {
   const t = getTranslations(lang);
+  const todayLocal = normalizeLocalDateISO(params.todayISO, getLocalTodayISO());
   const displayShopName = params.shopName?.trim() || t.appDefaultName;
-  const plan =
-    params.totalBalance > 0 && params.monthlyInstallment && params.monthlyInstallment > 0
-      ? calculateBalancePlan(params.totalBalance, params.monthlyInstallment)
-      : null;
-  const remainingMonthsCountText =
-    plan && plan.months > 0 ? t.billModal.remainingMonthsCount(plan.months) : undefined;
-  const remainingMonthsBreakdownText =
-    plan && plan.months > 0
-      ? t.billModal.remainingMonthsBreakdown(
-          plan.regularCount,
-          formatPKR(plan.regularAmount),
-          plan.months,
-          plan.hasDifferentLast ? formatPKR(plan.lastInstallment) : undefined
-        )
-      : undefined;
+  const overdueVal =
+    params.overdueAmount && params.overdueAmount > 0 ? Math.round(params.overdueAmount) : 0;
+  const dueTodayVal =
+    params.dueTodayAmount && params.dueTodayAmount > 0 ? Math.round(params.dueTodayAmount) : 0;
+
+  let resolvedOverdueSince: string | undefined;
+  if (overdueVal > 0) {
+    if (params.overdueSinceDate && params.overdueSinceDate < todayLocal) {
+      resolvedOverdueSince = params.overdueSinceDate;
+    } else if (params.activePlans && params.activePlans.length > 0) {
+      const planDates = params.activePlans
+        .map((p) => p.overdueSinceDate || (p.nextDueDate < todayLocal ? p.nextDueDate : undefined))
+        .filter((d): d is string => Boolean(d && d < todayLocal));
+      if (planDates.length > 0) {
+        resolvedOverdueSince = planDates.reduce((min, d) => (d < min ? d : min), planDates[0]);
+      }
+    } else if (params.nextDueDate && params.nextDueDate < todayLocal) {
+      resolvedOverdueSince = params.nextDueDate;
+    }
+  }
+
+  const { planLines, nextPaymentLine } = formatMessagePlans(
+    {
+      balance: params.totalBalance,
+      activePlans: params.activePlans,
+      nextPaymentAmount: params.nextPaymentAmount,
+      nextDueDate: params.nextDueDate,
+      todayISO: todayLocal,
+    },
+    lang
+  );
 
   return t.whatsappTemplates.reminder({
     customerName: params.customerName,
+    overdueAmount: overdueVal > 0 ? formatPKR(overdueVal) : undefined,
+    overdueSinceDate: resolvedOverdueSince ? formatDate(resolvedOverdueSince, lang) : undefined,
+    dueTodayAmount: dueTodayVal > 0 ? formatPKR(dueTodayVal) : undefined,
     totalBalance: formatPKR(params.totalBalance),
-    monthlyInstallment:
-      params.monthlyInstallment && params.monthlyInstallment > 0
-        ? formatPKR(params.monthlyInstallment)
-        : undefined,
-    remainingMonthsCountText,
-    remainingMonthsBreakdownText,
-    nextDueDate: params.nextDueDate ? formatDate(params.nextDueDate, lang) : undefined,
+    planLines,
+    nextPaymentLine,
     shopName: displayShopName,
     shopPhone: params.shopPhone,
-    isOverdue: params.isOverdue,
+    isOverdue: params.isOverdue || overdueVal > 0,
   });
 }
 
@@ -342,6 +487,10 @@ export interface BillSummaryParams {
   remainingMonths?: number;
   lastInstallment?: number;
   nextDueDate?: string;
+  /** Unpaid total on the earliest due date */
+  nextPaymentAmount?: number;
+  /** Per-sale active installment plans (computed on the fly) */
+  activePlans?: ActiveInstallmentPlan[];
   shopName: string;
   shopPhone?: string;
   shopAddress?: string;
@@ -356,22 +505,15 @@ export function buildWhatsAppBillMessage(params: BillSummaryParams, lang: Langua
 
   const isCredit = params.totalDueNow < 0;
   const displayShopName = params.shopName?.trim() || t.appDefaultName;
-  const plan =
-    params.totalDueNow > 0 && params.monthlyInstallment && params.monthlyInstallment > 0
-      ? calculateBalancePlan(params.totalDueNow, params.monthlyInstallment)
-      : null;
-
-  const remainingMonthsCountText =
-    plan && plan.months > 0 ? t.billModal.remainingMonthsCount(plan.months) : undefined;
-  const remainingMonthsBreakdownText =
-    plan && plan.months > 0
-      ? t.billModal.remainingMonthsBreakdown(
-          plan.regularCount,
-          formatPKR(plan.regularAmount),
-          plan.months,
-          plan.hasDifferentLast ? formatPKR(plan.lastInstallment) : undefined
-        )
-      : undefined;
+  const { planLines, nextPaymentLine } = formatMessagePlans(
+    {
+      balance: params.totalDueNow,
+      activePlans: params.activePlans,
+      nextPaymentAmount: params.nextPaymentAmount,
+      nextDueDate: params.nextDueDate,
+    },
+    lang
+  );
 
   const itemLines =
     params.items && params.items.length > 0
@@ -395,16 +537,8 @@ export function buildWhatsAppBillMessage(params: BillSummaryParams, lang: Langua
     totalDueNow: formatPKR(Math.abs(params.totalDueNow)),
     isCredit,
     isCashSale: params.isCashSale,
-    monthlyInstallment:
-      params.totalDueNow > 0 && params.monthlyInstallment && params.monthlyInstallment > 0
-        ? formatPKR(params.monthlyInstallment)
-        : undefined,
-    remainingMonthsCountText,
-    remainingMonthsBreakdownText,
-    nextDueDate:
-      params.totalDueNow > 0 && params.nextDueDate
-        ? formatDate(params.nextDueDate, lang)
-        : undefined,
+    planLines,
+    nextPaymentLine,
     shopName: displayShopName,
     shopPhone: params.shopPhone,
     shopAddress: params.shopAddress,
@@ -503,6 +637,31 @@ export interface ComputedLedgerEntry extends LedgerEntry {
   runningBalance: number;
 }
 
+export interface ActiveInstallmentPlan {
+  id: string;
+  isSavedPlan: boolean;
+  isUdhaar?: boolean;
+  label?: string;
+  saleDate?: string;
+  originalAmount: number;
+  remainingAmount: number;
+  monthlyAmount: number;
+  monthsLeft: number;
+  lastInstallment: number;
+  nextDueDate: string;
+  nextDueAmount: number;
+  /** Unpaid amount due strictly before today for this plan */
+  overdueAmount: number;
+  /** Earliest unpaid due date strictly before today for this plan */
+  overdueSinceDate?: string;
+  /** Unpaid amount due today for this plan */
+  dueTodayAmount: number;
+  /** Earliest unpaid due date strictly after today for this plan */
+  nextFutureDueDate?: string;
+  /** Unpaid amount on nextFutureDueDate for this plan */
+  nextFutureDueAmount?: number;
+}
+
 export interface CustomerLedgerSummary {
   entriesAsc: ComputedLedgerEntry[];
   entriesDesc: ComputedLedgerEntry[];
@@ -516,23 +675,112 @@ export interface CustomerLedgerSummary {
   lastActivityAt: string;
   /** First due date anchor for the active balance cycle */
   firstDueDate?: string;
-  /** Next due date calculated from firstDueDate + floor(nonAdvancePayments / monthly) */
+  /** Earliest unpaid installment due date across all active plans (may be past if overdue) */
   computedNextDueDate?: string;
+  /** Earliest unpaid installment due date strictly after today (never past or today) */
+  nextFutureDueDate?: string;
+  /** Total unpaid installment amount on nextFutureDueDate */
+  nextFutureDueAmount?: number;
   /** Total non-advance installment payments in the current active balance cycle */
   nonAdvancePaidInCycle: number;
-  /** Number of full monthly installments already paid in the current active cycle */
+  /** Number of full monthly installments already paid across active plans */
   paidInstallmentsCount: number;
   isOverdue: boolean;
   isDueToday: boolean;
   overdueDays: number;
-  /** Number of missed monthly installments when overdue */
+  /** Number of missed unpaid installments with due date strictly before today */
   missedInstallments: number;
+  /** Total unpaid installment amount overdue (due date strictly before today), capped at receivable */
+  overdueAmount: number;
+  /** Total unpaid installment amount due today (due date equals today), capped at remaining receivable */
+  dueTodayAmount: number;
+  /** Total unpaid amount currently due (overdue + due today, or earliest future due date / receivable when no plans exist) */
   dueAmount: number;
+  /** True when the customer has a valid user-saved separate installment plan */
+  hasSavedPlan: boolean;
+  /** Combined monthly installment across active plans (or single plan monthly) */
+  effectiveMonthlyInstallment?: number;
+  /** Remaining months for single plan, or max remaining months across active plans */
+  remainingMonths: number;
+  /** Last installment amount for single plan (or combined fallback) */
+  lastInstallment: number;
+  /** All currently unpaid installment plans, sorted by nextDueDate asc then older sale first */
+  activePlans: ActiveInstallmentPlan[];
+  /** Positive balance not covered by any installment plan (paid after all installments) */
+  unplannedDebt: number;
+}
+
+/**
+ * Returns true if a ledger entry originated from a DigiKhata import
+ * (either explicitly tagged or created with the deterministic le_dk_ prefix).
+ */
+export function isImportedLedgerEntry(
+  entry: Pick<LedgerEntry, 'id' | 'source'>
+): boolean {
+  return entry.source === 'digikhata_import' || entry.id.startsWith('le_dk_');
+}
+
+function isTimestampAfter(entryISO: string, cutoffISO: string): boolean {
+  const entryMs = Date.parse(entryISO);
+  const cutoffMs = Date.parse(cutoffISO);
+  if (!Number.isNaN(entryMs) && !Number.isNaN(cutoffMs)) {
+    return entryMs > cutoffMs;
+  }
+  return entryISO > cutoffISO;
+}
+
+interface PlanSpec {
+  id: string;
+  isSavedPlan: boolean;
+  isUdhaar?: boolean;
+  label?: string;
+  saleDate?: string;
+  originalAmount: number;
+  monthlyAmount: number;
+  firstDueDate: string;
+  sortIndex: number;
+}
+
+interface ScheduleInstallment {
+  planId: string;
+  planSortIndex: number;
+  installmentNo: number;
+  dueDate: string;
+  amount: number;
+  remaining: number;
+}
+
+interface PaymentToken {
+  amount: number;
+  date: string;
+  createdAt: string;
+  id: string;
+}
+
+function derivePlanLabel(entry: LedgerEntry): string | undefined {
+  if (entry.note && entry.note.trim()) return entry.note.trim();
+  if (entry.items && entry.items.length > 0) {
+    const first = entry.items.find((it) => (it.name || '').trim().length > 0);
+    if (first) {
+      return entry.items.length > 1
+        ? `${first.name.trim()} +${entry.items.length - 1}`
+        : first.name.trim();
+    }
+  }
+  return undefined;
 }
 
 /**
  * Computes a customer's complete DigiKhata ledger with running balance after every entry,
- * plus paid-installments-based next due date and missed installments count.
+ * plus on-the-fly per-sale installment plans and payment allocation:
+ * - Each non-imported installment sale keeps its own monthly amount and first due date
+ *   (amount minus its linked advance, never double-counting the advance).
+ * - A saved plan from "Set installment plans" is one older plan covering the balance at the
+ *   time it was set (sales before that time are inside it); ignored if balance hit <= 0 after.
+ * - "I got" payments apply in date order to unpaid installments sorted by due date asc,
+ *   then older sale first. Extra money carries forward.
+ * - Debts without a plan (including imported entries) are paid after all installments.
+ * - next due date = earliest unpaid installment; amount due = unpaid total on that date.
  */
 export function computeCustomerLedger(
   customer: Customer,
@@ -588,86 +836,450 @@ export function computeCustomerLedger(
   const lastActivityDate = lastEntry?.date;
   const lastActivityAt = lastEntry?.createdAt || customer.updatedAt || customer.createdAt;
 
-  // Determine the start of the active positive-balance cycle so old settled plans
-  // do not inflate paid installments on a brand-new plan.
-  let cycleStartIdx = 0;
-  if (receivable > 0) {
-    for (let i = entriesAsc.length - 1; i >= 0; i--) {
-      if (entriesAsc[i].runningBalance <= 0) {
-        cycleStartIdx = i + 1;
-        break;
-      }
+  // Check whether the user's saved plan is still valid (balance never hit <= 0 after it was set).
+  const savedFirstDueClean = customer.savedPlanFirstDueDate
+    ? normalizeLocalDateISO(customer.savedPlanFirstDueDate, '')
+    : '';
+  let hasSavedPlan = Boolean(
+    customer.savedPlanMonthly &&
+      customer.savedPlanMonthly > 0 &&
+      savedFirstDueClean &&
+      customer.savedPlanSetAt
+  );
+
+  if (hasSavedPlan) {
+    const reachedZeroAfterPlan = entriesAsc.some(
+      (e) =>
+        isTimestampAfter(e.createdAt, customer.savedPlanSetAt!) &&
+        e.runningBalance <= 0
+    );
+    if (reachedZeroAfterPlan) {
+      hasSavedPlan = false;
     }
   }
-  const activeCycleEntries = receivable > 0 ? entriesAsc.slice(cycleStartIdx) : [];
 
-  // Count total installment payments (excluding advances) in the active cycle
+  // Build plans, unplanned debt, and payment pool from the active cycle.
+  const planSpecs: PlanSpec[] = [];
+  const paymentPool: PaymentToken[] = [];
+  const consumedAdvanceIds = new Set<string>();
+  let unplannedDebt = 0;
   let nonAdvancePaidInCycle = 0;
-  let firstInstallmentSaleInCycle: ComputedLedgerEntry | undefined;
-  for (const e of activeCycleEntries) {
-    if (e.type === 'gave_installment' && !firstInstallmentSaleInCycle) {
-      firstInstallmentSaleInCycle = e;
-    }
-    if (e.type === 'got' && !e.isAdvance) {
-      nonAdvancePaidInCycle += e.amount;
-    }
-  }
-
-  const monthly =
-    customer.monthlyInstallment && customer.monthlyInstallment > 0
-      ? customer.monthlyInstallment
-      : 0;
-  const paidInstallmentsCount =
-    monthly > 0 ? Math.floor(nonAdvancePaidInCycle / monthly) : 0;
-
-  // Resolve anchor firstDueDate:
-  // 1) Explicit customer.firstDueDate if set
-  // 2) First installment sale date + 1 month in the active cycle
-  // 3) Fallback to legacy customer.nextDueDate if present
-  let firstDueDate: string | undefined;
-  let computedNextDueDate: string | undefined;
 
   if (receivable > 0) {
-    if (customer.firstDueDate) {
-      firstDueDate = normalizeLocalDateISO(customer.firstDueDate, '');
-      if (firstDueDate) {
-        computedNextDueDate = addMonthsLocalISO(firstDueDate, paidInstallmentsCount);
+    let relevantEntries: ComputedLedgerEntry[] = [];
+    let firstNonImportedSaleInCycleId: string | undefined;
+
+    if (hasSavedPlan) {
+      const cutoffISO = customer.savedPlanSetAt!;
+      // Compute the exact balance at the moment the saved plan was set.
+      let balanceAtPlanSet = 0;
+      for (const e of entriesAsc) {
+        if (!isTimestampAfter(e.createdAt, cutoffISO)) {
+          if (e.type === 'gave_installment') balanceAtPlanSet += e.amount;
+          else if (e.type === 'got') balanceAtPlanSet -= e.amount;
+        }
       }
-    } else if (firstInstallmentSaleInCycle) {
-      firstDueDate = addMonthsLocalISO(firstInstallmentSaleInCycle.date, 1);
-      computedNextDueDate = addMonthsLocalISO(firstDueDate, paidInstallmentsCount);
-    } else if (customer.nextDueDate) {
-      firstDueDate = normalizeLocalDateISO(customer.nextDueDate, '');
-      if (firstDueDate) {
-        computedNextDueDate = addMonthsLocalISO(firstDueDate, paidInstallmentsCount);
+      balanceAtPlanSet = Math.round(balanceAtPlanSet);
+
+      if (balanceAtPlanSet > 0) {
+        planSpecs.push({
+          id: 'saved_plan',
+          isSavedPlan: true,
+          originalAmount: balanceAtPlanSet,
+          monthlyAmount: Math.round(customer.savedPlanMonthly!),
+          firstDueDate: savedFirstDueClean,
+          sortIndex: -1,
+        });
+      } else if (balanceAtPlanSet < 0) {
+        paymentPool.push({
+          amount: -balanceAtPlanSet,
+          date: normalizeLocalDateISO(cutoffISO.slice(0, 10), todayLocal),
+          createdAt: cutoffISO,
+          id: '__saved_plan_credit__',
+        });
+      }
+
+      relevantEntries = entriesAsc.filter((e) =>
+        isTimestampAfter(e.createdAt, cutoffISO)
+      );
+    } else {
+      // Determine the start of the active positive-balance cycle so settled history
+      // does not bleed into new plans.
+      let cycleStartIdx = 0;
+      for (let i = entriesAsc.length - 1; i >= 0; i--) {
+        if (entriesAsc[i].runningBalance <= 0) {
+          cycleStartIdx = i + 1;
+          break;
+        }
+      }
+      const prevBalance =
+        cycleStartIdx > 0 ? Math.round(entriesAsc[cycleStartIdx - 1].runningBalance) : 0;
+      if (prevBalance < 0) {
+        paymentPool.push({
+          amount: -prevBalance,
+          date: entriesAsc[cycleStartIdx - 1].date,
+          createdAt: entriesAsc[cycleStartIdx - 1].createdAt,
+          id: '__cycle_carryover__',
+        });
+      }
+      relevantEntries = entriesAsc.slice(cycleStartIdx);
+    }
+
+    // Index linked advance 'got' entries inside relevantEntries so we never double-count them.
+    const linkedAdvancesBySale = new Map<string, ComputedLedgerEntry[]>();
+    for (const e of relevantEntries) {
+      if (e.type === 'got' && e.isAdvance && e.linkedEntryId && !isImportedLedgerEntry(e)) {
+        const list = linkedAdvancesBySale.get(e.linkedEntryId) || [];
+        list.push(e);
+        linkedAdvancesBySale.set(e.linkedEntryId, list);
+      }
+    }
+
+    // Build per-sale plans & unplanned debt.
+    relevantEntries.forEach((e, idx) => {
+      if (e.type !== 'gave_installment') return;
+
+      if (isImportedLedgerEntry(e)) {
+        // Imported entries count in balance/totals but NEVER drive due dates.
+        unplannedDebt += Math.round(e.amount);
+        return;
+      }
+
+      if (!firstNonImportedSaleInCycleId) {
+        firstNonImportedSaleInCycleId = e.id;
+      }
+
+      const linkedAdvs = linkedAdvancesBySale.get(e.id) || [];
+      let linkedAdvSum = 0;
+      for (const adv of linkedAdvs) {
+        linkedAdvSum += Math.round(adv.amount);
+        consumedAdvanceIds.add(adv.id);
+      }
+
+      const rawSaleAmount = Math.round(e.amount);
+      const netAmount = Math.max(0, rawSaleAmount - linkedAdvSum);
+      if (linkedAdvSum > rawSaleAmount) {
+        // Safety: preserve any excess advance credit in payment pool.
+        const lastAdv = linkedAdvs[linkedAdvs.length - 1];
+        paymentPool.push({
+          amount: linkedAdvSum - rawSaleAmount,
+          date: lastAdv.date,
+          createdAt: lastAdv.createdAt,
+          id: `${lastAdv.id}_excess`,
+        });
+      }
+
+      if (e.isUdhaar) {
+        const promiseDue = e.firstDueDate ? normalizeLocalDateISO(e.firstDueDate, '') : '';
+        if (netAmount > 0 && promiseDue) {
+          planSpecs.push({
+            id: e.id,
+            isSavedPlan: false,
+            isUdhaar: true,
+            label: derivePlanLabel(e),
+            saleDate: e.date,
+            originalAmount: netAmount,
+            monthlyAmount: netAmount,
+            firstDueDate: promiseDue,
+            sortIndex: idx,
+          });
+        } else if (netAmount > 0) {
+          unplannedDebt += netAmount;
+        }
+        return;
+      }
+
+      const saleMonthly =
+        e.monthlyInstallmentSnapshot && e.monthlyInstallmentSnapshot > 0
+          ? Math.round(e.monthlyInstallmentSnapshot)
+          : customer.monthlyInstallment && customer.monthlyInstallment > 0
+            ? Math.round(customer.monthlyInstallment)
+            : 0;
+
+      let saleFirstDue = '';
+      if (e.firstDueDate) {
+        saleFirstDue = normalizeLocalDateISO(e.firstDueDate, '');
+      }
+      if (
+        !saleFirstDue &&
+        !hasSavedPlan &&
+        e.id === firstNonImportedSaleInCycleId &&
+        customer.firstDueDate
+      ) {
+        saleFirstDue = normalizeLocalDateISO(customer.firstDueDate, '');
+      }
+      if (!saleFirstDue) {
+        saleFirstDue = addMonthsLocalISO(e.date, 1);
+      }
+
+      if (netAmount > 0 && saleMonthly > 0 && saleFirstDue) {
+        planSpecs.push({
+          id: e.id,
+          isSavedPlan: false,
+          label: derivePlanLabel(e),
+          saleDate: e.date,
+          originalAmount: netAmount,
+          monthlyAmount: saleMonthly,
+          firstDueDate: saleFirstDue,
+          sortIndex: idx,
+        });
+      } else if (netAmount > 0) {
+        unplannedDebt += netAmount;
+      }
+    });
+
+    // Collect non-consumed "I got" payments (including after saved plan set time).
+    for (const e of relevantEntries) {
+      if (e.type !== 'got') continue;
+      if (consumedAdvanceIds.has(e.id)) continue;
+
+      if (!isImportedLedgerEntry(e)) {
+        if (hasSavedPlan || !e.isAdvance) {
+          nonAdvancePaidInCycle += Math.round(e.amount);
+        }
+      }
+
+      paymentPool.push({
+        amount: Math.round(e.amount),
+        date: e.date,
+        createdAt: e.createdAt,
+        id: e.id,
+      });
+    }
+
+    // Legacy fallback: only when NO plans were produced from sales or savedPlan,
+    // and the user manually entered customer.monthlyInstallment + firstDueDate/nextDueDate.
+    if (
+      planSpecs.length === 0 &&
+      customer.monthlyInstallment &&
+      customer.monthlyInstallment > 0 &&
+      (customer.firstDueDate || customer.nextDueDate)
+    ) {
+      const legacyDue = normalizeLocalDateISO(
+        customer.firstDueDate || customer.nextDueDate || '',
+        ''
+      );
+      if (legacyDue) {
+        planSpecs.push({
+          id: 'legacy_plan',
+          isSavedPlan: false,
+          originalAmount: Math.round(receivable),
+          monthlyAmount: Math.round(customer.monthlyInstallment),
+          firstDueDate: legacyDue,
+          sortIndex: 0,
+        });
+        unplannedDebt = 0;
+        paymentPool.length = 0;
       }
     }
   }
 
-  const hasDueDate = Boolean(computedNextDueDate);
-  const isOverdue = receivable > 0 && hasDueDate && computedNextDueDate! < todayLocal;
-  const isDueToday = receivable > 0 && hasDueDate && computedNextDueDate === todayLocal;
-  const overdueDays = isOverdue ? daysBetweenLocalISO(computedNextDueDate!, todayLocal) : 0;
-
-  let missedInstallments = 0;
-  if (isOverdue && computedNextDueDate) {
-    let cursor = computedNextDueDate;
-    while (cursor < todayLocal && missedInstallments < 120) {
-      missedInstallments += 1;
-      cursor = addMonthsLocalISO(computedNextDueDate, missedInstallments);
-    }
-    if (monthly > 0) {
-      const remainingInst = Math.ceil(receivable / monthly);
-      missedInstallments = Math.min(missedInstallments, Math.max(1, remainingInst));
+  // Build monthly schedules for every plan (last installment = remainder, short month = last day).
+  const schedule: ScheduleInstallment[] = [];
+  const planMetaById = new Map<string, PlanSpec>();
+  for (const spec of planSpecs) {
+    planMetaById.set(spec.id, spec);
+    const months = Math.ceil(spec.originalAmount / spec.monthlyAmount);
+    for (let k = 0; k < months; k++) {
+      const instAmount =
+        k === months - 1
+          ? spec.originalAmount - spec.monthlyAmount * (months - 1)
+          : spec.monthlyAmount;
+      if (instAmount <= 0) continue;
+      schedule.push({
+        planId: spec.id,
+        planSortIndex: spec.sortIndex,
+        installmentNo: k,
+        dueDate: addMonthsLocalISO(spec.firstDueDate, k),
+        amount: instAmount,
+        remaining: instAmount,
+      });
     }
   }
 
-  const dueAmount =
+  // Sort unpaid installments by due date asc, then older sale first.
+  schedule.sort((a, b) => {
+    if (a.dueDate !== b.dueDate) return a.dueDate < b.dueDate ? -1 : 1;
+    if (a.planSortIndex !== b.planSortIndex) return a.planSortIndex - b.planSortIndex;
+    return a.installmentNo - b.installmentNo;
+  });
+
+  // Sort "I got" payments in date order (date asc, createdAt asc, id asc).
+  paymentPool.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+    return a.id < b.id ? -1 : 1;
+  });
+
+  // Apply payments to unpaid installments first; extra money carries forward;
+  // debts without a plan are paid after all installments.
+  let instCursor = 0;
+  for (const pmt of paymentPool) {
+    let left = pmt.amount;
+    while (left > 0 && instCursor < schedule.length) {
+      const inst = schedule[instCursor];
+      if (inst.remaining <= 0) {
+        instCursor += 1;
+        continue;
+      }
+      const paid = Math.min(left, inst.remaining);
+      inst.remaining -= paid;
+      left -= paid;
+      if (inst.remaining <= 0) {
+        instCursor += 1;
+      }
+    }
+    if (left > 0 && unplannedDebt > 0) {
+      unplannedDebt = Math.max(0, unplannedDebt - left);
+    }
+  }
+
+  // Build activePlans summary for every plan that still has remaining balance.
+  const activePlans: ActiveInstallmentPlan[] = [];
+  let paidInstallmentsCount = 0;
+  const unpaidByPlan = new Map<string, ScheduleInstallment[]>();
+  for (const inst of schedule) {
+    if (inst.remaining <= 0) {
+      paidInstallmentsCount += 1;
+      continue;
+    }
+    const list = unpaidByPlan.get(inst.planId) || [];
+    list.push(inst);
+    unpaidByPlan.set(inst.planId, list);
+  }
+
+  for (const spec of planSpecs) {
+    const unpaid = unpaidByPlan.get(spec.id);
+    if (!unpaid || unpaid.length === 0) continue;
+    const remainingAmount = unpaid.reduce((sum, it) => sum + it.remaining, 0);
+    if (remainingAmount <= 0) continue;
+    const planOverdueAmount = unpaid
+      .filter((it) => it.dueDate < todayLocal)
+      .reduce((sum, it) => sum + it.remaining, 0);
+    const planOverdueSinceDate =
+      planOverdueAmount > 0
+        ? unpaid.find((it) => it.dueDate < todayLocal)?.dueDate
+        : undefined;
+    const planDueTodayAmount = unpaid
+      .filter((it) => it.dueDate === todayLocal)
+      .reduce((sum, it) => sum + it.remaining, 0);
+    const firstFuture = unpaid.find((it) => it.dueDate > todayLocal);
+    activePlans.push({
+      id: spec.id,
+      isSavedPlan: spec.isSavedPlan,
+      ...(spec.isUdhaar ? { isUdhaar: true } : {}),
+      label: spec.label,
+      saleDate: spec.saleDate,
+      originalAmount: spec.originalAmount,
+      remainingAmount,
+      monthlyAmount: spec.monthlyAmount,
+      monthsLeft: unpaid.length,
+      lastInstallment: unpaid[unpaid.length - 1].remaining,
+      nextDueDate: unpaid[0].dueDate,
+      nextDueAmount: unpaid[0].remaining,
+      overdueAmount: planOverdueAmount,
+      overdueSinceDate: planOverdueSinceDate,
+      dueTodayAmount: planDueTodayAmount,
+      nextFutureDueDate: firstFuture?.dueDate,
+      nextFutureDueAmount: firstFuture?.remaining,
+    });
+  }
+
+  // Sort active plans by earliest nextDueDate asc, then older sale first.
+  activePlans.sort((a, b) => {
+    if (a.nextDueDate !== b.nextDueDate) return a.nextDueDate < b.nextDueDate ? -1 : 1;
+    const sa = planMetaById.get(a.id)?.sortIndex ?? 0;
+    const sb = planMetaById.get(b.id)?.sortIndex ?? 0;
+    return sa - sb;
+  });
+
+  // Combined next due date = earliest unpaid installment; amount due = unpaid total on that date.
+  const unpaidInstallments = schedule.filter((inst) => inst.remaining > 0);
+  const computedNextDueDate =
+    receivable > 0 && unpaidInstallments.length > 0
+      ? unpaidInstallments[0].dueDate
+      : undefined;
+
+  const firstFutureInst =
     receivable > 0
-      ? monthly > 0
-        ? Math.min(receivable, monthly)
-        : receivable
+      ? unpaidInstallments.find((inst) => inst.dueDate > todayLocal)
+      : undefined;
+  const nextFutureDueDate = firstFutureInst?.dueDate;
+  const nextFutureDueAmount = firstFutureInst
+    ? Math.min(
+        receivable,
+        unpaidInstallments
+          .filter((inst) => inst.dueDate === firstFutureInst.dueDate)
+          .reduce((sum, inst) => sum + inst.remaining, 0)
+      )
+    : undefined;
+
+  const firstDueDate =
+    activePlans.length > 0 ? activePlans[0].nextDueDate : undefined;
+
+  const rawOverdueAmount =
+    receivable > 0
+      ? unpaidInstallments
+          .filter((inst) => inst.dueDate < todayLocal)
+          .reduce((sum, inst) => sum + inst.remaining, 0)
       : 0;
+  const overdueAmount = Math.min(receivable, Math.max(0, rawOverdueAmount));
+
+  const rawDueTodayAmount =
+    receivable > 0
+      ? unpaidInstallments
+          .filter((inst) => inst.dueDate === todayLocal)
+          .reduce((sum, inst) => sum + inst.remaining, 0)
+      : 0;
+  const dueTodayAmount = Math.min(
+    Math.max(0, receivable - overdueAmount),
+    Math.max(0, rawDueTodayAmount)
+  );
+
+  let dueAmount = 0;
+  if (receivable > 0) {
+    if (overdueAmount > 0 || dueTodayAmount > 0) {
+      dueAmount = Math.min(receivable, overdueAmount + dueTodayAmount);
+    } else if (computedNextDueDate) {
+      dueAmount = Math.min(
+        receivable,
+        unpaidInstallments
+          .filter((inst) => inst.dueDate === computedNextDueDate)
+          .reduce((sum, inst) => sum + inst.remaining, 0)
+      );
+    } else {
+      dueAmount = receivable;
+    }
+  }
+
+  const monthlyActivePlans = activePlans.filter((p) => !p.isUdhaar);
+  const effectiveMonthlyInstallment =
+    monthlyActivePlans.length > 0
+      ? monthlyActivePlans.reduce((sum, p) => sum + p.monthlyAmount, 0)
+      : undefined;
+
+  const remainingMonths =
+    monthlyActivePlans.length === 1
+      ? monthlyActivePlans[0].monthsLeft
+      : monthlyActivePlans.length > 1
+        ? Math.max(...monthlyActivePlans.map((p) => p.monthsLeft))
+        : 0;
+
+  const lastInstallment =
+    monthlyActivePlans.length === 1
+      ? monthlyActivePlans[0].lastInstallment
+      : monthlyActivePlans.length > 1
+        ? monthlyActivePlans[monthlyActivePlans.length - 1].lastInstallment
+        : 0;
+
+  const isOverdue = receivable > 0 && overdueAmount > 0;
+  const isDueToday = receivable > 0 && dueTodayAmount > 0;
+  const overdueDays =
+    isOverdue && computedNextDueDate ? daysBetweenLocalISO(computedNextDueDate, todayLocal) : 0;
+
+  const missedInstallments = isOverdue
+    ? unpaidInstallments.filter((inst) => inst.dueDate < todayLocal).length
+    : 0;
 
   return {
     entriesAsc,
@@ -682,14 +1294,181 @@ export function computeCustomerLedger(
     lastActivityAt,
     firstDueDate,
     computedNextDueDate,
+    nextFutureDueDate,
+    nextFutureDueAmount,
     nonAdvancePaidInCycle,
     paidInstallmentsCount,
     isOverdue,
     isDueToday,
     overdueDays,
     missedInstallments,
+    overdueAmount,
+    dueTodayAmount,
     dueAmount,
+    hasSavedPlan,
+    effectiveMonthlyInstallment,
+    remainingMonths,
+    lastInstallment,
+    activePlans,
+    unplannedDebt,
   };
+}
+
+/**
+ * Computes the updated Customer and optional LedgerEntry when editing an installment
+ * plan's Monthly Installment and/or Next Due Date.
+ * - Targets the chosen active plan (or the sole active plan when there is only one).
+ * - Preserves all existing payments by offsetting the plan's firstDueDate back by the
+ *   number of full installments already covered on that plan.
+ * - Leaves balances, entry amounts, dates, savedPlanSetAt, and Wallet untouched.
+ */
+export function computeUpdatedPlanState(params: {
+  customer: Customer;
+  entries: LedgerEntry[];
+  targetPlanId?: string;
+  monthlyInstallment?: number;
+  nextDueDate?: string;
+  nowISO?: string;
+  todayISO?: string;
+}): {
+  updatedCustomer: Customer;
+  updatedEntry?: LedgerEntry;
+} {
+  const { customer, entries, targetPlanId, monthlyInstallment, nextDueDate } = params;
+  const nowISO = params.nowISO || new Date().toISOString();
+  const todayLocal = normalizeLocalDateISO(params.todayISO, getLocalTodayISO());
+  const summary = computeCustomerLedger(customer, entries, todayLocal);
+
+  const cleanDueDate =
+    nextDueDate && nextDueDate.trim()
+      ? normalizeLocalDateISO(nextDueDate.trim(), '') || undefined
+      : undefined;
+  const cleanMonthly =
+    monthlyInstallment && monthlyInstallment > 0
+      ? Math.round(monthlyInstallment)
+      : undefined;
+
+  const targetPlan =
+    (targetPlanId
+      ? summary.activePlans.find((p) => p.id === targetPlanId)
+      : undefined) ||
+    (summary.activePlans.length === 1
+      ? summary.activePlans[0]
+      : summary.activePlans[0]);
+
+  const isSinglePlan = summary.activePlans.length <= 1;
+
+  // Case 1: Editing a specific sale plan (regular installment or Udhaar)
+  if (targetPlan && !targetPlan.isSavedPlan && targetPlan.id !== 'legacy_plan') {
+    const existingEntry = entries.find((e) => e.id === targetPlan.id);
+    if (existingEntry) {
+      let updatedEntry: LedgerEntry;
+      if (targetPlan.isUdhaar) {
+        updatedEntry = {
+          ...existingEntry,
+          firstDueDate: cleanDueDate,
+          updatedAt: nowISO,
+          deletedAt: existingEntry.deletedAt ?? null,
+        };
+      } else {
+        const effectiveMonthly = cleanMonthly ?? targetPlan.monthlyAmount;
+        const paidOnPlan = Math.max(
+          0,
+          Math.round(targetPlan.originalAmount - targetPlan.remainingAmount)
+        );
+        const paidFullInstallments =
+          effectiveMonthly > 0 ? Math.floor(paidOnPlan / effectiveMonthly) : 0;
+        const derivedFirstDueDate = cleanDueDate
+          ? addMonthsLocalISO(cleanDueDate, -paidFullInstallments)
+          : undefined;
+        updatedEntry = {
+          ...existingEntry,
+          monthlyInstallmentSnapshot: effectiveMonthly,
+          firstDueDate: derivedFirstDueDate,
+          updatedAt: nowISO,
+          deletedAt: existingEntry.deletedAt ?? null,
+        };
+      }
+
+      const nextEntries = entries.map((e) =>
+        e.id === updatedEntry.id ? updatedEntry : e
+      );
+      const customerDraft: Customer = {
+        ...customer,
+        ...(isSinglePlan && !targetPlan.isUdhaar
+          ? { monthlyInstallment: updatedEntry.monthlyInstallmentSnapshot }
+          : {}),
+        ...(isSinglePlan ? { firstDueDate: updatedEntry.firstDueDate } : {}),
+      };
+      const recomputed = computeCustomerLedger(customerDraft, nextEntries, todayLocal);
+
+      const updatedCustomer: Customer = {
+        ...customerDraft,
+        ...(isSinglePlan ? { firstDueDate: recomputed.firstDueDate } : {}),
+        nextDueDate: recomputed.computedNextDueDate,
+        updatedAt: nowISO,
+        deletedAt: customer.deletedAt ?? null,
+      };
+
+      return { updatedCustomer, updatedEntry };
+    }
+  }
+
+  // Case 2: Editing a saved plan (preserve savedPlanSetAt so cycle boundary stays intact)
+  if (targetPlan && targetPlan.isSavedPlan) {
+    const effectiveMonthly = cleanMonthly ?? targetPlan.monthlyAmount;
+    const paidOnPlan = Math.max(
+      0,
+      Math.round(targetPlan.originalAmount - targetPlan.remainingAmount)
+    );
+    const paidFullInstallments =
+      effectiveMonthly > 0 ? Math.floor(paidOnPlan / effectiveMonthly) : 0;
+    const derivedFirstDueDate = cleanDueDate
+      ? addMonthsLocalISO(cleanDueDate, -paidFullInstallments)
+      : undefined;
+
+    const customerDraft: Customer = {
+      ...customer,
+      savedPlanMonthly:
+        cleanMonthly ?? (cleanDueDate ? targetPlan.monthlyAmount : undefined),
+      savedPlanFirstDueDate: derivedFirstDueDate,
+      ...(isSinglePlan ? { monthlyInstallment: effectiveMonthly } : {}),
+    };
+    const recomputed = computeCustomerLedger(customerDraft, entries, todayLocal);
+
+    const updatedCustomer: Customer = {
+      ...customerDraft,
+      ...(isSinglePlan ? { firstDueDate: recomputed.firstDueDate } : {}),
+      nextDueDate: recomputed.computedNextDueDate,
+      updatedAt: nowISO,
+      deletedAt: customer.deletedAt ?? null,
+    };
+
+    return { updatedCustomer };
+  }
+
+  // Case 3: Legacy plan or no active plans yet
+  const paidOnPlan = targetPlan
+    ? Math.max(0, Math.round(targetPlan.originalAmount - targetPlan.remainingAmount))
+    : 0;
+  const paidFullInstallments =
+    cleanMonthly && cleanMonthly > 0
+      ? Math.floor(paidOnPlan / cleanMonthly)
+      : summary.paidInstallmentsCount;
+  const derivedFirstDueDate = cleanDueDate
+    ? addMonthsLocalISO(cleanDueDate, -paidFullInstallments)
+    : undefined;
+
+  const updatedCustomer: Customer = {
+    ...customer,
+    monthlyInstallment: cleanMonthly,
+    firstDueDate: derivedFirstDueDate,
+    nextDueDate: cleanDueDate,
+    updatedAt: nowISO,
+    deletedAt: customer.deletedAt ?? null,
+  };
+
+  return { updatedCustomer };
 }
 
 export interface ComputedSupplierEntry extends SupplierEntry {
@@ -1037,14 +1816,16 @@ export function computeFinancialSummary(params: {
       customersWithBalanceCount += 1;
       expectedMonthlyDue += Math.min(
         sum.receivable,
-        c.monthlyInstallment && c.monthlyInstallment > 0 ? c.monthlyInstallment : sum.receivable
+        sum.effectiveMonthlyInstallment && sum.effectiveMonthlyInstallment > 0
+          ? sum.effectiveMonthlyInstallment
+          : sum.receivable
       );
       if (sum.isDueToday) {
-        dueTodayTotal += sum.dueAmount;
+        dueTodayTotal += sum.dueTodayAmount;
         dueTodayCount += 1;
       }
       if (sum.isOverdue) {
-        overdueTotal += sum.dueAmount;
+        overdueTotal += sum.overdueAmount;
         overdueCount += 1;
       }
     }

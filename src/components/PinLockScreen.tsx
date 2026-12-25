@@ -64,7 +64,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({
               key={idx}
               className={`w-4 h-4 rounded-full border-2 transition-colors ${
                 idx < pin.length
-                  ? 'bg-[#0B6B4F] border-[#0B6B4F]'
+                  ? 'bg-[var(--theme-primary)] border-[var(--theme-primary)]'
                   : 'bg-transparent border-[#94A3B8]'
               }`}
             />
@@ -83,7 +83,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({
               key={d}
               type="button"
               onClick={() => handleDigit(d)}
-              className="min-h-[56px] rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] text-2xl font-bold font-num text-[#0F1F1A] hover:bg-[#EBF2EE] active:bg-[#0B6B4F] active:text-white transition"
+              className="min-h-[56px] rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] text-2xl font-bold font-num text-[#0F1F1A] hover:bg-[#EBF2EE] active:bg-[var(--theme-primary)] active:text-white transition"
             >
               {d}
             </button>
@@ -92,7 +92,7 @@ export const PinLockScreen: React.FC<PinLockScreenProps> = ({
           <button
             type="button"
             onClick={() => handleDigit('0')}
-            className="min-h-[56px] rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] text-2xl font-bold font-num text-[#0F1F1A] hover:bg-[#EBF2EE] active:bg-[#0B6B4F] active:text-white transition"
+            className="min-h-[56px] rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] text-2xl font-bold font-num text-[#0F1F1A] hover:bg-[#EBF2EE] active:bg-[var(--theme-primary)] active:text-white transition"
           >
             0
           </button>

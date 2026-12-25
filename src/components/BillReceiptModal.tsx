@@ -18,6 +18,7 @@ import {
   formatDate,
   formatNumber,
   formatPKR,
+  getTodayISO,
 } from '../utils/formatters';
 import { supportsPrint } from '../utils/platform';
 import {
@@ -110,6 +111,20 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
       setPrinterConn(conn);
     });
   }, []);
+
+  useEffect(() => {
+    if (!bill) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    // Capture phase so Escape closes the receipt modal without triggering background Calculator AC.
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [bill, onClose]);
 
   useEffect(() => {
     if (!bill) {
@@ -274,7 +289,12 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
 
   return (
     <>
-      <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+      <div
+        className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
         <div
           role="dialog"
           aria-modal="true"
@@ -622,46 +642,124 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
 
                 {/* Installment Plan Summary */}
                 {bill.totalDueNow > 0 &&
-                  ((bill.monthlyInstallment && bill.monthlyInstallment > 0) ||
+                  ((bill.activePlans && bill.activePlans.length > 0) ||
+                    (bill.monthlyInstallment && bill.monthlyInstallment > 0) ||
                     bill.nextDueDate) && (
                     <div
-                      className={`mt-2.5 pt-2 space-y-1 ${
+                      className={`mt-2.5 pt-2 space-y-1.5 ${
                         isThermalPreview
                           ? 'border-t border-dashed border-[#64748B]'
                           : 'border-t border-[#EBF0EE] rounded-lg bg-[#F7F9F8] p-2.5 text-xs'
                       }`}
                     >
-                      {bill.monthlyInstallment && bill.monthlyInstallment > 0 && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[#4A5D56]">{trb.monthlyInstallmentLabel}</span>
-                          <span className="font-bold font-num text-[#0F1F1A]" dir="ltr">
-                            {formatPKR(bill.monthlyInstallment)}
-                          </span>
-                        </div>
-                      )}
-                      {remainingMonthsCountText && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[#4A5D56]">{trb.remainingMonthsLabel}</span>
-                          <span className="font-bold text-[#0F1F1A]">
-                            {remainingMonthsCountText}
-                          </span>
-                        </div>
-                      )}
-                      {remainingMonthsBreakdownText && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[#4A5D56]">{tr.canvasReceipt.installmentPlan}</span>
-                          <span className="font-bold font-num text-[#0F1F1A]" dir="ltr">
-                            {remainingMonthsBreakdownText}
-                          </span>
-                        </div>
-                      )}
-                      {bill.nextDueDate && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[#4A5D56]">{trb.nextDueDateLabel}</span>
-                          <span className="font-bold text-[#0F1F1A]">
-                            {formatDate(bill.nextDueDate, receiptLang)}
-                          </span>
-                        </div>
+                      {bill.activePlans && bill.activePlans.length > 0 ? (
+                        <>
+                          {bill.activePlans.length > 1 && (
+                            <p className="font-bold text-[#4A5D56]">
+                              {tr.ledger.activePlansHeading(bill.activePlans.length)}
+                            </p>
+                          )}
+                          {bill.activePlans.map((p) => {
+                            const title = p.isSavedPlan
+                              ? tr.ledger.savedPlanLabel
+                              : p.isUdhaar
+                                ? p.label
+                                  ? `${tr.ledger.udhaarLabel} — ${p.label}`
+                                  : tr.ledger.udhaarLabel
+                                : p.label ||
+                                  (p.saleDate
+                                    ? formatDate(p.saleDate, receiptLang)
+                                    : trb.monthlyInstallmentLabel);
+                            return (
+                              <div
+                                key={p.id}
+                                className={`space-y-0.5 ${
+                                  bill.activePlans!.length > 1
+                                    ? 'pt-1.5 border-t border-dashed border-[#CBD5E1] first:pt-0 first:border-t-0'
+                                    : ''
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-[#0F1F1A] truncate">
+                                    <bdi className="bidi-plain">{title}</bdi>
+                                  </span>
+                                  <span className="font-bold font-num text-[#0F1F1A] shrink-0" dir="ltr">
+                                    {formatPKR(p.remainingAmount)}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-[#4A5D56]">
+                                  {p.isUdhaar ? (
+                                    <span>{tr.ledger.udhaarSingleLabel}</span>
+                                  ) : (
+                                    <span>
+                                      <span className="font-num" dir="ltr">
+                                        {formatPKR(p.monthlyAmount)}
+                                      </span>
+                                      {' · '}
+                                      {tr.ledger.planMonthsLeft(p.monthsLeft)}
+                                    </span>
+                                  )}
+                                  {p.nextFutureDueDate && (
+                                    <span>
+                                      {trb.nextDueDateLabel}:{' '}
+                                      <strong className="text-[#0F1F1A]">
+                                        {formatDate(p.nextFutureDueDate, receiptLang)}
+                                      </strong>
+                                    </span>
+                                  )}
+                                </div>
+                                {p.overdueAmount > 0 && p.overdueSinceDate && (
+                                  <p className="text-[11px] font-bold text-[#B91C1C]">
+                                    {tr.ledger.overdueSinceLine(
+                                      formatPKR(p.overdueAmount),
+                                      formatDate(p.overdueSinceDate, receiptLang)
+                                    )}
+                                  </p>
+                                )}
+                                {p.dueTodayAmount > 0 && (
+                                  <p className="text-[11px] font-bold text-[#B45309]">
+                                    {tr.ledger.dueTodayAmountLine(formatPKR(p.dueTodayAmount))}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </>
+                      ) : (
+                        <>
+                          {bill.monthlyInstallment && bill.monthlyInstallment > 0 && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[#4A5D56]">{trb.monthlyInstallmentLabel}</span>
+                              <span className="font-bold font-num text-[#0F1F1A]" dir="ltr">
+                                {formatPKR(bill.monthlyInstallment)}
+                              </span>
+                            </div>
+                          )}
+                          {remainingMonthsCountText && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[#4A5D56]">{trb.remainingMonthsLabel}</span>
+                              <span className="font-bold text-[#0F1F1A]">
+                                {remainingMonthsCountText}
+                              </span>
+                            </div>
+                          )}
+                          {remainingMonthsBreakdownText && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[#4A5D56]">{tr.canvasReceipt.installmentPlan}</span>
+                              <span className="font-bold font-num text-[#0F1F1A]" dir="ltr">
+                                {remainingMonthsBreakdownText}
+                              </span>
+                            </div>
+                          )}
+                          {bill.nextDueDate && bill.nextDueDate > getTodayISO() && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[#4A5D56]">{trb.nextDueDateLabel}</span>
+                              <span className="font-bold text-[#0F1F1A]">
+                                {formatDate(bill.nextDueDate, receiptLang)}
+                              </span>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -795,6 +893,13 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
                 <span className="break-words">{tb.sendWhatsAppShort}</span>
               </a>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-2.5 w-full min-h-[48px] px-4 py-2 rounded-xl bg-[#F1F5F3] hover:bg-[#E2E8F0] border border-[#CBD5E1] text-[#0F1F1A] font-bold text-sm sm:text-base transition inline-flex items-center justify-center"
+            >
+              {tb.doneBtn}
+            </button>
           </div>
         </div>
       </div>
@@ -985,42 +1090,118 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
           </div>
 
           {bill.totalDueNow > 0 &&
-            ((bill.monthlyInstallment && bill.monthlyInstallment > 0) ||
+            ((bill.activePlans && bill.activePlans.length > 0) ||
+              (bill.monthlyInstallment && bill.monthlyInstallment > 0) ||
               bill.nextDueDate) && (
               <div
-                className={`pt-2 space-y-1 ${
+                className={`pt-2 space-y-1.5 ${
                   isThermalPreview
                     ? 'border-t border-dashed border-black text-[10px]'
                     : 'border-t border-[#EBF0EE] text-xs'
                 }`}
               >
-                {bill.monthlyInstallment && bill.monthlyInstallment > 0 && (
-                  <div className="flex justify-between gap-2">
-                    <span>{trb.monthlyInstallmentLabel}</span>
-                    <strong className="font-num" dir="ltr">
-                      {formatPKR(bill.monthlyInstallment)}
-                    </strong>
-                  </div>
-                )}
-                {remainingMonthsCountText && (
-                  <div className="flex justify-between gap-2">
-                    <span>{trb.remainingMonthsLabel}</span>
-                    <strong>{remainingMonthsCountText}</strong>
-                  </div>
-                )}
-                {remainingMonthsBreakdownText && (
-                  <div className="flex justify-between gap-2">
-                    <span>{tr.canvasReceipt.installmentPlan}</span>
-                    <strong className="font-num" dir="ltr">
-                      {remainingMonthsBreakdownText}
-                    </strong>
-                  </div>
-                )}
-                {bill.nextDueDate && (
-                  <div className="flex justify-between gap-2">
-                    <span>{trb.nextDueDateLabel}</span>
-                    <strong>{formatDate(bill.nextDueDate, receiptLang)}</strong>
-                  </div>
+                {bill.activePlans && bill.activePlans.length > 0 ? (
+                  <>
+                    {bill.activePlans.length > 1 && (
+                      <div className="font-bold">
+                        {tr.ledger.activePlansHeading(bill.activePlans.length)}
+                      </div>
+                    )}
+                    {bill.activePlans.map((p) => {
+                      const title = p.isSavedPlan
+                        ? tr.ledger.savedPlanLabel
+                        : p.isUdhaar
+                          ? p.label
+                            ? `${tr.ledger.udhaarLabel} — ${p.label}`
+                            : tr.ledger.udhaarLabel
+                          : p.label ||
+                            (p.saleDate
+                              ? formatDate(p.saleDate, receiptLang)
+                              : trb.monthlyInstallmentLabel);
+                      return (
+                        <div
+                          key={p.id}
+                          className={`space-y-0.5 ${
+                            bill.activePlans!.length > 1
+                              ? 'pt-1 border-t border-dashed border-[#94A3B8] first:pt-0 first:border-t-0'
+                              : ''
+                          }`}
+                        >
+                          <div className="flex justify-between gap-2">
+                            <strong className="truncate">
+                              <bdi className="bidi-plain">{title}</bdi>
+                            </strong>
+                            <strong className="font-num shrink-0" dir="ltr">
+                              {formatPKR(p.remainingAmount)}
+                            </strong>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            {p.isUdhaar ? (
+                              <span>{tr.ledger.udhaarSingleLabel}</span>
+                            ) : (
+                              <span>
+                                <span className="font-num" dir="ltr">
+                                  {formatPKR(p.monthlyAmount)}
+                                </span>
+                                {' · '}
+                                {tr.ledger.planMonthsLeft(p.monthsLeft)}
+                              </span>
+                            )}
+                            {p.nextFutureDueDate && (
+                              <span>
+                                {trb.nextDueDateLabel}:{' '}
+                                <strong>{formatDate(p.nextFutureDueDate, receiptLang)}</strong>
+                              </span>
+                            )}
+                          </div>
+                          {p.overdueAmount > 0 && p.overdueSinceDate && (
+                            <div className="font-bold">
+                              {tr.ledger.overdueSinceLine(
+                                formatPKR(p.overdueAmount),
+                                formatDate(p.overdueSinceDate, receiptLang)
+                              )}
+                            </div>
+                          )}
+                          {p.dueTodayAmount > 0 && (
+                            <div className="font-bold">
+                              {tr.ledger.dueTodayAmountLine(formatPKR(p.dueTodayAmount))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <>
+                    {bill.monthlyInstallment && bill.monthlyInstallment > 0 && (
+                      <div className="flex justify-between gap-2">
+                        <span>{trb.monthlyInstallmentLabel}</span>
+                        <strong className="font-num" dir="ltr">
+                          {formatPKR(bill.monthlyInstallment)}
+                        </strong>
+                      </div>
+                    )}
+                    {remainingMonthsCountText && (
+                      <div className="flex justify-between gap-2">
+                        <span>{trb.remainingMonthsLabel}</span>
+                        <strong>{remainingMonthsCountText}</strong>
+                      </div>
+                    )}
+                    {remainingMonthsBreakdownText && (
+                      <div className="flex justify-between gap-2">
+                        <span>{tr.canvasReceipt.installmentPlan}</span>
+                        <strong className="font-num" dir="ltr">
+                          {remainingMonthsBreakdownText}
+                        </strong>
+                      </div>
+                    )}
+                    {bill.nextDueDate && bill.nextDueDate > getTodayISO() && (
+                      <div className="flex justify-between gap-2">
+                        <span>{trb.nextDueDateLabel}</span>
+                        <strong>{formatDate(bill.nextDueDate, receiptLang)}</strong>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

@@ -18,6 +18,7 @@ export interface Business {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  restoredAt?: string | null;
 }
 
 export interface Customer {
@@ -33,9 +34,14 @@ export interface Customer {
   monthlyInstallment?: number;
   firstDueDate?: string; // YYYY-MM-DD (anchor date for calculating next due date from paid installments)
   nextDueDate?: string; // YYYY-MM-DD
+  /** Separate user-saved installment plan (never cleared or overwritten by reconciliation) */
+  savedPlanMonthly?: number;
+  savedPlanFirstDueDate?: string; // YYYY-MM-DD
+  savedPlanSetAt?: string; // ISO timestamp when the plan was saved
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  restoredAt?: string | null;
 }
 
 export interface EntryItem {
@@ -63,13 +69,17 @@ export interface LedgerEntry {
   previousBalance?: number;
   advanceAmount?: number;
   monthlyInstallmentSnapshot?: number;
+  firstDueDate?: string; // YYYY-MM-DD (first installment due date for this sale's own plan)
   /** Optional profit/cost tracking for installment & cash sales */
   costPrice?: number;
   markupAmount?: number;
   installmentMonths?: number;
+  isUdhaar?: boolean;
+  source?: 'digikhata_import';
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  restoredAt?: string | null;
 }
 
 export interface Supplier {
@@ -82,6 +92,7 @@ export interface Supplier {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  restoredAt?: string | null;
 }
 
 export interface SupplierEntry {
@@ -97,6 +108,7 @@ export interface SupplierEntry {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  restoredAt?: string | null;
 }
 
 export type WalletAccountType = 'cash' | 'bank' | 'mobile' | 'other';
@@ -109,6 +121,7 @@ export interface WalletAccount {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  restoredAt?: string | null;
 }
 
 export type WalletCategoryKind = 'in' | 'out';
@@ -121,6 +134,7 @@ export interface WalletCategory {
   isSystem?: boolean;
   updatedAt: string;
   deletedAt: string | null;
+  restoredAt?: string | null;
 }
 
 export type WalletEntryKind = 'in' | 'out' | 'transfer';
@@ -141,6 +155,7 @@ export interface WalletEntry {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  restoredAt?: string | null;
   source: WalletEntrySource;
   linkedType?: WalletLinkedType;
   linkedId?: string;
@@ -203,6 +218,7 @@ export interface AppSettings {
   /** Stored locally in IndexedDB so one-tap backup can encrypt seamlessly; never uploaded. */
   backupPassword?: string;
   lastBackupAt?: string;
+  autoSyncEnabled?: boolean;
   googleAccountEmail?: string;
   googleAccountName?: string;
   entriesSinceLastBackup: number;

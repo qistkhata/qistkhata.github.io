@@ -103,6 +103,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
   const [itemNote, setItemNote] = useState('');
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [desktopKeypadOpen, setDesktopKeypadOpen] = useState(true);
 
   const {
     isCompactDevice,
@@ -414,8 +415,8 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       note: itemNote.trim() || undefined,
       previousBalance: currentBalance,
       advanceAmount: calc.advanceVal,
-      monthlyInstallmentSnapshot:
-        calc.monthlyAmount > 0 ? calc.monthlyAmount : selectedCustomer.monthlyInstallment,
+      monthlyInstallmentSnapshot: calc.monthlyAmount > 0 ? calc.monthlyAmount : undefined,
+      firstDueDate: calc.remaining > 0 ? firstDue : undefined,
       createdAt: nowISO,
       updatedAt: nowISO,
       deletedAt: null,
@@ -445,27 +446,9 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       });
     }
 
-    const newFirstDueDate =
-      calc.remaining > 0
-        ? currentBalance <= 0 || !selectedCustomer.firstDueDate
-          ? firstDue
-          : selectedCustomer.firstDueDate
-        : selectedCustomer.firstDueDate;
-
-    const nextDue =
-      calc.remaining > 0
-        ? currentBalance <= 0 || !summary.computedNextDueDate
-          ? firstDue
-          : summary.computedNextDueDate
-        : selectedCustomer.nextDueDate;
-
     const updatedCustomer: Customer = {
       ...selectedCustomer,
-      monthlyInstallment:
-        calc.monthlyAmount > 0 ? calc.monthlyAmount : selectedCustomer.monthlyInstallment,
-      firstDueDate: newFirstDueDate,
-      nextDueDate: nextDue,
-      updatedAt: nowISO,
+      updatedAt: selectedCustomer.updatedAt,
       deletedAt: selectedCustomer.deletedAt ?? null,
     };
 
@@ -481,8 +464,8 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       paymentReceived: calc.advanceVal > 0 ? calc.advanceVal : undefined,
       totalDueNow: currentBalance + calc.remaining,
       showPreviousBalanceBreakdown: currentBalance !== 0 || summary.salesCount > 0,
-      monthlyInstallment: updatedCustomer.monthlyInstallment,
-      nextDueDate: updatedCustomer.nextDueDate,
+      monthlyInstallment: calc.monthlyAmount > 0 ? calc.monthlyAmount : undefined,
+      nextDueDate: calc.remaining > 0 ? firstDue : undefined,
       shopName: business.name,
       shopPhone: business.phone,
       shopAddress: business.address,
@@ -554,7 +537,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             {mode === 'percent' && <span className="text-[#4A5D56] ml-0.5">%</span>}
           </div>
           {liveText && (
-            <div className="text-[11px] font-bold font-num text-[#0B6B4F] leading-tight">
+            <div className="text-[11px] font-bold font-num text-[var(--theme-primary)] leading-tight">
               {liveText}
             </div>
           )}
@@ -570,7 +553,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       <div className="text-right shrink-0" dir="ltr">
         <span
           className={`text-sm sm:text-base font-bold font-num ${
-            accentText ? 'text-[#0B6B4F]' : 'text-[#0F1F1A]'
+            accentText ? 'text-[var(--theme-primary)]' : 'text-[#0F1F1A]'
           }`}
         >
           {displayStr}
@@ -655,7 +638,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
           href={whatsappQuoteHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="calc-tight-line min-h-[42px] px-1.5 rounded-lg border border-[#0B6B4F] bg-[#ECFDF5] text-[#065F46] text-[11px] font-bold hover:bg-[#D1FAE5] flex items-center justify-center gap-1 text-center leading-tight"
+          className="calc-tight-line min-h-[42px] px-1.5 rounded-lg border border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] text-[var(--theme-primary-text)] text-[11px] font-bold hover:bg-[#D1FAE5] flex items-center justify-center gap-1 text-center leading-tight"
         >
           <MessageCircle className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">{tc.sendQuoteWhatsAppBtn}</span>
@@ -675,7 +658,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
         type="button"
         disabled={!canSaveToLedger}
         onClick={handleSaveToLedger}
-        className="calc-tight-line min-h-[42px] px-1.5 rounded-lg bg-[#0B6B4F] text-white text-[11px] font-bold hover:bg-[#08543D] active:scale-[0.98] transition flex items-center justify-center gap-1 text-center leading-tight disabled:opacity-40"
+        className="calc-tight-line min-h-[42px] px-1.5 rounded-lg bg-[var(--theme-primary)] text-white text-[11px] font-bold hover:bg-[var(--theme-primary-dark)] active:scale-[0.98] transition flex items-center justify-center gap-1 text-center leading-tight disabled:opacity-40"
       >
         <Save className="w-3.5 h-3.5 shrink-0" />
         <span className="truncate">{saving ? t.saving : tc.saveToLedgerBtn}</span>
@@ -705,7 +688,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
           >
             <BackIcon className="w-4 h-4" />
           </button>
-          <User className="w-3.5 h-3.5 text-[#0B6B4F] shrink-0" />
+          <User className="w-3.5 h-3.5 text-[var(--theme-primary)] shrink-0" />
           <span
             className={`calc-tight-line text-xs font-bold truncate min-w-0 ${
               selectedCustomer ? 'text-[#0F1F1A]' : 'text-[#64748B]'
@@ -737,7 +720,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             title={itemNote.trim() || tc.noteCollapsedBtn}
             className={`relative h-[30px] w-[30px] rounded-lg border flex items-center justify-center transition ${
               itemNote.trim()
-                ? 'bg-[#ECFDF5] border-[#0B6B4F] text-[#0B6B4F]'
+                ? 'bg-[var(--theme-primary-soft)] border-[var(--theme-primary)] text-[var(--theme-primary)]'
                 : 'bg-white border-[#CBD5E1] text-[#4A5D56] hover:bg-[#F1F5F3]'
             }`}
           >
@@ -745,7 +728,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             {itemNote.trim() && (
               <span
                 aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full bg-[#0B6B4F] absolute top-1 end-1"
+                className="w-1.5 h-1.5 rounded-full bg-[var(--theme-primary)] absolute top-1 end-1"
               />
             )}
           </button>
@@ -756,7 +739,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               setCustomerSearch('');
               setCustomerPickerOpen(true);
             }}
-            className="calc-tight-line h-[30px] px-2 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[11px] font-bold text-[#0B6B4F] hover:bg-[#D1FAE5]"
+            className="calc-tight-line h-[30px] px-2 rounded-lg bg-[var(--theme-primary-soft)] border border-[var(--theme-primary-border)] text-[11px] font-bold text-[var(--theme-primary)] hover:bg-[#D1FAE5]"
           >
             {selectedCustomer ? tc.changeCustomerBtn : tc.selectCustomerBtn}
           </button>
@@ -888,7 +871,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               if ((e.key === 'Enter' || e.key === ' ') && isCompactDevice) showKeypad();
             }}
             dir="ltr"
-            className="rounded-2xl bg-white border-2 border-[#0B6B4F] ring-2 ring-[#0B6B4F]/15 px-3.5 py-2 shadow-2xs cursor-pointer"
+            className="rounded-2xl bg-white border-2 border-[var(--theme-primary)] ring-2 ring-[var(--theme-primary)]/15 px-3.5 py-2 shadow-2xs cursor-pointer"
           >
             <input
               type="text"
@@ -900,7 +883,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               className="sr-only"
             />
             <div className="flex items-center justify-between gap-2 min-h-[22px]">
-              <span className="calc-tight-line text-xs font-bold text-[#0B6B4F] truncate">
+              <span className="calc-tight-line text-xs font-bold text-[var(--theme-primary)] truncate">
                 <bdi className="bidi-plain">{activeFieldLabel}</bdi>
               </span>
               {activeRawValue ? (
@@ -937,7 +920,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               {activePrefix ? (
                 <span
                   className={`text-xl sm:text-2xl font-extrabold font-num shrink-0 leading-none ${
-                    activeRawValue ? 'text-[#0B6B4F]' : 'text-[#94A3B8]'
+                    activeRawValue ? 'text-[var(--theme-primary)]' : 'text-[#94A3B8]'
                   }`}
                 >
                   {activePrefix}
@@ -971,7 +954,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             }}
             className={`rounded-xl border px-2.5 py-1 min-h-[42px] flex items-center justify-between gap-2 cursor-pointer transition ${
               activeField === 'cost'
-                ? 'border-[#0B6B4F] bg-[#ECFDF5] ring-2 ring-[#0B6B4F]/20'
+                ? 'border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] ring-2 ring-[var(--theme-primary)]/20'
                 : 'border-[#DDE5E1] bg-white hover:border-[#94A3B8]'
             }`}
           >
@@ -984,7 +967,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               </span>
               <span
                 className={`calc-tight-line text-xs font-bold truncate ${
-                  activeField === 'cost' ? 'text-[#0B6B4F]' : 'text-[#334155]'
+                  activeField === 'cost' ? 'text-[var(--theme-primary)]' : 'text-[#334155]'
                 }`}
               >
                 {tc.costPriceRow}
@@ -993,7 +976,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             {activeField === 'cost' ? (
               <span
                 aria-hidden="true"
-                className="w-2.5 h-2.5 rounded-full bg-[#0B6B4F] shrink-0"
+                className="w-2.5 h-2.5 rounded-full bg-[var(--theme-primary)] shrink-0"
               />
             ) : (
               renderFieldValue(costRaw, costEval, 'money')
@@ -1014,20 +997,20 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             }}
             className={`rounded-xl border px-2.5 py-1 min-h-[42px] flex items-center justify-between gap-1.5 cursor-pointer transition ${
               activeField === 'profit'
-                ? 'border-[#0B6B4F] bg-[#ECFDF5] ring-2 ring-[#0B6B4F]/20'
+                ? 'border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] ring-2 ring-[var(--theme-primary)]/20'
                 : 'border-[#DDE5E1] bg-white hover:border-[#94A3B8]'
             }`}
           >
             <div className="flex items-center gap-1.5 min-w-0">
               <span
-                className="w-5 h-5 rounded-md bg-[#D1FAE5] text-[#065F46] font-bold font-num text-xs flex items-center justify-center shrink-0"
+                className="w-5 h-5 rounded-md bg-[#D1FAE5] text-[var(--theme-primary-text)] font-bold font-num text-xs flex items-center justify-center shrink-0"
                 aria-hidden="true"
               >
                 {profitMode === 'final' ? '=' : '+'}
               </span>
               <span
                 className={`calc-tight-line text-xs font-bold truncate ${
-                  activeField === 'profit' ? 'text-[#0B6B4F]' : 'text-[#334155]'
+                  activeField === 'profit' ? 'text-[var(--theme-primary)]' : 'text-[#334155]'
                 }`}
               >
                 {profitFieldLabel}
@@ -1054,7 +1037,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
                     }}
                     className={`calc-tight-line min-h-[24px] px-1.5 rounded text-[10px] font-bold transition whitespace-nowrap ${
                       profitMode === modeKey
-                        ? 'bg-[#0B6B4F] text-white'
+                        ? 'bg-[var(--theme-primary)] text-white'
                         : 'text-[#334155] hover:text-[#0F1F1A]'
                     }`}
                   >
@@ -1066,7 +1049,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             {activeField === 'profit' ? (
               <span
                 aria-hidden="true"
-                className="w-2.5 h-2.5 rounded-full bg-[#0B6B4F] shrink-0"
+                className="w-2.5 h-2.5 rounded-full bg-[var(--theme-primary)] shrink-0"
               />
             ) : (
               renderFieldValue(
@@ -1091,7 +1074,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             }}
             className={`rounded-xl border px-2.5 py-1 min-h-[42px] flex items-center justify-between gap-2 cursor-pointer transition ${
               activeField === 'advance'
-                ? 'border-[#0B6B4F] bg-[#ECFDF5] ring-2 ring-[#0B6B4F]/20'
+                ? 'border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] ring-2 ring-[var(--theme-primary)]/20'
                 : 'border-[#DDE5E1] bg-white hover:border-[#94A3B8]'
             }`}
           >
@@ -1104,7 +1087,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               </span>
               <span
                 className={`calc-tight-line text-xs font-bold truncate ${
-                  activeField === 'advance' ? 'text-[#0B6B4F]' : 'text-[#334155]'
+                  activeField === 'advance' ? 'text-[var(--theme-primary)]' : 'text-[#334155]'
                 }`}
               >
                 {tc.advanceRow}
@@ -1113,7 +1096,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             {activeField === 'advance' ? (
               <span
                 aria-hidden="true"
-                className="w-2.5 h-2.5 rounded-full bg-[#0B6B4F] shrink-0"
+                className="w-2.5 h-2.5 rounded-full bg-[var(--theme-primary)] shrink-0"
               />
             ) : (
               renderFieldValue(advanceRaw, advanceEval, 'money')
@@ -1134,7 +1117,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             }}
             className={`rounded-xl border px-2.5 py-1 min-h-[42px] flex items-center justify-between gap-2 cursor-pointer transition ${
               activeField === 'row4'
-                ? 'border-[#0B6B4F] bg-[#ECFDF5] ring-2 ring-[#0B6B4F]/20'
+                ? 'border-[var(--theme-primary)] bg-[var(--theme-primary-soft)] ring-2 ring-[var(--theme-primary)]/20'
                 : 'border-[#DDE5E1] bg-white hover:border-[#94A3B8]'
             }`}
           >
@@ -1147,7 +1130,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               </span>
               <span
                 className={`calc-tight-line text-xs font-bold truncate ${
-                  activeField === 'row4' ? 'text-[#0B6B4F]' : 'text-[#334155]'
+                  activeField === 'row4' ? 'text-[var(--theme-primary)]' : 'text-[#334155]'
                 }`}
               >
                 {tc.monthlyRow}
@@ -1156,7 +1139,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             {activeField === 'row4' ? (
               <span
                 aria-hidden="true"
-                className="w-2.5 h-2.5 rounded-full bg-[#0B6B4F] shrink-0"
+                className="w-2.5 h-2.5 rounded-full bg-[var(--theme-primary)] shrink-0"
               />
             ) : (
               renderFieldValue(row4Raw, row4Eval, 'money', true)
@@ -1170,15 +1153,36 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
         )}
       </div>
 
-      {/* DESKTOP LAYOUT: Action bar pinned above always-visible keypad */}
+      {/* DESKTOP LAYOUT: Action bar with compact Hide/Show toggle above keypad (keyboard stays active when hidden) */}
       {!isCompactDevice && (
         <>
-          <div className="shrink-0 bg-white border-t border-[#DDE5E1] px-2 py-1.5">
+          <div className="shrink-0 bg-white border-t border-[#DDE5E1] px-2 py-1.5 space-y-1">
             {actionButtonsBar}
+            <button
+              type="button"
+              onClick={() => setDesktopKeypadOpen((prev) => !prev)}
+              aria-expanded={desktopKeypadOpen}
+              className="w-full min-h-[28px] px-2 rounded-lg border border-[#DDE5E1] bg-[#F7F9F8] hover:bg-[var(--theme-primary-soft)] text-[11px] font-bold text-[#334155] flex items-center justify-center gap-1.5 transition"
+            >
+              {desktopKeypadOpen ? (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tc.hideKeypadBtn}</span>
+                </>
+              ) : (
+                <>
+                  <Calculator className="w-3.5 h-3.5 shrink-0 text-[var(--theme-primary)]" />
+                  <span>{tc.showKeypadBtn}</span>
+                </>
+              )}
+            </button>
           </div>
           <DigiCalculatorKeypad
             accent="green"
             compact
+            desktopCompact
+            showDesktopToggle={false}
+            hidden={!desktopKeypadOpen}
             activeRawValue={activeRawValue}
             onKeyPress={handleDigiKeypadPress}
             onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
@@ -1208,6 +1212,8 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
           <DigiCalculatorKeypad
             accent="green"
             compact
+            desktopCompact
+            showDesktopToggle={false}
             activeRawValue={activeRawValue}
             onKeyPress={handleDigiKeypadPress}
             onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
@@ -1223,7 +1229,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
         <button
           type="button"
           onClick={showKeypad}
-          className="absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full bg-[#0B6B4F] hover:bg-[#08543D] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap"
+          className="absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap"
         >
           <Calculator className="w-4 h-4 shrink-0" />
           <span>{tc.showKeypadBtn}</span>
@@ -1261,7 +1267,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
                   value={customerSearch}
                   onChange={(e) => setCustomerSearch(e.target.value)}
                   placeholder={tc.searchCustomerPlaceholder}
-                  className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F7F9F8] ps-9 pe-3 text-base focus:outline-none focus:border-[#0B6B4F] focus:bg-white"
+                  className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F7F9F8] ps-9 pe-3 text-base focus:outline-none focus:border-[var(--theme-primary)] focus:bg-white"
                 />
               </div>
             </div>
@@ -1275,7 +1281,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
                 }}
                 className={`w-full px-4 py-3 text-start text-sm font-semibold flex items-center justify-between ${
                   !selectedCustomerId
-                    ? 'bg-[#ECFDF5] text-[#0B6B4F]'
+                    ? 'bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
                     : 'text-[#4A5D56] hover:bg-[#F7F9F8]'
                 }`}
               >
@@ -1292,7 +1298,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
                   }}
                   className={`w-full px-4 py-3 text-start flex items-center justify-between gap-2 ${
                     selectedCustomerId === c.id
-                      ? 'bg-[#ECFDF5] text-[#0B6B4F]'
+                      ? 'bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
                       : 'hover:bg-[#F7F9F8]'
                   }`}
                 >
@@ -1342,13 +1348,13 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               value={itemNote}
               onChange={(e) => setItemNote(e.target.value)}
               placeholder={tc.notePlaceholder}
-              className="bidi-plain w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[#0B6B4F]"
+              className="bidi-plain w-full min-h-[48px] rounded-xl border border-[#CBD5E1] px-3.5 text-base focus:outline-none focus:border-[var(--theme-primary)]"
             />
 
             <div className="flex items-center gap-2.5">
               <button
                 type="submit"
-                className="flex-1 min-h-[46px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D]"
+                className="flex-1 min-h-[46px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)]"
               >
                 {t.save}
               </button>

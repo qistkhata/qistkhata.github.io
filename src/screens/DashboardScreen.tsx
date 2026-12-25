@@ -133,7 +133,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const metrics = useMemo(() => {
     const dueToday = enrichedCustomers
       .filter((x) => x.summary.isDueToday)
-      .sort((a, b) => b.summary.dueAmount - a.summary.dueAmount);
+      .sort((a, b) => b.summary.dueTodayAmount - a.summary.dueTodayAmount);
 
     const overdue = enrichedCustomers
       .filter((x) => x.summary.isOverdue)
@@ -206,7 +206,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   if (firstBizError) setFirstBizError('');
                 }}
                 placeholder={tb.businessNamePlaceholder}
-                className="w-full min-h-[50px] rounded-xl border border-[#CBD5E1] px-4 text-base focus:outline-none focus:border-[#0B6B4F] focus:ring-2 focus:ring-[#0B6B4F]/15"
+                className="w-full min-h-[50px] rounded-xl border border-[#CBD5E1] px-4 text-base focus:outline-none focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15"
               />
               {firstBizError && (
                 <p className="mt-1.5 text-sm font-semibold text-[#B91C1C]" role="alert">
@@ -218,18 +218,18 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             <button
               type="submit"
               disabled={creatingBiz}
-              className="w-full min-h-[52px] rounded-xl bg-[#0B6B4F] text-white font-bold text-base hover:bg-[#08543D] active:scale-[0.99] transition disabled:opacity-60"
+              className="w-full min-h-[52px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-base hover:bg-[var(--theme-primary-dark)] active:scale-[0.99] transition disabled:opacity-60"
             >
               {creatingBiz ? t.saving : tb.startBtn}
             </button>
           </form>
 
-          <div className="pt-4 border-t border-[#EBF0EE] space-y-2">
+          <div className="pt-4 border-t border-[var(--theme-divider)] space-y-2">
             <button
               type="button"
               disabled={backupBusy || !clientConfigured}
               onClick={onStartGoogleRestore}
-              className="w-full min-h-[48px] flex items-center justify-center gap-2.5 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#0F1F1A] hover:bg-[#F7F9F8] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full min-h-[48px] flex items-center justify-center gap-2.5 rounded-xl border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[var(--theme-text)] hover:bg-[var(--theme-bg)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
                 <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
@@ -284,39 +284,39 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Unified Elevated Emerald Top Summary Card (matches Customers screen DigiKhata style) */}
-      <section className="rounded-2xl bg-gradient-to-br from-[#0B6B4F] to-[#08543D] text-white p-4 shadow-md shadow-[#0B6B4F]/15 space-y-3">
-        <div className="grid grid-cols-2 gap-3 pb-3 border-b border-white/15">
+      {/* Unified Top Summary Card */}
+      <section className="rounded-2xl [background:var(--hero-bg)] border border-[var(--hero-border)] text-[var(--hero-fg)] p-3.5 sm:p-4 [box-shadow:var(--hero-shadow)] space-y-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pb-3 border-b border-[var(--hero-divider)]">
           <button
             type="button"
             onClick={onOpenCustomers}
             className="text-start min-w-0 group"
           >
-            <p className="text-[11px] sm:text-xs font-semibold text-[#A7F3D0] truncate">
+            <p className="text-[11px] sm:text-xs font-semibold text-[var(--hero-label)] leading-snug break-words">
               {td.kpiOutstanding}
             </p>
             <p
-              className="mt-1 text-xl sm:text-2xl font-extrabold font-num tracking-tight text-white truncate group-hover:underline"
+              className="mt-1 text-[17px] min-[360px]:text-xl sm:text-2xl font-extrabold font-num tracking-tight leading-tight text-[var(--hero-fg)] break-words group-hover:underline"
               dir="ltr"
             >
               {formatPKR(financial.totalReceivable)}
             </p>
-            <p className="text-[11px] text-white/75 truncate mt-0.5">
+            <p className="text-[11px] text-[var(--hero-sub)] leading-snug break-words mt-0.5">
               {td.customersWithBalance(financial.customersWithBalanceCount)}
             </p>
           </button>
 
-          <div className="min-w-0 border-s border-white/15 ps-3">
-            <p className="text-[11px] sm:text-xs font-semibold text-[#A7F3D0] truncate">
+          <div className="min-w-0 border-s border-[var(--hero-divider)] ps-2.5 sm:ps-3">
+            <p className="text-[11px] sm:text-xs font-semibold text-[var(--hero-label)] leading-snug break-words">
               {td.kpiMonthCollection}
             </p>
             <p
-              className="mt-1 text-xl sm:text-2xl font-extrabold font-num tracking-tight text-white truncate"
+              className="mt-1 text-[17px] min-[360px]:text-xl sm:text-2xl font-extrabold font-num tracking-tight leading-tight text-[var(--hero-fg)] break-words"
               dir="ltr"
             >
               {formatPKR(financial.monthCollection)}
             </p>
-            <p className="text-[11px] text-white/75 truncate mt-0.5">
+            <p className="text-[11px] text-[var(--hero-sub)] leading-snug break-words mt-0.5">
               {td.paymentsCount(financial.monthPaymentsCount)}
             </p>
           </div>
@@ -327,7 +327,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <button
             type="button"
             onClick={onOpenAddCustomer}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white text-[#0B6B4F] text-xs font-bold hover:bg-[#ECFDF5] active:scale-[0.98] transition inline-flex items-center gap-1.5 shadow-xs"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--hero-btn-primary-bg)] text-[var(--hero-btn-primary-fg)] text-xs font-bold hover:bg-[var(--hero-btn-primary-hover)] active:scale-[0.98] transition inline-flex items-center gap-1.5 [box-shadow:var(--hero-btn-primary-shadow)]"
           >
             <UserPlus className="w-3.5 h-3.5 shrink-0" />
             <span>{td.addNewCustomer}</span>
@@ -336,7 +336,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <button
             type="button"
             onClick={onOpenCalculator}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/15 border border-white/25 text-white text-xs font-bold hover:bg-white/25 active:scale-[0.98] transition inline-flex items-center gap-1.5"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--hero-btn-sec-bg)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] text-xs font-bold hover:bg-[var(--hero-btn-sec-hover)] active:scale-[0.98] transition inline-flex items-center gap-1.5"
           >
             <Calculator className="w-3.5 h-3.5 shrink-0" />
             <span>{td.billCalculatorBtn}</span>
@@ -345,7 +345,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <button
             type="button"
             onClick={onOpenSuppliers}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/15 border border-white/25 text-white text-xs font-bold hover:bg-white/25 active:scale-[0.98] transition inline-flex items-center gap-1.5"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--hero-btn-sec-bg)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] text-xs font-bold hover:bg-[var(--hero-btn-sec-hover)] active:scale-[0.98] transition inline-flex items-center gap-1.5"
           >
             <Truck className="w-3.5 h-3.5 shrink-0" />
             <span>{td.suppliersBtn}</span>
@@ -354,7 +354,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <button
             type="button"
             onClick={onOpenWallet}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-white/15 border border-white/25 text-white text-xs font-bold hover:bg-white/25 active:scale-[0.98] transition inline-flex items-center gap-1.5"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--hero-btn-sec-bg)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] text-xs font-bold hover:bg-[var(--hero-btn-sec-hover)] active:scale-[0.98] transition inline-flex items-center gap-1.5"
           >
             <Wallet className="w-3.5 h-3.5 shrink-0" />
             <span>{t.nav.wallet}</span>
@@ -367,23 +367,23 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         <button
           type="button"
           onClick={onOpenCustomersSearch}
-          className="w-full h-[44px] rounded-xl border border-[#CBD5E1] bg-white px-3.5 flex items-center gap-2.5 text-sm text-[#64748B] hover:border-[#0B6B4F] transition text-start shadow-2xs"
+          className="w-full h-[44px] rounded-xl border border-[#CBD5E1] bg-white px-3.5 flex items-center gap-2.5 text-sm text-[#64748B] hover:border-[var(--theme-primary)] transition text-start shadow-2xs"
         >
-          <Search className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+          <Search className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
           <span className="truncate">{td.searchCustomersLabel}</span>
         </button>
 
         <div className="space-y-1.5 px-0.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A5D56]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--theme-text-muted)]">
             <div className="flex flex-col gap-0.5 min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="shrink-0">{td.lastBackupLabel}</span>
-                <span className="font-semibold text-[#0F1F1A] truncate">
+                <span className="font-semibold text-[var(--theme-text)] truncate">
                   {formatDateTime(settings.lastBackupAt, lang)}
                 </span>
               </div>
               {(settings.googleAccountEmail || settings.googleAccountName) && (
-                <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-[#0B6B4F]">
+                <div className="flex items-center gap-1.5 min-w-0 text-[11px] text-[var(--theme-primary)]">
                   <span className="shrink-0">{td.connectedAsLabel}</span>
                   <span className="font-semibold truncate" dir="ltr">
                     {settings.googleAccountEmail || settings.googleAccountName}
@@ -395,7 +395,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               type="button"
               onClick={onBackupNow}
               disabled={backupBusy || !clientConfigured}
-              className="min-h-[32px] inline-flex items-center gap-1.5 text-xs font-bold text-[#0B6B4F] hover:underline disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              className="min-h-[32px] inline-flex items-center gap-1.5 text-xs font-bold text-[var(--theme-primary)] hover:underline disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${backupBusy ? 'animate-spin' : ''}`} />
               <span>{backupBusy ? td.backupRunning : td.backupNow}</span>
@@ -421,11 +421,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
       {/* Optional "All businesses" combined total toggle when > 1 business */}
       {allBusinesses.length > 1 && (
-        <div className="rounded-2xl bg-white border border-[#DDE5E1] p-4 space-y-3">
+        <div className="rounded-2xl bg-white border border-[var(--theme-border)] p-4 space-y-3">
           <label className="flex items-center justify-between gap-3 cursor-pointer">
             <div className="flex items-center gap-2 min-w-0">
-              <Building2 className="w-4 h-4 text-[#0B6B4F] shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-[#0F1F1A]">
+              <Building2 className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-[var(--theme-text)]">
                 {tb.allBusinessesToggle}
               </span>
             </div>
@@ -433,21 +433,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               type="checkbox"
               checked={showAllBusinessesTotal}
               onChange={(e) => setShowAllBusinessesTotal(e.target.checked)}
-              className="w-5 h-5 accent-[#0B6B4F] shrink-0"
+              className="w-5 h-5 accent-[var(--theme-primary)] shrink-0"
             />
           </label>
 
           {combinedAllBusinesses && (
-            <div className="pt-3 border-t border-[#EBF0EE] grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-xs text-[#4A5D56]">{tb.allBusinessesReceivable}</p>
-                <p className="text-lg font-bold font-num text-[#DC2626] mt-0.5" dir="ltr">
+            <div className="pt-3 border-t border-[var(--theme-divider)] grid grid-cols-2 gap-2.5 sm:gap-3">
+              <div className="min-w-0">
+                <p className="text-xs text-[var(--theme-text-muted)] leading-snug break-words">{tb.allBusinessesReceivable}</p>
+                <p className="text-[15px] min-[360px]:text-lg font-bold font-num leading-tight text-[#DC2626] mt-0.5 break-words" dir="ltr">
                   {formatPKR(combinedAllBusinesses.totalReceivable)}
                 </p>
               </div>
-              <div>
-                <p className="text-xs text-[#4A5D56]">{tb.allBusinessesMonthCollection}</p>
-                <p className="text-lg font-bold font-num text-[#0B6B4F] mt-0.5" dir="ltr">
+              <div className="min-w-0">
+                <p className="text-xs text-[var(--theme-text-muted)] leading-snug break-words">{tb.allBusinessesMonthCollection}</p>
+                <p className="text-[15px] min-[360px]:text-lg font-bold font-num leading-tight text-[#1C5E36] mt-0.5 break-words" dir="ltr">
                   {formatPKR(combinedAllBusinesses.monthCollection)}
                 </p>
               </div>
@@ -484,18 +484,18 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
       {/* 20 New Entries Backup Reminder */}
       {needsEntryCountBackup && (
-        <div className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-[var(--theme-primary-border)] bg-[var(--theme-primary-soft)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-bold text-[#065F46]">
+            <p className="text-sm font-bold text-[var(--theme-primary-text)]">
               {td.entriesReminderTitle(settings.entriesSinceLastBackup)}
             </p>
-            <p className="text-xs text-[#047857] mt-0.5">{td.entriesReminderBody}</p>
+            <p className="text-xs text-[var(--theme-primary-text)]/85 mt-0.5">{td.entriesReminderBody}</p>
           </div>
           <button
             type="button"
             disabled={backupBusy}
             onClick={onBackupNow}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D] whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--theme-primary)] text-white text-sm font-bold hover:bg-[var(--theme-primary-dark)] whitespace-nowrap shrink-0"
           >
             {td.backupNow}
           </button>
@@ -505,10 +505,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {/* Monthly Profit & Financial Summary Header + Month Filter */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div>
-          <h2 className="text-sm sm:text-base font-bold text-[#0F1F1A]">
+          <h2 className="text-sm sm:text-base font-bold text-[var(--theme-text)]">
             {td.financialOverviewHeading}
           </h2>
-          <p className="text-xs text-[#4A5D56]">
+          <p className="text-xs text-[var(--theme-text-muted)]">
             {td.selectedMonthLabel} {formatMonthLabel(selectedMonth, lang)}
           </p>
         </div>
@@ -517,7 +517,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             aria-label={t.reports.monthLabel}
             value={selectedMonthNum}
             onChange={(e) => setSelectedMonth(`${selectedYear}-${e.target.value}`)}
-            className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-sm font-semibold text-[#0F1F1A] focus:outline-none focus:border-[#0B6B4F]"
+            className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-sm font-semibold text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)]"
           >
             {t.months.map((mName, idx) => {
               const mm = String(idx + 1).padStart(2, '0');
@@ -533,7 +533,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             dir="ltr"
             value={selectedYear}
             onChange={(e) => setSelectedMonth(`${e.target.value}-${selectedMonthNum}`)}
-            className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-sm font-num font-semibold text-[#0F1F1A] focus:outline-none focus:border-[#0B6B4F]"
+            className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-sm font-num font-semibold text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)]"
           >
             {yearOptions.map((yr) => (
               <option key={yr} value={yr}>
@@ -545,121 +545,103 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       </div>
 
       {/* 8 Financial KPI Cards (Profit, Sales, Purchases, Collection, Receivables, Payables, Due Today, Overdue) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Monthly Profit */}
         <div
-          className={`rounded-2xl border p-3.5 sm:p-4 min-w-0 ${
-            financial.salesWithCostInMonth === 0
-              ? 'bg-[#F8FAFC] border-[#DDE5E1]'
-              : financial.monthlyProfit >= 0
-                ? 'bg-[#ECFDF5] border-[#A7F3D0]'
-                : 'bg-[#FEF2F2] border-[#FECACA]'
+          className={`rounded-2xl border p-3 sm:p-4 min-w-0 ${
+            financial.salesWithCostInMonth > 0 && financial.monthlyProfit < 0
+              ? 'bg-[var(--card-overdue-bg)] border-[var(--card-overdue-border)] text-[var(--card-overdue-fg)]'
+              : 'bg-[var(--card-profit-bg)] border-[var(--card-profit-border)] text-[var(--card-profit-fg)]'
           }`}
         >
-          <p
-            className={`text-xs font-semibold ${
-              financial.salesWithCostInMonth === 0
-                ? 'text-[#4A5D56]'
-                : financial.monthlyProfit >= 0
-                  ? 'text-[#065F46]'
-                  : 'text-[#991B1B]'
-            }`}
-          >
+          <p className="text-xs font-bold leading-snug break-words opacity-90">
             {td.kpiMonthlyProfit}
           </p>
           <p
-            className={`mt-1.5 text-lg sm:text-2xl font-bold font-num truncate ${
-              financial.salesWithCostInMonth === 0
-                ? 'text-[#64748B]'
-                : financial.monthlyProfit >= 0
-                  ? 'text-[#0B6B4F]'
-                  : 'text-[#B91C1C]'
-            }`}
+            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
           >
             {financial.salesWithCostInMonth > 0
               ? formatPKR(financial.monthlyProfit)
               : '—'}
           </p>
-          <p className="mt-1 text-[11px] leading-snug text-[#4A5D56]">
+          <p className="mt-1 text-[11px] leading-snug break-words opacity-85">
             {td.kpiProfitExplain}
           </p>
           {financial.salesWithoutCostInMonth > 0 ? (
-            <p className="mt-0.5 text-[11px] leading-snug font-semibold text-[#B45309]">
+            <p className="mt-0.5 text-[11px] leading-snug break-words font-semibold text-[#7A4B00]">
               {td.costNotEnteredForSales(financial.salesWithoutCostInMonth)}
             </p>
           ) : financial.salesWithCostInMonth === 0 ? (
-            <p className="mt-0.5 text-[11px] leading-snug text-[#64748B]">
+            <p className="mt-0.5 text-[11px] leading-snug break-words opacity-80">
               {td.noCostSalesYet}
             </p>
           ) : null}
         </div>
 
         {/* Monthly Sales (+ All-Time Sales) */}
-        <div className="rounded-2xl bg-white border border-[#DDE5E1] p-3.5 sm:p-4 min-w-0">
-          <p className="text-xs font-medium text-[#4A5D56] truncate">{td.kpiMonthSales}</p>
+        <div className="rounded-2xl bg-[var(--card-sales-bg)] border border-[var(--card-sales-border)] text-[var(--card-sales-fg)] p-3 sm:p-4 min-w-0">
+          <p className="text-xs font-bold leading-snug break-words opacity-90">{td.kpiMonthSales}</p>
           <p
-            className="mt-1.5 text-lg sm:text-2xl font-bold font-num text-[#0F1F1A] truncate"
+            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
           >
             {formatPKR(financial.monthSales)}
           </p>
-          <p className="mt-1 text-[11px] leading-snug text-[#4A5D56]">
+          <p className="mt-1 text-[11px] leading-snug break-words opacity-85">
             {td.kpiSalesExplain}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#64748B] truncate">
+          <p className="mt-0.5 text-[11px] leading-snug break-words opacity-80">
             {td.kpiAllTimeSalesSub(formatPKR(financial.allTimeSales))}
           </p>
         </div>
 
         {/* Monthly Purchases (+ All-Time Purchases) */}
-        <div className="rounded-2xl bg-white border border-[#DDE5E1] p-3.5 sm:p-4 min-w-0">
-          <p className="text-xs font-medium text-[#4A5D56] truncate">
+        <div className="rounded-2xl bg-[var(--card-purchases-bg)] border border-[var(--card-purchases-border)] text-[var(--card-purchases-fg)] p-3 sm:p-4 min-w-0">
+          <p className="text-xs font-bold leading-snug break-words opacity-90">
             {td.kpiMonthPurchases}
           </p>
           <p
-            className="mt-1.5 text-lg sm:text-2xl font-bold font-num text-[#B45309] truncate"
+            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
           >
             {formatPKR(financial.monthPurchases)}
           </p>
-          <p className="mt-1 text-xs text-[#4A5D56] truncate">
+          <p className="mt-1 text-xs leading-snug break-words opacity-85">
             {td.kpiAllTimePurchasesSub(formatPKR(financial.allTimePurchases))}
           </p>
         </div>
 
-        {/* Monthly Collection */}
-        <div className="rounded-2xl bg-white border border-[#DDE5E1] p-3.5 sm:p-4 min-w-0">
-          <p className="text-xs font-medium text-[#4A5D56] truncate">
+        {/* Monthly Collection (Always green across themes) */}
+        <div className="rounded-2xl bg-[var(--card-collection-bg)] border border-[var(--card-collection-border)] text-[var(--card-collection-fg)] p-3 sm:p-4 min-w-0">
+          <p className="text-xs font-bold leading-snug break-words opacity-90">
             {td.kpiMonthCollection}
           </p>
           <p
-            className="mt-1.5 text-lg sm:text-2xl font-bold font-num text-[#0B6B4F] truncate"
+            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
           >
             {formatPKR(financial.monthCollection)}
           </p>
-          <p className="mt-1 text-xs text-[#4A5D56] truncate">
+          <p className="mt-1 text-xs leading-snug break-words opacity-85">
             {td.paymentsCount(financial.monthPaymentsCount)}
           </p>
         </div>
 
-        {/* Total Receivables (Customers) */}
+        {/* Total Receivables / Balance (Customers) */}
         <button
           type="button"
           onClick={onOpenCustomers}
-          className="text-start rounded-2xl bg-white border border-[#DDE5E1] hover:border-[#0B6B4F] transition p-3.5 sm:p-4 min-w-0"
+          className="text-start rounded-2xl bg-[var(--card-balance-bg)] border border-[var(--card-balance-border)] text-[var(--card-balance-fg)] hover:brightness-[0.98] transition p-3 sm:p-4 min-w-0 flex flex-col justify-start"
         >
-          <p className="text-xs font-medium text-[#4A5D56] truncate">{td.kpiOutstanding}</p>
+          <p className="text-xs font-bold leading-snug break-words opacity-90">{td.kpiOutstanding}</p>
           <p
-            className={`mt-1.5 text-lg sm:text-2xl font-bold font-num truncate ${
-              financial.totalReceivable > 0 ? 'text-[#DC2626]' : 'text-[#0B6B4F]'
-            }`}
+            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
           >
             {formatPKR(financial.totalReceivable)}
           </p>
-          <p className="mt-1 text-xs text-[#4A5D56] truncate">
+          <p className="mt-1 text-xs leading-snug break-words opacity-85">
             {td.customersWithBalance(financial.customersWithBalanceCount)}
           </p>
         </button>
@@ -668,48 +650,46 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         <button
           type="button"
           onClick={onOpenSuppliers}
-          className="text-start rounded-2xl bg-white border border-[#DDE5E1] hover:border-[#B45309] transition p-3.5 sm:p-4 min-w-0"
+          className="text-start rounded-2xl bg-[var(--card-payable-bg)] border border-[var(--card-payable-border)] text-[var(--card-payable-fg)] hover:brightness-[0.98] transition p-3 sm:p-4 min-w-0 flex flex-col justify-start"
         >
-          <p className="text-xs font-medium text-[#4A5D56] truncate">
+          <p className="text-xs font-bold leading-snug break-words opacity-90">
             {td.kpiTotalPayables}
           </p>
           <p
-            className={`mt-1.5 text-lg sm:text-2xl font-bold font-num truncate ${
-              financial.totalPayable > 0 ? 'text-[#B45309]' : 'text-[#0B6B4F]'
-            }`}
+            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
           >
             {formatPKR(financial.totalPayable)}
           </p>
-          <p className="mt-1 text-xs text-[#4A5D56] truncate">
+          <p className="mt-1 text-xs leading-snug break-words opacity-85">
             {td.suppliersWithBalance(financial.suppliersWithPayableCount)}
           </p>
         </button>
 
-        {/* Due Today */}
-        <div className="rounded-2xl bg-white border border-[#DDE5E1] p-3.5 sm:p-4 min-w-0">
-          <p className="text-xs font-medium text-[#4A5D56] truncate">{td.kpiDueToday}</p>
+        {/* Due Today (Always amber across themes) */}
+        <div className="rounded-2xl bg-[var(--card-due-today-bg)] border border-[var(--card-due-today-border)] text-[var(--card-due-today-fg)] p-3 sm:p-4 min-w-0">
+          <p className="text-xs font-bold leading-snug break-words opacity-90">{td.kpiDueToday}</p>
           <p
-            className="mt-1.5 text-lg sm:text-2xl font-bold font-num text-[#B45309] truncate"
+            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
           >
             {formatPKR(metrics.dueTodayTotal)}
           </p>
-          <p className="mt-1 text-xs text-[#4A5D56] truncate">
+          <p className="mt-1 text-xs leading-snug break-words opacity-85">
             {td.dueTodayCount(metrics.dueToday.length)}
           </p>
         </div>
 
-        {/* Overdue */}
-        <div className="rounded-2xl bg-white border border-[#DDE5E1] p-3.5 sm:p-4 min-w-0">
-          <p className="text-xs font-medium text-[#4A5D56] truncate">{td.kpiOverdue}</p>
+        {/* Overdue (Always red across themes) */}
+        <div className="rounded-2xl bg-[var(--card-overdue-bg)] border border-[var(--card-overdue-border)] text-[var(--card-overdue-fg)] p-3 sm:p-4 min-w-0">
+          <p className="text-xs font-bold leading-snug break-words opacity-90">{td.kpiOverdue}</p>
           <p
-            className="mt-1.5 text-lg sm:text-2xl font-bold font-num text-[#B91C1C] truncate"
+            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
           >
             {formatPKR(metrics.overdueTotal)}
           </p>
-          <p className="mt-1 text-xs text-[#4A5D56] truncate">
+          <p className="mt-1 text-xs leading-snug break-words opacity-85">
             {td.overdueCount(metrics.overdue.length)}
           </p>
         </div>
@@ -717,19 +697,19 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
       {/* Welcoming Empty Business State */}
       {!hasData && (
-        <div className="rounded-2xl bg-white border border-[#DDE5E1] p-7 sm:p-8 text-center space-y-3.5">
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-[#ECFDF5] text-[#0B6B4F] flex items-center justify-center">
+        <div className="rounded-2xl bg-white border border-[var(--theme-border)] p-7 sm:p-8 text-center space-y-3.5">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] flex items-center justify-center">
             <UserPlus className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-bold text-[#0F1F1A]">{td.emptyTitle}</h3>
-          <p className="text-sm text-[#4A5D56] max-w-md mx-auto leading-relaxed">
+          <h3 className="text-lg font-bold text-[var(--theme-text)]">{td.emptyTitle}</h3>
+          <p className="text-sm text-[var(--theme-text-muted)] max-w-md mx-auto leading-relaxed">
             {td.emptyBody}
           </p>
           <div className="pt-1">
             <button
               type="button"
               onClick={onOpenAddCustomer}
-              className="min-h-[48px] px-6 rounded-full bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D] active:scale-[0.98] transition inline-flex items-center justify-center gap-2 shadow-sm shadow-[#0B6B4F]/20"
+              className="min-h-[48px] px-6 rounded-full bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)] active:scale-[0.98] transition inline-flex items-center justify-center gap-2 shadow-sm"
             >
               <UserPlus className="w-4 h-4 shrink-0" />
               <span>{td.emptyAddCustomerBtn}</span>
@@ -742,20 +722,20 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {hasData && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
           {/* Due Today */}
-          <section className="rounded-2xl bg-white border border-[#DDE5E1] overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#EBF0EE] flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-[#0F1F1A]">
+          <section className="rounded-2xl bg-white border border-[var(--card-due-today-border)] overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 bg-[var(--card-due-today-bg)] border-b border-[var(--card-due-today-border)] flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <h2 className="text-base font-bold leading-snug break-words text-[var(--card-due-today-fg)]">
                 {td.todayDueHeading(metrics.dueToday.length)}
               </h2>
-              <span className="text-xs font-medium text-[#4A5D56] whitespace-nowrap">
+              <span className="text-xs font-semibold leading-snug break-words text-[var(--card-due-today-fg)] opacity-85">
                 {formatDate(today, lang)}
               </span>
             </div>
 
             {metrics.dueToday.length === 0 ? (
-              <div className="p-6 text-center text-sm text-[#4A5D56]">{td.noDueToday}</div>
+              <div className="p-6 text-center text-sm text-[var(--theme-text-muted)]">{td.noDueToday}</div>
             ) : (
-              <div className="divide-y divide-[#EBF0EE]">
+              <div className="divide-y divide-[var(--theme-divider)]">
                 {metrics.dueToday.map(({ customer, summary }) => {
                   const waPhone = getCustomerWhatsAppPhone(customer);
                   const waMsg = buildWhatsAppReminderMessage(
@@ -763,39 +743,58 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       phone: waPhone,
                       customerName: customer.name,
                       totalBalance: summary.receivable,
-                      monthlyInstallment: customer.monthlyInstallment,
-                      nextDueDate: summary.computedNextDueDate,
+                      overdueAmount: summary.overdueAmount,
+                      overdueSinceDate: summary.isOverdue ? summary.computedNextDueDate : undefined,
+                      dueTodayAmount: summary.dueTodayAmount,
+                      monthlyInstallment: summary.effectiveMonthlyInstallment,
+                      nextDueDate: summary.nextFutureDueDate,
+                      nextPaymentAmount: summary.nextFutureDueAmount,
+                      activePlans: summary.activePlans,
                       shopName: activeBusiness.name,
                       shopPhone: activeBusiness.phone,
-                      isOverdue: false,
+                      isOverdue: summary.isOverdue,
+                      todayISO: today,
                     },
                     lang
                   );
                   const waHref = buildWhatsAppUrl(waPhone, waMsg);
 
                   return (
-                    <div key={customer.id} className="p-4 flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-3">
+                    <div key={customer.id} className="p-3.5 sm:p-4 flex flex-col gap-3">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                         <button
                           type="button"
                           onClick={() => onOpenLedger(customer.id)}
-                          className="text-start hover:underline min-w-0 flex-1"
+                          className="text-start hover:underline min-w-[140px] flex-1"
                         >
-                          <p className="font-bold text-[#0F1F1A] text-base truncate">
+                          <p className="font-bold text-[#0F1F1A] text-base leading-snug break-words">
                             <bdi className="bidi-plain">{customer.name}</bdi>
                           </p>
-                          <p className="text-xs text-[#4A5D56] mt-0.5">
-                            {td.monthlyPlanLine(
-                              formatPKR(summary.dueAmount),
-                              formatPKR(summary.receivable)
-                            )}
+                          <p className="text-xs font-semibold text-[#B45309] leading-snug break-words mt-0.5">
+                            {t.ledger.dueTodayAmountLine(formatPKR(summary.dueTodayAmount))}
+                          </p>
+                          {summary.isOverdue && summary.computedNextDueDate && (
+                            <p className="text-xs font-semibold text-[#B91C1C] leading-snug break-words mt-0.5">
+                              {t.ledger.overdueSinceLine(
+                                formatPKR(summary.overdueAmount),
+                                formatDate(summary.computedNextDueDate, lang)
+                              )}
+                            </p>
+                          )}
+                          <p className="text-xs text-[#4A5D56] leading-snug break-words mt-0.5">
+                            {summary.effectiveMonthlyInstallment && summary.effectiveMonthlyInstallment > 0
+                              ? td.monthlyPlanLine(
+                                  formatPKR(summary.effectiveMonthlyInstallment),
+                                  formatPKR(summary.receivable)
+                                )
+                              : `${t.ledger.planRemainingLabel} ${formatPKR(summary.receivable)}`}
                           </p>
                         </button>
                         <p
-                          className="font-bold font-num text-base text-[#B45309] shrink-0"
+                          className="font-bold font-num text-base leading-tight break-words text-[#B45309] max-w-full"
                           dir="ltr"
                         >
-                          {formatPKR(summary.dueAmount)}
+                          {formatPKR(summary.dueTodayAmount)}
                         </p>
                       </div>
 
@@ -803,7 +802,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => onQuickGotForCustomer(customer.id)}
-                          className="flex-1 min-w-[120px] min-h-[44px] px-3 py-1.5 rounded-xl bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
+                          className="flex-1 min-w-[120px] min-h-[44px] px-3 py-1.5 rounded-xl bg-[#1C5E36] text-white text-sm font-bold hover:bg-[#164A2B] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
                         >
                           <Wallet className="w-4 h-4 shrink-0" />
                           <span>{td.gotBtn}</span>
@@ -814,7 +813,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                           href={waHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] px-3.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-white text-[#0B6B4F] text-sm font-bold hover:bg-[#ECFDF5] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
+                          className="min-h-[44px] px-3.5 py-1.5 rounded-xl border border-[var(--card-due-today-border)] bg-[var(--card-due-today-bg)] text-[var(--card-due-today-fg)] text-sm font-bold hover:brightness-[0.97] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
                         >
                           <MessageCircle className="w-4 h-4 shrink-0" />
                           <span>{td.reminderBtn}</span>
@@ -828,22 +827,22 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </section>
 
           {/* Overdue Customers */}
-          <section className="rounded-2xl bg-white border border-[#DDE5E1] overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#EBF0EE] flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-[#B91C1C]">
+          <section className="rounded-2xl bg-white border border-[var(--card-overdue-border)] overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 bg-[var(--card-overdue-bg)] border-b border-[var(--card-overdue-border)] flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <h2 className="text-base font-bold leading-snug break-words text-[var(--card-overdue-fg)]">
                 {td.overdueHeading(metrics.overdue.length)}
               </h2>
-              <span className="text-xs font-bold font-num text-[#B91C1C]" dir="ltr">
+              <span className="text-xs font-bold font-num leading-tight break-words text-[var(--card-overdue-fg)] max-w-full" dir="ltr">
                 {formatPKR(metrics.overdueTotal)}
               </span>
             </div>
 
             {metrics.overdue.length === 0 ? (
-              <div className="p-6 text-center text-sm text-[#0B6B4F] font-medium">
+              <div className="p-6 text-center text-sm text-[#1C5E36] font-medium">
                 {td.noOverdue}
               </div>
             ) : (
-              <div className="divide-y divide-[#EBF0EE]">
+              <div className="divide-y divide-[var(--theme-divider)]">
                 {metrics.overdue.map(({ customer, summary }) => {
                   const waPhone = getCustomerWhatsAppPhone(customer);
                   const waMsg = buildWhatsAppReminderMessage(
@@ -851,46 +850,65 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       phone: waPhone,
                       customerName: customer.name,
                       totalBalance: summary.receivable,
-                      monthlyInstallment: customer.monthlyInstallment,
-                      nextDueDate: summary.computedNextDueDate,
+                      overdueAmount: summary.overdueAmount,
+                      overdueSinceDate: summary.isOverdue ? summary.computedNextDueDate : undefined,
+                      dueTodayAmount: summary.dueTodayAmount,
+                      monthlyInstallment: summary.effectiveMonthlyInstallment,
+                      nextDueDate: summary.nextFutureDueDate,
+                      nextPaymentAmount: summary.nextFutureDueAmount,
+                      activePlans: summary.activePlans,
                       shopName: activeBusiness.name,
                       shopPhone: activeBusiness.phone,
-                      isOverdue: true,
+                      isOverdue: summary.isOverdue,
+                      todayISO: today,
                     },
                     lang
                   );
                   const waHref = buildWhatsAppUrl(waPhone, waMsg);
 
                   return (
-                    <div key={customer.id} className="p-4 flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-3">
+                    <div key={customer.id} className="p-3.5 sm:p-4 flex flex-col gap-3">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                         <button
                           type="button"
                           onClick={() => onOpenLedger(customer.id)}
-                          className="text-start hover:underline min-w-0 flex-1"
+                          className="text-start hover:underline min-w-[140px] flex-1"
                         >
-                          <p className="font-bold text-[#0F1F1A] text-base truncate">
+                          <p className="font-bold text-[#0F1F1A] text-base leading-snug break-words">
                             <bdi className="bidi-plain">{customer.name}</bdi>
                           </p>
-                          <p className="text-xs font-semibold text-[#B91C1C] mt-0.5">
-                            {td.overdueMissedLine(
-                              summary.overdueDays,
-                              summary.missedInstallments,
-                              formatDate(summary.computedNextDueDate, lang)
-                            )}
+                          <p className="text-xs font-semibold text-[#B91C1C] leading-snug break-words mt-0.5">
+                            {summary.computedNextDueDate
+                              ? t.ledger.overdueSinceLine(
+                                  formatPKR(summary.overdueAmount),
+                                  formatDate(summary.computedNextDueDate, lang)
+                                )
+                              : null}
                           </p>
-                          <p className="text-xs text-[#4A5D56] mt-0.5">
-                            {td.monthlyPlanLine(
-                              formatPKR(summary.dueAmount),
-                              formatPKR(summary.receivable)
-                            )}
+                          {summary.isDueToday && (
+                            <p className="text-xs font-semibold text-[#B45309] leading-snug break-words mt-0.5">
+                              {t.ledger.dueTodayAmountLine(formatPKR(summary.dueTodayAmount))}
+                            </p>
+                          )}
+                          {summary.nextFutureDueDate && (
+                            <p className="text-xs text-[#4A5D56] leading-snug break-words mt-0.5">
+                              {t.ledger.nextDueDateLabel}: {formatDate(summary.nextFutureDueDate, lang)}
+                            </p>
+                          )}
+                          <p className="text-xs text-[#4A5D56] leading-snug break-words mt-0.5">
+                            {summary.effectiveMonthlyInstallment && summary.effectiveMonthlyInstallment > 0
+                              ? td.monthlyPlanLine(
+                                  formatPKR(summary.effectiveMonthlyInstallment),
+                                  formatPKR(summary.receivable)
+                                )
+                              : `${t.ledger.planRemainingLabel} ${formatPKR(summary.receivable)}`}
                           </p>
                         </button>
                         <p
-                          className="font-bold font-num text-base text-[#DC2626] shrink-0"
+                          className="font-bold font-num text-base leading-tight break-words text-[#DC2626] max-w-full"
                           dir="ltr"
                         >
-                          {formatPKR(summary.dueAmount)}
+                          {formatPKR(summary.overdueAmount)}
                         </p>
                       </div>
 
@@ -898,7 +916,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => onQuickGotForCustomer(customer.id)}
-                          className="flex-1 min-w-[120px] min-h-[44px] px-3 py-1.5 rounded-xl bg-[#0B6B4F] text-white text-sm font-bold hover:bg-[#08543D] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
+                          className="flex-1 min-w-[120px] min-h-[44px] px-3 py-1.5 rounded-xl bg-[#1C5E36] text-white text-sm font-bold hover:bg-[#164A2B] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
                         >
                           <Wallet className="w-4 h-4 shrink-0" />
                           <span>{td.gotBtn}</span>
@@ -909,7 +927,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                           href={waHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] px-3.5 py-1.5 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] text-sm font-bold hover:bg-[#FEE2E2] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
+                          className="min-h-[44px] px-3.5 py-1.5 rounded-xl border border-[var(--card-overdue-border)] bg-[var(--card-overdue-bg)] text-[var(--card-overdue-fg)] text-sm font-bold hover:brightness-[0.97] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
                         >
                           <MessageCircle className="w-4 h-4 shrink-0" />
                           <span>{td.reminderBtn}</span>

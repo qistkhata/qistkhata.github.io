@@ -538,6 +538,9 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
 
             <DigiCalculatorKeypad
               accent={accent}
+              desktopCompact
+              hideKeypadLabel={t.calculator.hideKeypadBtn}
+              showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => setAmountRaw(valStr)}
@@ -565,6 +568,8 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
             </div>
             <DigiCalculatorKeypad
               accent={accent}
+              desktopCompact
+              showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => setAmountRaw(valStr)}

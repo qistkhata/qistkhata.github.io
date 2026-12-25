@@ -283,9 +283,10 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
 
     const updatedCustomer: Customer = {
       ...customer,
-      firstDueDate: finalBalanceAfter <= 0 ? undefined : anchorFirstDue,
-      nextDueDate: finalNextDueDate,
-      updatedAt: nowISO,
+      ...(finalBalanceAfter <= 0
+        ? { firstDueDate: undefined, nextDueDate: undefined }
+        : {}),
+      updatedAt: customer.updatedAt,
       deletedAt: customer.deletedAt ?? null,
     };
 
@@ -595,6 +596,9 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
 
             <DigiCalculatorKeypad
               accent="green"
+              desktopCompact
+              hideKeypadLabel={t.calculator.hideKeypadBtn}
+              showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => setAmountRaw(valStr)}
@@ -622,6 +626,8 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
             </div>
             <DigiCalculatorKeypad
               accent="green"
+              desktopCompact
+              showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => setAmountRaw(valStr)}

@@ -75,6 +75,20 @@ export function addMonthsLocalISO(isoDate: string, monthsToAdd: number): string 
 }
 
 /**
+ * Adds whole calendar days to a local YYYY-MM-DD string using pure UTC calendar math
+ * so DST transitions never shift the result by a day.
+ */
+export function addDaysLocalISO(isoDate: string, daysToAdd: number): string {
+  const parts = parseLocalDateParts(isoDate);
+  if (!parts) return getLocalTodayISO();
+  const [y, m, d] = parts;
+  const dt = new Date(Date.UTC(y, m - 1, d + daysToAdd));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(
+    dt.getUTCDate()
+  ).padStart(2, '0')}`;
+}
+
+/**
  * Computes the exact difference in whole calendar days between two local YYYY-MM-DD dates:
  * (toISO - fromISO). Uses pure calendar-day arithmetic so DST shifts never cause off-by-1 errors.
  */

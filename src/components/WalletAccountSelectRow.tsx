@@ -48,7 +48,7 @@ export const WalletAccountSelectRow: React.FC<WalletAccountSelectRowProps> = ({
   return (
     <div className="rounded-xl bg-white border border-[#DDE5E1] px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
       <div className="flex items-center gap-1.5 text-[#4A5D56] shrink-0">
-        <Wallet className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+        <Wallet className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
         <label className="font-semibold">{tw.walletAccountRowLabel}:</label>
       </div>
       <select

@@ -232,7 +232,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
               aria-label={tr.monthLabel}
               value={selectedMonthNum}
               onChange={(e) => setSelectedMonth(`${selectedYear}-${e.target.value}`)}
-              className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-base font-medium text-[#0F1F1A] focus:outline-none focus:border-[#0B6B4F]"
+              className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-base font-medium text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)]"
             >
               {t.months.map((mName, idx) => {
                 const mm = String(idx + 1).padStart(2, '0');
@@ -249,7 +249,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
               dir="ltr"
               value={selectedYear}
               onChange={(e) => setSelectedMonth(`${e.target.value}-${selectedMonthNum}`)}
-              className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-base font-num font-medium text-[#0F1F1A] focus:outline-none focus:border-[#0B6B4F]"
+              className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white px-3 text-base font-num font-medium text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)]"
             >
               {yearOptions.map((yr) => (
                 <option key={yr} value={yr}>
@@ -265,9 +265,9 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="flex-1 min-w-[96px] min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-white text-xs sm:text-sm font-bold text-[#0F1F1A] hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
+            className="flex-1 min-w-[96px] min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-white text-xs sm:text-sm font-bold text-[var(--theme-text)] hover:bg-[var(--theme-bg)] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
           >
-            <FileText className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+            <FileText className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
             <span>{tr.exportPdfBtn}</span>
           </button>
 
@@ -275,9 +275,9 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             type="button"
             disabled={sharingImage}
             onClick={handleShareSummaryImage}
-            className="flex-1 min-w-[96px] min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-white text-xs sm:text-sm font-bold text-[#0F1F1A] hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-1.5 text-center leading-snug disabled:opacity-50"
+            className="flex-1 min-w-[96px] min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-white text-xs sm:text-sm font-bold text-[var(--theme-text)] hover:bg-[var(--theme-bg)] inline-flex items-center justify-center gap-1.5 text-center leading-snug disabled:opacity-50"
           >
-            <ImageIcon className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+            <ImageIcon className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
             <span>{tr.shareImageBtn}</span>
           </button>
 
@@ -285,7 +285,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             href={whatsappReportHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-1 min-w-[96px] min-h-[44px] px-2.5 py-1.5 rounded-xl bg-[#0B6B4F] text-white text-xs sm:text-sm font-bold hover:bg-[#08543D] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
+            className="flex-1 min-w-[96px] min-h-[44px] px-2.5 py-1.5 rounded-xl bg-[var(--theme-primary)] text-white text-xs sm:text-sm font-bold hover:bg-[var(--theme-primary-dark)] inline-flex items-center justify-center gap-1.5 text-center leading-snug"
           >
             <MessageCircle className="w-4 h-4 shrink-0" />
             <span>{tr.shareWhatsAppBtn}</span>
@@ -294,15 +294,15 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       </div>
 
       {/* Monthly Profit & Sales vs Purchases */}
-      <section className="no-print rounded-2xl bg-white border border-[#DDE5E1] p-5 space-y-4">
+      <section className="no-print rounded-2xl bg-white border border-[var(--theme-border)] p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-[#0B6B4F] shrink-0" />
-            <h2 className="text-base font-bold text-[#0F1F1A]">
+            <TrendingUp className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
+            <h2 className="text-base font-bold text-[var(--theme-text)]">
               {tr.monthlyProfitTitle}
             </h2>
           </div>
-          <span className="text-xs font-semibold text-[#4A5D56]">
+          <span className="text-xs font-semibold text-[var(--theme-text-muted)]">
             {selectedMonthLabel}
           </span>
         </div>
@@ -310,69 +310,53 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div
             className={`rounded-xl p-4 border ${
-              financial.salesWithCostInMonth === 0
-                ? 'bg-[#F8FAFC] border-[#DDE5E1]'
-                : financial.monthlyProfit >= 0
-                  ? 'bg-[#ECFDF5] border-[#A7F3D0]'
-                  : 'bg-[#FEF2F2] border-[#FECACA]'
+              financial.salesWithCostInMonth > 0 && financial.monthlyProfit < 0
+                ? 'bg-[var(--card-overdue-bg)] border-[var(--card-overdue-border)] text-[var(--card-overdue-fg)]'
+                : 'bg-[var(--card-profit-bg)] border-[var(--card-profit-border)] text-[var(--card-profit-fg)]'
             }`}
           >
-            <p
-              className={`text-xs font-semibold ${
-                financial.salesWithCostInMonth === 0
-                  ? 'text-[#4A5D56]'
-                  : financial.monthlyProfit >= 0
-                    ? 'text-[#065F46]'
-                    : 'text-[#991B1B]'
-              }`}
-            >
+            <p className="text-xs font-bold opacity-90">
               {tr.monthlyProfitLabel}
             </p>
             <p
-              className={`text-xl sm:text-2xl font-bold font-num mt-1 truncate ${
-                financial.salesWithCostInMonth === 0
-                  ? 'text-[#64748B]'
-                  : financial.monthlyProfit >= 0
-                    ? 'text-[#0B6B4F]'
-                    : 'text-[#B91C1C]'
-              }`}
+              className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
               dir="ltr"
             >
               {financial.salesWithCostInMonth > 0
                 ? formatPKR(financial.monthlyProfit)
                 : '—'}
             </p>
-            <p className="mt-1 text-[11px] leading-snug text-[#4A5D56]">
+            <p className="mt-1 text-[11px] leading-snug opacity-85">
               {tr.kpiProfitExplain}
             </p>
             {financial.salesWithoutCostInMonth > 0 ? (
-              <p className="mt-1 text-[11px] leading-snug font-semibold text-[#B45309]">
+              <p className="mt-1 text-[11px] leading-snug font-semibold text-[#7A4B00]">
                 {tr.costNotEnteredForSales(financial.salesWithoutCostInMonth)}
               </p>
             ) : financial.salesWithCostInMonth === 0 ? (
-              <p className="mt-1 text-[11px] leading-snug text-[#64748B]">
+              <p className="mt-1 text-[11px] leading-snug opacity-80">
                 {tr.noCostSalesYet}
               </p>
             ) : null}
           </div>
 
-          <div className="rounded-xl bg-[#F7F9F8] border border-[#EBF0EE] p-4">
-            <p className="text-xs font-semibold text-[#4A5D56]">{tr.monthSalesLabel}</p>
+          <div className="rounded-xl bg-[var(--card-sales-bg)] border border-[var(--card-sales-border)] text-[var(--card-sales-fg)] p-4">
+            <p className="text-xs font-bold opacity-90">{tr.monthSalesLabel}</p>
             <p
-              className="text-xl sm:text-2xl font-bold font-num text-[#0F1F1A] mt-1 truncate"
+              className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
               dir="ltr"
             >
               {formatPKR(financial.monthSales)}
             </p>
-            <p className="mt-1 text-[11px] leading-snug text-[#4A5D56]">
+            <p className="mt-1 text-[11px] leading-snug opacity-85">
               {tr.kpiSalesExplain}
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-4">
-            <p className="text-xs font-semibold text-[#92400E]">{tr.monthPurchasesLabel}</p>
+          <div className="rounded-xl bg-[var(--card-purchases-bg)] border border-[var(--card-purchases-border)] text-[var(--card-purchases-fg)] p-4">
+            <p className="text-xs font-bold opacity-90">{tr.monthPurchasesLabel}</p>
             <p
-              className="text-xl sm:text-2xl font-bold font-num text-[#B45309] mt-1 truncate"
+              className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
               dir="ltr"
             >
               {formatPKR(financial.monthPurchases)}
@@ -380,12 +364,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           </div>
         </div>
 
-        <div className="pt-3 border-t border-[#EBF0EE] space-y-2 text-sm">
+        <div className="pt-3 border-t border-[var(--theme-divider)] space-y-2 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#4A5D56]">{tr.saleMarkupProfitLabel}</span>
+            <span className="text-[var(--theme-text-muted)]">{tr.saleMarkupProfitLabel}</span>
             <span
               className={`font-bold font-num ${
-                financial.salesWithCostInMonth > 0 ? 'text-[#0B6B4F]' : 'text-[#64748B]'
+                financial.salesWithCostInMonth > 0 ? 'text-[var(--card-profit-fg)]' : 'text-[#64748B]'
               }`}
               dir="ltr"
             >
@@ -424,30 +408,30 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
       {/* Monthly Collection & Business Summary */}
       <div className="no-print grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="rounded-2xl bg-white border border-[#DDE5E1] p-5 space-y-4">
+        <section className="rounded-2xl bg-white border border-[var(--theme-border)] p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#0F1F1A]">
+            <h2 className="text-base font-bold text-[var(--theme-text)]">
               {tr.monthlyCollectionTitle(selectedMonthLabel)}
             </h2>
-            <span className="text-xs text-[#4A5D56] whitespace-nowrap">
+            <span className="text-xs text-[var(--theme-text-muted)] whitespace-nowrap">
               {t.dashboard.paymentsCount(monthlyStats.paymentCount)}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-[#ECFDF5] p-3">
-              <p className="text-xs text-[#065F46]">{tr.collectedLabel}</p>
+            <div className="rounded-xl bg-[var(--card-collection-bg)] border border-[var(--card-collection-border)] text-[var(--card-collection-fg)] p-3">
+              <p className="text-xs font-bold opacity-90">{tr.collectedLabel}</p>
               <p
-                className="text-lg sm:text-xl font-bold font-num text-[#0B6B4F] mt-1 truncate"
+                className="text-lg sm:text-xl font-extrabold font-num mt-1 truncate"
                 dir="ltr"
               >
                 {formatPKR(monthlyStats.collected)}
               </p>
             </div>
-            <div className="rounded-xl bg-[#F7F9F8] p-3">
-              <p className="text-xs text-[#4A5D56]">{tr.expectedMonthLabel}</p>
+            <div className="rounded-xl bg-[var(--card-balance-bg)] border border-[var(--card-balance-border)] text-[var(--card-balance-fg)] p-3">
+              <p className="text-xs font-bold opacity-90">{tr.expectedMonthLabel}</p>
               <p
-                className="text-lg sm:text-xl font-bold font-num text-[#0F1F1A] mt-1 truncate"
+                className="text-lg sm:text-xl font-extrabold font-num mt-1 truncate"
                 dir="ltr"
               >
                 {formatPKR(monthlyStats.expectedMonthly)}
@@ -456,21 +440,21 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           </div>
 
           <div>
-            <div className="flex items-center justify-between text-xs text-[#4A5D56] mb-1.5">
+            <div className="flex items-center justify-between text-xs text-[var(--theme-text-muted)] mb-1.5">
               <span>{tr.collectionRateLabel}</span>
-              <span className="font-bold font-num text-[#0F1F1A]">
+              <span className="font-bold font-num text-[var(--theme-text)]">
                 {monthlyStats.rate}%
               </span>
             </div>
-            <div className="h-2.5 rounded-full bg-[#E9EFEC] overflow-hidden">
+            <div className="h-2.5 rounded-full bg-[var(--theme-switcher-bg)] overflow-hidden">
               <div
-                className="h-full bg-[#0B6B4F] rounded-full transition-all"
+                className="h-full bg-[#1C5E36] rounded-full transition-all"
                 style={{ width: `${monthlyStats.rate}%` }}
               />
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#EBF0EE] space-y-2">
+          <div className="pt-3 border-t border-[var(--theme-divider)] space-y-2">
             <p className="text-xs font-semibold text-[#4A5D56]">{tr.methodsHeading}</p>
             {(Object.keys(t.paymentMethods) as PaymentMethod[]).map((m) => (
               <div key={m} className="flex items-center justify-between text-sm">
@@ -483,25 +467,25 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           </div>
         </section>
 
-        <section className="rounded-2xl bg-white border border-[#DDE5E1] p-5 space-y-4">
-          <h2 className="text-base font-bold text-[#0F1F1A]">
+        <section className="rounded-2xl bg-white border border-[var(--theme-border)] p-5 space-y-4">
+          <h2 className="text-base font-bold text-[var(--theme-text)]">
             {tr.businessSummaryTitle}
           </h2>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-[#FEF2F2] p-3">
-              <p className="text-xs text-[#991B1B]">{tr.totalReceivableLabel}</p>
+            <div className="rounded-xl bg-[var(--card-balance-bg)] border border-[var(--card-balance-border)] text-[var(--card-balance-fg)] p-3">
+              <p className="text-xs font-bold opacity-90">{tr.totalReceivableLabel}</p>
               <p
-                className="text-lg sm:text-xl font-bold font-num text-[#DC2626] mt-1 truncate"
+                className="text-lg sm:text-xl font-extrabold font-num mt-1 truncate"
                 dir="ltr"
               >
                 {formatPKR(financial.totalReceivable)}
               </p>
             </div>
-            <div className="rounded-xl bg-[#FFFBEB] p-3">
-              <p className="text-xs text-[#92400E]">{tr.totalPayableLabel}</p>
+            <div className="rounded-xl bg-[var(--card-payable-bg)] border border-[var(--card-payable-border)] text-[var(--card-payable-fg)] p-3">
+              <p className="text-xs font-bold opacity-90">{tr.totalPayableLabel}</p>
               <p
-                className="text-lg sm:text-xl font-bold font-num text-[#B45309] mt-1 truncate"
+                className="text-lg sm:text-xl font-extrabold font-num mt-1 truncate"
                 dir="ltr"
               >
                 {formatPKR(financial.totalPayable)}
@@ -509,40 +493,40 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2.5 pt-2 border-t border-[#EBF0EE] text-sm">
+          <div className="space-y-2.5 pt-2 border-t border-[var(--theme-divider)] text-sm">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#4A5D56]">{tr.totalSalesAllTimeLabel}</span>
-              <span className="font-bold font-num text-[#0F1F1A]" dir="ltr">
+              <span className="text-[var(--theme-text-muted)]">{tr.totalSalesAllTimeLabel}</span>
+              <span className="font-bold font-num text-[var(--card-sales-fg)]" dir="ltr">
                 {formatPKR(financial.allTimeSales)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#4A5D56]">{tr.totalPurchasesAllTimeLabel}</span>
-              <span className="font-bold font-num text-[#B45309]" dir="ltr">
+              <span className="text-[var(--theme-text-muted)]">{tr.totalPurchasesAllTimeLabel}</span>
+              <span className="font-bold font-num text-[var(--card-purchases-fg)]" dir="ltr">
                 {formatPKR(financial.allTimePurchases)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#4A5D56]">{tr.totalCollectedAllTimeLabel}</span>
-              <span className="font-bold font-num text-[#0B6B4F]" dir="ltr">
+              <span className="text-[var(--theme-text-muted)]">{tr.totalCollectedAllTimeLabel}</span>
+              <span className="font-bold font-num text-[#1C5E36]" dir="ltr">
                 {formatPKR(financial.allTimeCollected)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#4A5D56]">{tr.totalGaveInstallmentsLabel}</span>
-              <span className="font-semibold font-num text-[#0F1F1A]" dir="ltr">
+              <span className="text-[var(--theme-text-muted)]">{tr.totalGaveInstallmentsLabel}</span>
+              <span className="font-semibold font-num text-[var(--theme-text)]" dir="ltr">
                 {formatPKR(financial.allTimeInstallmentSales)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#4A5D56]">{tr.totalGaveCashLabel}</span>
-              <span className="font-semibold font-num text-[#0F1F1A]" dir="ltr">
+              <span className="text-[var(--theme-text-muted)]">{tr.totalGaveCashLabel}</span>
+              <span className="font-semibold font-num text-[var(--theme-text)]" dir="ltr">
                 {formatPKR(financial.allTimeCashSales)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#4A5D56]">{tr.monthlyDueOverdueLabel}</span>
-              <span className="font-bold font-num text-[#B91C1C]" dir="ltr">
+              <span className="text-[var(--theme-text-muted)]">{tr.monthlyDueOverdueLabel}</span>
+              <span className="font-bold font-num text-[#8F2424]" dir="ltr">
                 {formatPKR(financial.overdueTotal)}
               </span>
             </div>
@@ -551,22 +535,22 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       </div>
 
       {/* Last 6 Months Collection Bar Chart */}
-      <section className="no-print rounded-2xl bg-white border border-[#DDE5E1] p-5">
-        <h2 className="text-base font-bold text-[#0F1F1A] mb-4">{tr.sixMonthsTitle}</h2>
+      <section className="no-print rounded-2xl bg-white border border-[var(--theme-border)] p-5">
+        <h2 className="text-base font-bold text-[var(--theme-text)] mb-4">{tr.sixMonthsTitle}</h2>
         <div className="space-y-3">
           {sixMonthSeries.items.map((row) => {
             const pct = Math.round((row.amount / sixMonthSeries.maxVal) * 100);
             return (
               <div key={row.ym} className="space-y-1">
                 <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <span className="font-medium text-[#0F1F1A]">{row.label}</span>
-                  <span className="font-bold font-num text-[#0B6B4F]" dir="ltr">
+                  <span className="font-medium text-[var(--theme-text)]">{row.label}</span>
+                  <span className="font-bold font-num text-[#1C5E36]" dir="ltr">
                     {formatPKR(row.amount)}
                   </span>
                 </div>
-                <div className="h-2.5 rounded-full bg-[#E9EFEC] overflow-hidden">
+                <div className="h-2.5 rounded-full bg-[var(--theme-switcher-bg)] overflow-hidden">
                   <div
-                    className="h-full bg-[#0B6B4F] rounded-full"
+                    className="h-full bg-[#1C5E36] rounded-full"
                     style={{ width: `${row.amount > 0 ? Math.max(4, pct) : 0}%` }}
                   />
                 </div>
@@ -678,11 +662,17 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
                   phone: waPhone,
                   customerName: customer.name,
                   totalBalance: summary.receivable,
-                  monthlyInstallment: customer.monthlyInstallment,
-                  nextDueDate: summary.computedNextDueDate,
+                  overdueAmount: summary.overdueAmount,
+                  overdueSinceDate: summary.isOverdue ? summary.computedNextDueDate : undefined,
+                  dueTodayAmount: summary.dueTodayAmount,
+                  monthlyInstallment: summary.effectiveMonthlyInstallment,
+                  nextDueDate: summary.nextFutureDueDate,
+                  nextPaymentAmount: summary.nextFutureDueAmount,
+                  activePlans: summary.activePlans,
                   shopName: business.name,
                   shopPhone: business.phone,
-                  isOverdue: true,
+                  isOverdue: summary.isOverdue,
+                  todayISO: today,
                 },
                 lang
               );
@@ -706,12 +696,23 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
                         <bdi className="bidi-plain">{customer.name}</bdi>
                       </button>
                       <p className="text-xs font-semibold text-[#B91C1C]">
-                        {tr.defaulterMissedMeta(
-                          summary.overdueDays,
-                          summary.missedInstallments,
-                          formatDate(summary.computedNextDueDate, lang)
-                        )}
+                        {summary.computedNextDueDate
+                          ? t.ledger.overdueSinceLine(
+                              formatPKR(summary.overdueAmount),
+                              formatDate(summary.computedNextDueDate, lang)
+                            )
+                          : null}
                       </p>
+                      {summary.isDueToday && (
+                        <p className="text-xs font-semibold text-[#B45309]">
+                          {t.ledger.dueTodayAmountLine(formatPKR(summary.dueTodayAmount))}
+                        </p>
+                      )}
+                      {summary.nextFutureDueDate && (
+                        <p className="text-xs text-[#4A5D56]">
+                          {t.ledger.nextDueDateLabel}: {formatDate(summary.nextFutureDueDate, lang)}
+                        </p>
+                      )}
                     </div>
                   </div>
 

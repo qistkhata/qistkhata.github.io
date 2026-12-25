@@ -103,7 +103,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             className={`flex-1 min-h-[48px] rounded-xl px-4 py-2.5 text-sm font-bold text-white transition disabled:opacity-45 disabled:cursor-not-allowed ${
               danger
                 ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
-                : 'bg-[#0B6B4F] hover:bg-[#08543D]'
+                : 'bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)]'
             }`}
           >
             {busy ? t.pleaseWait : confirmLabel}

@@ -19,11 +19,14 @@ import {
   type ParsedDigiKhataImport,
   normalizePartyName,
   resolveDigiKhataTargetBusiness,
+  stableHashHex,
 } from '../utils/digikhataImport';
+import type { ParsedPdfRow } from '../utils/digiKhataPdfParser';
 import {
   computeCustomerLedger,
   computeSupplierLedger,
   generateDeviceId,
+  generateId,
   normalizeDeviceId,
   parseDeviceReceiptSeq,
 } from '../utils/formatters';
@@ -33,6 +36,7 @@ const DB_NAME = 'QistKhataDB';
 const DB_VERSION = 5;
 export const CURRENT_DB_DATA_VERSION = 8;
 
+export const DEFAULT_BUSINESS_ID = 'biz_default_1';
 export const DEFAULT_WALLET_ACCOUNT_ID = 'wa_cash_default';
 export const WALLET_SYS_CAT_BIZ_COLLECTION = 'wcat_sys_biz_collection';
 export const WALLET_SYS_CAT_BIZ_PAYMENT = 'wcat_sys_biz_payment';
@@ -48,7 +52,12 @@ export function filterActiveRecords<T extends { deletedAt?: string | null }>(
 }
 
 function normalizeSyncFields<
-  T extends { createdAt?: string; updatedAt?: string; deletedAt?: string | null },
+  T extends {
+    createdAt?: string;
+    updatedAt?: string;
+    deletedAt?: string | null;
+    restoredAt?: string | null;
+  },
 >(record: T, fallbackNow: string): T & { updatedAt: string; deletedAt: string | null } {
   return {
     ...record,
@@ -163,6 +172,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   urduFont: 'nastaliq',
   pinEnabled: false,
   backupPasswordEnabled: false,
+  autoSyncEnabled: false,
   entriesSinceLastBackup: 0,
   remindEvery20Entries: true,
   onboardingCompleted: false,
@@ -388,7 +398,7 @@ export function migrateLegacyV1Data(params: {
       ? [...params.existingBusinesses]
       : [
           {
-            id: 'biz_default_1',
+            id: generateId('biz'),
             name: (params.shopName || '').trim() || 'قسط کھاتہ',
             phone: (params.shopPhone || '').trim(),
             createdAt: nowISO,
@@ -978,7 +988,7 @@ async function ensureWalletInfraInTx(
           deletedAt: null,
         }
       : {
-          id: DEFAULT_WALLET_ACCOUNT_ID,
+          id: generateId('wa'),
           name: 'Cash in hand',
           type: 'cash',
           openingBalance: 0,
@@ -1113,6 +1123,7 @@ async function upsertLinkedWalletEntryInTx(
     createdAt: existing?.createdAt || params.createdAt,
     updatedAt: params.updatedAt,
     deletedAt: null,
+    ...(existing?.restoredAt ? { restoredAt: existing.restoredAt } : {}),
     source: 'business',
     linkedType: params.linkedType,
     linkedId: params.linkedId,
@@ -1239,6 +1250,51 @@ export async function saveCustomer(
     ...cur,
     onboardingCompleted: true,
     entriesSinceLastBackup: cur.entriesSinceLastBackup + (incrementBackupCounter ? 1 : 0),
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
+  };
+  metaStore.put({ key: 'settings', value: nextSettings });
+
+  await txDone(tx);
+  return nextSettings;
+}
+
+/**
+ * Atomically persists an installment plan / due-date edit (updating the customer
+ * and optionally the target sale ledger entry) without touching any Wallet store.
+ */
+export async function saveCustomerPlanUpdate(
+  customer: Customer,
+  updatedEntry?: LedgerEntry
+): Promise<AppSettings> {
+  const db = await openDatabase();
+  const nowISO = new Date().toISOString();
+  const tx = db.transaction(['customers', 'ledgerEntries', 'meta'], 'readwrite');
+
+  const savedCustomer: Customer = {
+    ...customer,
+    updatedAt: customer.updatedAt || nowISO,
+    deletedAt: customer.deletedAt === undefined ? null : customer.deletedAt,
+  };
+  tx.objectStore('customers').put(savedCustomer);
+
+  if (updatedEntry) {
+    const savedEntry: LedgerEntry = {
+      ...updatedEntry,
+      updatedAt: updatedEntry.updatedAt || nowISO,
+      deletedAt: updatedEntry.deletedAt === undefined ? null : updatedEntry.deletedAt,
+    };
+    tx.objectStore('ledgerEntries').put(savedEntry);
+  }
+
+  const metaStore = tx.objectStore('meta');
+  const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
+    metaStore.get('settings')
+  );
+  const cur = { ...DEFAULT_SETTINGS, ...(existing?.value || {}) };
+  const nextSettings: AppSettings = {
+    ...cur,
+    onboardingCompleted: true,
     updatedAt: nowISO,
     deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
   };
@@ -1723,7 +1779,7 @@ export async function ensureWalletDefaults(): Promise<{
           deletedAt: null,
         }
       : {
-          id: DEFAULT_WALLET_ACCOUNT_ID,
+          id: generateId('wa'),
           name: 'Cash in hand',
           type: 'cash',
           openingBalance: 0,
@@ -2023,102 +2079,38 @@ export async function replaceAllData(data: {
 }
 
 /**
- * Atomically saves a fully merged multi-device snapshot into IndexedDB,
- * preserving the persistent local `device_id` and keeping all tombstones intact.
+ * Atomically saves a synced multi-device snapshot into IndexedDB in ONE readwrite
+ * transaction without clearing any store:
+ * - Loads merge rules before opening the transaction (no non-IDB awaits inside tx).
+ * - Re-reads live local records inside the transaction and merges them with the
+ *   incoming snapshot using `mergeSyncData` so mid-sync local writes are kept.
+ * - Preserves `customer.updatedAt` during cached-field reconciliation.
+ * - Never deletes records just because they are missing from the snapshot.
+ * - Rolls back completely if any error occurs.
  */
 export async function saveMergedSyncSnapshot(
   merged: AppDataSnapshot
 ): Promise<AppSettings> {
-  const db = await openDatabase();
-  const nowISO = new Date().toISOString();
-  const tx = db.transaction(
-    [
-      'businesses',
-      'customers',
-      'ledgerEntries',
-      'suppliers',
-      'supplierEntries',
-      'walletAccounts',
-      'walletCategories',
-      'walletEntries',
-      'meta',
-    ],
-    'readwrite'
-  );
-
-  tx.objectStore('businesses').clear();
-  tx.objectStore('customers').clear();
-  tx.objectStore('ledgerEntries').clear();
-  tx.objectStore('suppliers').clear();
-  tx.objectStore('supplierEntries').clear();
-  tx.objectStore('walletAccounts').clear();
-  tx.objectStore('walletCategories').clear();
-  tx.objectStore('walletEntries').clear();
-
-  for (const b of merged.businesses) {
-    tx.objectStore('businesses').put(normalizeSyncFields(b, nowISO));
-  }
-  for (const c of merged.customers) {
-    tx.objectStore('customers').put(normalizeSyncFields(c, nowISO));
-  }
-  for (const e of merged.ledgerEntries) {
-    tx.objectStore('ledgerEntries').put(normalizeSyncFields(e, nowISO));
-  }
-  for (const s of merged.suppliers) {
-    tx.objectStore('suppliers').put(normalizeSyncFields(s, nowISO));
-  }
-  for (const se of merged.supplierEntries) {
-    tx.objectStore('supplierEntries').put(normalizeSyncFields(se, nowISO));
-  }
-  for (const wa of merged.walletAccounts) {
-    tx.objectStore('walletAccounts').put(normalizeSyncFields(wa, nowISO));
-  }
-  for (const wc of merged.walletCategories) {
-    tx.objectStore('walletCategories').put(normalizeSyncFields(wc, nowISO));
-  }
-  for (const we of merged.walletEntries) {
-    tx.objectStore('walletEntries').put(normalizeSyncFields(we, nowISO));
-  }
-
-  const metaStore = tx.objectStore('meta');
-  const existingSettingsRec = await reqToPromise<
-    { key: string; value: AppSettings } | undefined
-  >(metaStore.get('settings'));
-  const localDeviceId = await ensureLocalDeviceIdInTx(
-    metaStore,
-    existingSettingsRec?.value?.deviceId || merged.settings.deviceId
-  );
-
-  const seqMap = sanitizeDeviceReceiptSeqs(merged.settings.deviceReceiptSeqs);
-  const maxForLocal = getMaxSeqFromEntriesForDevice(merged.ledgerEntries, localDeviceId);
-  const nextLocalSeq = Math.max(
-    1,
-    seqMap[localDeviceId] ?? merged.settings.nextReceiptSeq ?? 1,
-    maxForLocal > 0 ? maxForLocal + 1 : 1
-  );
-  seqMap[localDevOrFallback(localDeviceId)] = nextLocalSeq;
-
-  const finalSettings: AppSettings = {
-    ...DEFAULT_SETTINGS,
-    ...merged.settings,
-    deviceId: localDeviceId,
-    deviceReceiptSeqs: seqMap,
-    nextReceiptSeq: nextLocalSeq,
-    migratedToLedgerV2: true,
-    updatedAt: merged.settings.updatedAt || nowISO,
-    deletedAt: merged.settings.deletedAt === undefined ? null : merged.settings.deletedAt,
-  };
-
-  metaStore.put({ key: 'device_id', value: localDeviceId });
-  metaStore.put({ key: 'settings', value: finalSettings });
-  metaStore.put({ key: 'db_version', value: CURRENT_DB_DATA_VERSION });
-
-  await txDone(tx);
-  return finalSettings;
-}
-
-function localDevOrFallback(id: string): string {
-  return id;
+  const { mergeSyncData } = await import('../utils/syncMerge');
+  const result = await mergeAndSaveSyncSnapshot((latestLocal, localDeviceId, nowISO) => {
+    const { merged: reMerged } = mergeSyncData(
+      latestLocal,
+      {
+        businesses: merged.businesses || [],
+        customers: merged.customers || [],
+        ledgerEntries: merged.ledgerEntries || [],
+        suppliers: merged.suppliers || [],
+        supplierEntries: merged.supplierEntries || [],
+        walletAccounts: merged.walletAccounts || [],
+        walletCategories: merged.walletCategories || [],
+        walletEntries: merged.walletEntries || [],
+        settingsPatch: merged.settings || {},
+      },
+      { localDeviceId, nowISO }
+    );
+    return reMerged;
+  });
+  return result.settings;
 }
 
 /**
@@ -2213,59 +2205,78 @@ export async function mergeAndSaveSyncSnapshot(
     settings: latestSettings,
   };
 
-  const merged = merger(latestLocal, localDeviceId, nowISO);
+  let finalBusinesses: Business[];
+  let finalCustomers: Customer[];
+  let finalLedgerEntries: LedgerEntry[];
+  let finalSuppliers: Supplier[];
+  let finalSupplierEntries: SupplierEntry[];
+  let finalWalletAccounts: WalletAccount[];
+  let finalWalletCategories: WalletCategory[];
+  let finalWalletEntries: WalletEntry[];
+  let finalSettings: AppSettings;
 
-  // Upsert every merged record without clearing stores so no record written mid-sync is ever dropped
-  const finalBusinesses = merged.businesses.map((b) => normalizeSyncFields(b, nowISO));
-  const finalCustomers = merged.customers.map((c) => normalizeSyncFields(c, nowISO));
-  const finalLedgerEntries = merged.ledgerEntries.map((e) => normalizeSyncFields(e, nowISO));
-  const finalSuppliers = merged.suppliers.map((s) => normalizeSyncFields(s, nowISO));
-  const finalSupplierEntries = merged.supplierEntries.map((se) => normalizeSyncFields(se, nowISO));
-  const finalWalletAccounts = merged.walletAccounts.map((wa) => normalizeSyncFields(wa, nowISO));
-  const finalWalletCategories = merged.walletCategories.map((wc) => normalizeSyncFields(wc, nowISO));
-  const finalWalletEntries: WalletEntry[] = merged.walletEntries.map((we) =>
-    normalizeSyncFields(
-      {
-        ...we,
-        source: (we.source === 'business' ? 'business' : 'manual') as WalletEntry['source'],
-      },
-      nowISO
-    )
-  );
+  try {
+    const merged = merger(latestLocal, localDeviceId, nowISO);
 
-  for (const b of finalBusinesses) bizStore.put(b);
-  for (const c of finalCustomers) custStore.put(c);
-  for (const e of finalLedgerEntries) entryStore.put(e);
-  for (const s of finalSuppliers) supStore.put(s);
-  for (const se of finalSupplierEntries) supEntryStore.put(se);
-  for (const wa of finalWalletAccounts) wAccStore.put(wa);
-  for (const wc of finalWalletCategories) wCatStore.put(wc);
-  for (const we of finalWalletEntries) wEntryStore.put(we);
+    // Upsert every merged record without clearing stores so no record written mid-sync is ever dropped
+    finalBusinesses = merged.businesses.map((b) => normalizeSyncFields(b, nowISO));
+    finalCustomers = merged.customers.map((c) => normalizeSyncFields(c, nowISO));
+    finalLedgerEntries = merged.ledgerEntries.map((e) => normalizeSyncFields(e, nowISO));
+    finalSuppliers = merged.suppliers.map((s) => normalizeSyncFields(s, nowISO));
+    finalSupplierEntries = merged.supplierEntries.map((se) => normalizeSyncFields(se, nowISO));
+    finalWalletAccounts = merged.walletAccounts.map((wa) => normalizeSyncFields(wa, nowISO));
+    finalWalletCategories = merged.walletCategories.map((wc) => normalizeSyncFields(wc, nowISO));
+    finalWalletEntries = merged.walletEntries.map((we) =>
+      normalizeSyncFields(
+        {
+          ...we,
+          source: (we.source === 'business' ? 'business' : 'manual') as WalletEntry['source'],
+        },
+        nowISO
+      )
+    );
 
-  const seqMap = sanitizeDeviceReceiptSeqs(merged.settings.deviceReceiptSeqs);
-  const maxForLocal = getMaxSeqFromEntriesForDevice(finalLedgerEntries, localDeviceId);
-  const nextLocalSeq = Math.max(
-    1,
-    seqMap[localDeviceId] ?? merged.settings.nextReceiptSeq ?? 1,
-    latestSettings.nextReceiptSeq ?? 1,
-    maxForLocal > 0 ? maxForLocal + 1 : 1
-  );
-  seqMap[localDeviceId] = nextLocalSeq;
+    for (const b of finalBusinesses) bizStore.put(b);
+    for (const c of finalCustomers) custStore.put(c);
+    for (const e of finalLedgerEntries) entryStore.put(e);
+    for (const s of finalSuppliers) supStore.put(s);
+    for (const se of finalSupplierEntries) supEntryStore.put(se);
+    for (const wa of finalWalletAccounts) wAccStore.put(wa);
+    for (const wc of finalWalletCategories) wCatStore.put(wc);
+    for (const we of finalWalletEntries) wEntryStore.put(we);
 
-  const finalSettings: AppSettings = {
-    ...DEFAULT_SETTINGS,
-    ...merged.settings,
-    deviceId: localDeviceId,
-    deviceReceiptSeqs: seqMap,
-    nextReceiptSeq: nextLocalSeq,
-    migratedToLedgerV2: true,
-    updatedAt: merged.settings.updatedAt || nowISO,
-    deletedAt: merged.settings.deletedAt === undefined ? null : merged.settings.deletedAt,
-  };
+    const seqMap = sanitizeDeviceReceiptSeqs(merged.settings.deviceReceiptSeqs);
+    const maxForLocal = getMaxSeqFromEntriesForDevice(finalLedgerEntries, localDeviceId);
+    const nextLocalSeq = Math.max(
+      1,
+      seqMap[localDeviceId] ?? merged.settings.nextReceiptSeq ?? 1,
+      latestSettings.nextReceiptSeq ?? 1,
+      maxForLocal > 0 ? maxForLocal + 1 : 1
+    );
+    seqMap[localDeviceId] = nextLocalSeq;
 
-  metaStore.put({ key: 'device_id', value: localDeviceId });
-  metaStore.put({ key: 'settings', value: finalSettings });
-  metaStore.put({ key: 'db_version', value: CURRENT_DB_DATA_VERSION });
+    finalSettings = {
+      ...DEFAULT_SETTINGS,
+      ...merged.settings,
+      deviceId: localDeviceId,
+      deviceReceiptSeqs: seqMap,
+      nextReceiptSeq: nextLocalSeq,
+      migratedToLedgerV2: true,
+      updatedAt: merged.settings.updatedAt || nowISO,
+      deletedAt: merged.settings.deletedAt === undefined ? null : merged.settings.deletedAt,
+    };
+
+    metaStore.put({ key: 'device_id', value: localDeviceId });
+    metaStore.put({ key: 'settings', value: finalSettings });
+    metaStore.put({ key: 'db_version', value: CURRENT_DB_DATA_VERSION });
+  } catch (err) {
+    try {
+      tx.abort();
+    } catch {
+      // Ignore if transaction is already aborted/inactive
+    }
+    throw err;
+  }
 
   await txDone(tx);
   return {
@@ -2391,10 +2402,9 @@ export async function resetAllLocalData(): Promise<AppSettings> {
 }
 
 /**
- * Safely merges a reconciled DigiKhata JSON import into the existing target business
- * ("ابو ہشام کلیکشن" by default, never "Hisham test shop") inside a single readwrite
- * transaction. Never calls replaceAllData, never clears any object store, and never
- * modifies or deletes any other business or wallet records.
+ * Safely merges a reconciled DigiKhata JSON import into the selected target business
+ * inside a single readwrite transaction. Never calls replaceAllData, never clears any
+ * object store, and never modifies or deletes any other business or wallet records.
  */
 export async function mergeReconciledDigiKhataImport(
   parsed: ParsedDigiKhataImport,
@@ -2445,9 +2455,7 @@ export async function mergeReconciledDigiKhataImport(
 
   if (!targetBusiness) {
     tx.abort();
-    throw new Error(
-      'Target business "ابو ہشام کلیکشن" was not found (and "Hisham test shop" is protected from import).'
-    );
+    throw new Error('No active target business was found for import.');
   }
 
   const targetBizId = targetBusiness.id;
@@ -2538,8 +2546,9 @@ export async function mergeReconciledDigiKhataImport(
         firstDueDate: matched.firstDueDate || incoming.firstDueDate,
         nextDueDate: matched.nextDueDate || incoming.nextDueDate,
         deletedAt: null,
+        ...(matched.deletedAt !== null ? { restoredAt: nowISO } : {}),
       };
-      const fieldChanged =
+      const profileChanged =
         mergedCustomer.phone !== matched.phone ||
         mergedCustomer.whatsappPhone !== matched.whatsappPhone ||
         mergedCustomer.address !== matched.address ||
@@ -2547,14 +2556,15 @@ export async function mergeReconciledDigiKhataImport(
         mergedCustomer.guarantorName !== matched.guarantorName ||
         mergedCustomer.guarantorPhone !== matched.guarantorPhone ||
         mergedCustomer.monthlyInstallment !== matched.monthlyInstallment ||
-        mergedCustomer.firstDueDate !== matched.firstDueDate ||
-        mergedCustomer.nextDueDate !== matched.nextDueDate ||
         matched.deletedAt !== null;
+      const dueDateChanged =
+        mergedCustomer.firstDueDate !== matched.firstDueDate ||
+        mergedCustomer.nextDueDate !== matched.nextDueDate;
 
-      resolvedCustomer = fieldChanged
+      resolvedCustomer = profileChanged
         ? { ...mergedCustomer, updatedAt: nowISO }
         : mergedCustomer;
-      if (fieldChanged) {
+      if (profileChanged || dueDateChanged) {
         custStore.put(resolvedCustomer);
       }
     } else {
@@ -2618,6 +2628,11 @@ export async function mergeReconciledDigiKhataImport(
           createdAt: targetExisting.createdAt || candidateEntry.createdAt,
           updatedAt: nowISO,
           deletedAt: null,
+          ...(targetExisting.deletedAt !== null
+            ? { restoredAt: nowISO }
+            : targetExisting.restoredAt
+              ? { restoredAt: targetExisting.restoredAt }
+              : {}),
         };
         ledgerStore.put(updatedEntry);
         existingLedgerById.set(updatedEntry.id, updatedEntry);
@@ -2655,6 +2670,7 @@ export async function mergeReconciledDigiKhataImport(
         address: matched.address || incoming.address,
         notes: matched.notes || incoming.notes,
         deletedAt: null,
+        ...(matched.deletedAt !== null ? { restoredAt: nowISO } : {}),
       };
       const fieldChanged =
         mergedSupplier.phone !== matched.phone ||
@@ -2727,6 +2743,11 @@ export async function mergeReconciledDigiKhataImport(
           createdAt: targetExisting.createdAt || candidateEntry.createdAt,
           updatedAt: nowISO,
           deletedAt: null,
+          ...(targetExisting.deletedAt !== null
+            ? { restoredAt: nowISO }
+            : targetExisting.restoredAt
+              ? { restoredAt: targetExisting.restoredAt }
+              : {}),
         };
         supEntryStore.put(updatedEntry);
         existingSupEntryById.set(updatedEntry.id, updatedEntry);
@@ -2832,4 +2853,492 @@ export async function mergeReconciledDigiKhataImport(
   };
 }
 
+export const DIGIKHATA_PDF_UNDO_META_KEY = 'digikhata_pdf_last_import_undo';
+const RECONCILED_OPENING_DEBIT_NOTE = 'DigiKhata reconciled opening debit';
+const RECONCILED_OPENING_CREDIT_NOTE = 'DigiKhata reconciled opening credit';
 
+export interface DigiKhataPdfImportUndoRecord {
+  importedAt: string;
+  businessId: string;
+  customerId: string;
+  customerName: string;
+  fileName: string;
+  replacedOpeningEntryIds: string[];
+  addedRowEntryIds: string[];
+  rowsCount: number;
+  rowsAdded: number;
+  rowsRevived: number;
+  openingCount: number;
+  totalDebit: number;
+  totalCredit: number;
+  finalBalance: number;
+}
+
+export type DigiKhataPdfEligibilityErrorCode =
+  | 'customer_not_found'
+  | 'business_mismatch'
+  | 'already_imported'
+  | 'no_opening_entries'
+  | 'has_other_entries'
+  | 'balance_mismatch';
+
+export interface SaveDigiKhataPdfImportParams {
+  businessId?: string;
+  customerId: string;
+  fileName: string;
+  rows: ParsedPdfRow[];
+  finalSignedBalance: number;
+}
+
+export type SaveDigiKhataPdfImportResult =
+  | {
+      ok: true;
+      undoRecord: DigiKhataPdfImportUndoRecord;
+    }
+  | {
+      ok: false;
+      code: DigiKhataPdfEligibilityErrorCode;
+      liveBalance?: number;
+      pdfBalance?: number;
+      otherEntriesCount?: number;
+    };
+
+export type UndoDigiKhataPdfImportResult =
+  | {
+      ok: true;
+      customerName: string;
+      restoredOpeningCount: number;
+      softDeletedRowsCount: number;
+    }
+  | {
+      ok: false;
+    };
+
+export function isReconciledOpeningEntry(entry: LedgerEntry): boolean {
+  if (!entry.id.startsWith('le_dk_')) return false;
+  const note = (entry.note || '').trim();
+  return (
+    note === RECONCILED_OPENING_DEBIT_NOTE ||
+    note === RECONCILED_OPENING_CREDIT_NOTE
+  );
+}
+
+export function buildDigiKhataPdfRowEntryId(
+  customerId: string,
+  rowNumber: number,
+  date: string,
+  amount: number
+): string {
+  return `le_dkr_${stableHashHex(`cust_pdf:${customerId}|${rowNumber}|${date}|${amount}`)}`;
+}
+
+function getRowTypeAndAmount(row: ParsedPdfRow): {
+  type: 'gave_installment' | 'got';
+  amount: number;
+} {
+  const isDebit = row.youGave > 0 || (row.youGot <= 0 && row.byBalance === 'debit');
+  return isDebit
+    ? { type: 'gave_installment', amount: row.youGave || row.amount }
+    : { type: 'got', amount: row.youGot || row.amount };
+}
+
+function recalculateCustomerCachedFieldsPreservingUpdatedAt(
+  custStore: IDBObjectStore,
+  customer: Customer,
+  liveEntries: LedgerEntry[],
+  todayISO: string
+): void {
+  const sum = computeCustomerLedger(customer, liveEntries, todayISO);
+  let nextFirst = customer.firstDueDate;
+  let nextDue = customer.nextDueDate;
+  let changed = false;
+
+  if (sum.receivable <= 0) {
+    if (customer.firstDueDate || customer.nextDueDate) {
+      nextFirst = undefined;
+      nextDue = undefined;
+      changed = true;
+    }
+  } else {
+    const targetFirst = customer.firstDueDate || sum.firstDueDate;
+    const targetNext = sum.computedNextDueDate;
+    if (targetFirst !== customer.firstDueDate || targetNext !== customer.nextDueDate) {
+      nextFirst = targetFirst;
+      nextDue = targetNext;
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    custStore.put({
+      ...customer,
+      firstDueDate: nextFirst,
+      nextDueDate: nextDue,
+      updatedAt: customer.updatedAt,
+      deletedAt: customer.deletedAt ?? null,
+    });
+  }
+}
+
+export async function getDigiKhataPdfImportUndo(): Promise<DigiKhataPdfImportUndoRecord | null> {
+  const db = await openDatabase();
+  const tx = db.transaction(['meta'], 'readonly');
+  const rec = await reqToPromise<{ key: string; value: DigiKhataPdfImportUndoRecord } | undefined>(
+    tx.objectStore('meta').get(DIGIKHATA_PDF_UNDO_META_KEY)
+  );
+  await txDone(tx);
+  return rec?.value ?? null;
+}
+
+/**
+ * Replaces a customer's reconciled DigiKhata opening entries (le_dk_*) with full
+ * transaction rows parsed from a DigiKhata statement PDF in ONE single IndexedDB transaction.
+ */
+export async function saveDigiKhataPdfImport(
+  params: SaveDigiKhataPdfImportParams
+): Promise<SaveDigiKhataPdfImportResult> {
+  const { businessId, customerId, fileName, rows, finalSignedBalance } = params;
+  const db = await openDatabase();
+  const tx = db.transaction(['customers', 'ledgerEntries', 'meta'], 'readwrite');
+  const custStore = tx.objectStore('customers');
+  const ledgerStore = tx.objectStore('ledgerEntries');
+  const metaStore = tx.objectStore('meta');
+
+  const [customer, allEntries] = await Promise.all([
+    reqToPromise<Customer | undefined>(custStore.get(customerId)),
+    reqToPromise<LedgerEntry[]>(ledgerStore.getAll()),
+  ]);
+
+  if (!customer || customer.deletedAt) {
+    await txDone(tx);
+    return { ok: false, code: 'customer_not_found' };
+  }
+
+  if (businessId && customer.businessId !== businessId) {
+    await txDone(tx);
+    return { ok: false, code: 'business_mismatch' };
+  }
+
+  const entryById = new Map<string, LedgerEntry>();
+  for (const e of allEntries) entryById.set(e.id, e);
+
+  const rowDefs = rows.map((row) => {
+    const { type, amount } = getRowTypeAndAmount(row);
+    const id = buildDigiKhataPdfRowEntryId(customerId, row.rowNumber, row.date, amount);
+    return { row, type, amount, id };
+  });
+
+  // Check if all rows from this PDF are already live for this customer
+  if (
+    rowDefs.length > 0 &&
+    rowDefs.every((d) => {
+      const existing = entryById.get(d.id);
+      return Boolean(existing && !existing.deletedAt && existing.customerId === customerId);
+    })
+  ) {
+    await txDone(tx);
+    return { ok: false, code: 'already_imported' };
+  }
+
+  const liveEntries = allEntries.filter(
+    (e) => e.customerId === customerId && !e.deletedAt
+  );
+  const openingEntries = liveEntries.filter(isReconciledOpeningEntry);
+  const otherLiveEntries = liveEntries.filter((e) => !isReconciledOpeningEntry(e));
+
+  if (openingEntries.length === 0) {
+    await txDone(tx);
+    return { ok: false, code: 'no_opening_entries' };
+  }
+
+  if (otherLiveEntries.length > 0) {
+    await txDone(tx);
+    return {
+      ok: false,
+      code: 'has_other_entries',
+      otherEntriesCount: otherLiveEntries.length,
+    };
+  }
+
+  const todayISO = getLocalTodayISO();
+  const liveBalance = computeCustomerLedger(customer, liveEntries, todayISO).balance;
+  if (liveBalance !== finalSignedBalance) {
+    await txDone(tx);
+    return {
+      ok: false,
+      code: 'balance_mismatch',
+      liveBalance,
+      pdfBalance: finalSignedBalance,
+    };
+  }
+
+  const baseMs = Date.now();
+  const nowISO = new Date(baseMs).toISOString();
+
+  // Soft-delete old reconciled opening entries
+  const replacedOpeningEntryIds: string[] = [];
+  for (const oldEntry of openingEntries) {
+    replacedOpeningEntryIds.push(oldEntry.id);
+    ledgerStore.put({
+      ...oldEntry,
+      deletedAt: nowISO,
+      updatedAt: nowISO,
+    });
+  }
+
+  // Insert or revive one entry per PDF row in exact PDF order
+  const addedRowEntryIds: string[] = [];
+  const nextLiveEntries: LedgerEntry[] = [];
+  let rowsAdded = 0;
+  let rowsRevived = 0;
+  let totalDebit = 0;
+  let totalCredit = 0;
+
+  for (let idx = 0; idx < rowDefs.length; idx++) {
+    const def = rowDefs[idx];
+    const existing = entryById.get(def.id);
+    const rowCreatedAt = new Date(baseMs + idx).toISOString();
+    const trimmedDetails = def.row.details.trim();
+
+    if (existing && existing.deletedAt !== null) {
+      rowsRevived += 1;
+    } else {
+      rowsAdded += 1;
+    }
+
+    if (def.type === 'gave_installment') {
+      totalDebit += def.amount;
+    } else {
+      totalCredit += def.amount;
+    }
+
+    const nextEntry: LedgerEntry = {
+      id: def.id,
+      businessId: customer.businessId,
+      customerId: customer.id,
+      type: def.type,
+      amount: def.amount,
+      date: normalizeLocalDateISO(def.row.date, todayISO),
+      ...(trimmedDetails ? { note: trimmedDetails } : {}),
+      source: 'digikhata_import',
+      createdAt: existing?.createdAt || rowCreatedAt,
+      updatedAt: nowISO,
+      deletedAt: null,
+      ...(existing && existing.deletedAt !== null
+        ? { restoredAt: nowISO }
+        : existing?.restoredAt
+          ? { restoredAt: existing.restoredAt }
+          : {}),
+    };
+
+    ledgerStore.put(nextEntry);
+    addedRowEntryIds.push(nextEntry.id);
+    nextLiveEntries.push(nextEntry);
+  }
+
+  // Recalculate cached customer fields without changing customer.updatedAt
+  recalculateCustomerCachedFieldsPreservingUpdatedAt(
+    custStore,
+    customer,
+    nextLiveEntries,
+    todayISO
+  );
+
+  const undoRecord: DigiKhataPdfImportUndoRecord = {
+    importedAt: nowISO,
+    businessId: customer.businessId,
+    customerId: customer.id,
+    customerName: customer.name,
+    fileName,
+    replacedOpeningEntryIds,
+    addedRowEntryIds,
+    rowsCount: addedRowEntryIds.length,
+    rowsAdded,
+    rowsRevived,
+    openingCount: replacedOpeningEntryIds.length,
+    totalDebit,
+    totalCredit,
+    finalBalance: finalSignedBalance,
+  };
+
+  metaStore.put({ key: DIGIKHATA_PDF_UNDO_META_KEY, value: undoRecord });
+
+  await txDone(tx);
+  return { ok: true, undoRecord };
+}
+
+/**
+ * Undoes the last saved DigiKhata PDF import: soft-deletes the imported PDF rows
+ * and restores the old opening entries (updating updatedAt) in a single transaction.
+ */
+export async function undoLastDigiKhataPdfImport(): Promise<UndoDigiKhataPdfImportResult> {
+  const db = await openDatabase();
+  const tx = db.transaction(['customers', 'ledgerEntries', 'meta'], 'readwrite');
+  const custStore = tx.objectStore('customers');
+  const ledgerStore = tx.objectStore('ledgerEntries');
+  const metaStore = tx.objectStore('meta');
+
+  const metaRec = await reqToPromise<{ key: string; value: DigiKhataPdfImportUndoRecord } | undefined>(
+    metaStore.get(DIGIKHATA_PDF_UNDO_META_KEY)
+  );
+  const undoRecord = metaRec?.value;
+  if (!undoRecord) {
+    await txDone(tx);
+    return { ok: false };
+  }
+
+  const [customer, allEntries] = await Promise.all([
+    reqToPromise<Customer | undefined>(custStore.get(undoRecord.customerId)),
+    reqToPromise<LedgerEntry[]>(ledgerStore.getAll()),
+  ]);
+
+  const entryById = new Map<string, LedgerEntry>();
+  for (const e of allEntries) entryById.set(e.id, e);
+
+  const nowISO = new Date().toISOString();
+  const addedIdSet = new Set(undoRecord.addedRowEntryIds);
+  const openingIdSet = new Set(undoRecord.replacedOpeningEntryIds);
+
+  let softDeletedRowsCount = 0;
+  for (const id of addedIdSet) {
+    const entry = entryById.get(id);
+    if (entry && !entry.deletedAt) {
+      const next: LedgerEntry = { ...entry, deletedAt: nowISO, updatedAt: nowISO };
+      ledgerStore.put(next);
+      entryById.set(id, next);
+      softDeletedRowsCount += 1;
+    }
+  }
+
+  let restoredOpeningCount = 0;
+  for (const id of openingIdSet) {
+    const entry = entryById.get(id);
+    if (entry && entry.deletedAt !== null) {
+      const next: LedgerEntry = {
+        ...entry,
+        deletedAt: null,
+        updatedAt: nowISO,
+        restoredAt: nowISO,
+      };
+      ledgerStore.put(next);
+      entryById.set(id, next);
+      restoredOpeningCount += 1;
+    }
+  }
+
+  if (customer && !customer.deletedAt) {
+    const todayISO = getLocalTodayISO();
+    const liveEntries = Array.from(entryById.values()).filter(
+      (e) => e.customerId === customer.id && !e.deletedAt
+    );
+    recalculateCustomerCachedFieldsPreservingUpdatedAt(
+      custStore,
+      customer,
+      liveEntries,
+      todayISO
+    );
+  }
+
+  metaStore.delete(DIGIKHATA_PDF_UNDO_META_KEY);
+
+  await txDone(tx);
+  return {
+    ok: true,
+    customerName: undoRecord.customerName,
+    restoredOpeningCount,
+    softDeletedRowsCount,
+  };
+}
+
+/**
+ * Dev-only helper: creates (or resets to live) fake test customer "فرضی گاہک"
+ * with balance 0 and two reconciled opening entries (le_dk_test_*, 1000 debit & 1000 credit).
+ */
+export async function createFakeDigiKhataTestCustomer(
+  businessId: string
+): Promise<{ customer: Customer; created: boolean }> {
+  const db = await openDatabase();
+  const tx = db.transaction(['customers', 'ledgerEntries'], 'readwrite');
+  const custStore = tx.objectStore('customers');
+  const ledgerStore = tx.objectStore('ledgerEntries');
+
+  const todayISO = getLocalTodayISO();
+  const baseMs = Date.now();
+  const nowISO = new Date(baseMs).toISOString();
+
+  const custId = `cust_dk_test_${stableHashHex(`test_cust:${businessId}`)}`;
+  const debitId = `le_dk_test_${stableHashHex(`test_entry:${businessId}:debit`)}`;
+  const creditId = `le_dk_test_${stableHashHex(`test_entry:${businessId}:credit`)}`;
+
+  const [existingCust, existingDebit, existingCredit] = await Promise.all([
+    reqToPromise<Customer | undefined>(custStore.get(custId)),
+    reqToPromise<LedgerEntry | undefined>(ledgerStore.get(debitId)),
+    reqToPromise<LedgerEntry | undefined>(ledgerStore.get(creditId)),
+  ]);
+  const created = !existingCust;
+
+  const customer: Customer = {
+    id: custId,
+    businessId,
+    name: 'فرضی گاہک',
+    phone: '',
+    address: '',
+    cnic: '',
+    guarantorName: '',
+    guarantorPhone: '',
+    createdAt: existingCust?.createdAt || nowISO,
+    updatedAt: nowISO,
+    deletedAt: null,
+    ...(existingCust?.deletedAt
+      ? { restoredAt: nowISO }
+      : existingCust?.restoredAt
+        ? { restoredAt: existingCust.restoredAt }
+        : {}),
+  };
+
+  const debitEntry: LedgerEntry = {
+    id: debitId,
+    businessId,
+    customerId: custId,
+    type: 'gave_installment',
+    amount: 1000,
+    date: todayISO,
+    note: RECONCILED_OPENING_DEBIT_NOTE,
+    source: 'digikhata_import',
+    createdAt: existingDebit?.createdAt || nowISO,
+    updatedAt: nowISO,
+    deletedAt: null,
+    ...(existingDebit?.deletedAt
+      ? { restoredAt: nowISO }
+      : existingDebit?.restoredAt
+        ? { restoredAt: existingDebit.restoredAt }
+        : {}),
+  };
+
+  const creditEntry: LedgerEntry = {
+    id: creditId,
+    businessId,
+    customerId: custId,
+    type: 'got',
+    amount: 1000,
+    date: todayISO,
+    note: RECONCILED_OPENING_CREDIT_NOTE,
+    source: 'digikhata_import',
+    method: 'cash',
+    createdAt: existingCredit?.createdAt || new Date(baseMs + 1).toISOString(),
+    updatedAt: nowISO,
+    deletedAt: null,
+    ...(existingCredit?.deletedAt
+      ? { restoredAt: nowISO }
+      : existingCredit?.restoredAt
+        ? { restoredAt: existingCredit.restoredAt }
+        : {}),
+  };
+
+  custStore.put(customer);
+  ledgerStore.put(debitEntry);
+  ledgerStore.put(creditEntry);
+
+  await txDone(tx);
+  return { customer, created };
+}

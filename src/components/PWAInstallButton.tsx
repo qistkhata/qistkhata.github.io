@@ -106,7 +106,7 @@ export const IllustratedInstallGuide: React.FC<IllustratedInstallGuideProps> = (
           {/* Step 2: Add to Home Screen */}
           <div className="rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] p-3 flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-white border border-[#CBD5E1] flex items-center justify-center text-[#0F1F1A] shrink-0 shadow-2xs">
-              <PlusSquare className="w-6 h-6 text-[#0B6B4F]" />
+              <PlusSquare className="w-6 h-6 text-[var(--theme-primary)]" />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-bold text-[#0F1F1A]">{tp.iosStep2Title}</p>
@@ -133,7 +133,7 @@ export const IllustratedInstallGuide: React.FC<IllustratedInstallGuideProps> = (
               onClick={() => {
                 void onNativeInstall();
               }}
-              className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl bg-[#0B6B4F] px-4 py-3 text-sm font-bold text-white hover:bg-[#08543D] active:scale-[0.99] transition"
+              className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl bg-[var(--theme-primary)] px-4 py-3 text-sm font-bold text-white hover:bg-[var(--theme-primary-dark)] active:scale-[0.99] transition"
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>{tp.installFull}</span>
@@ -141,7 +141,7 @@ export const IllustratedInstallGuide: React.FC<IllustratedInstallGuideProps> = (
           )}
 
           <div className="rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] p-3.5 space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#0B6B4F]">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--theme-primary)]">
               <MoreVertical className="w-4 h-4 shrink-0" />
               <span>{tp.androidGuideHeading}</span>
             </div>
@@ -182,7 +182,7 @@ export const PWAInstallGuideModal: React.FC<PWAInstallGuideModalProps> = ({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[#0F1F1A] font-bold text-lg">
-            <Smartphone className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+            <Smartphone className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
             <span>{t.pwa.guideTitle}</span>
           </div>
           <button
@@ -210,7 +210,7 @@ export const PWAInstallGuideModal: React.FC<PWAInstallGuideModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[46px] rounded-xl bg-[#0B6B4F] text-white font-bold text-sm hover:bg-[#08543D]"
+          className="w-full min-h-[46px] rounded-xl bg-[var(--theme-primary)] text-white font-bold text-sm hover:bg-[var(--theme-primary-dark)]"
         >
           {t.understood}
         </button>
@@ -236,8 +236,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   if (isInstalled) {
     if (variant === 'card') {
       return (
-        <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm text-[#065F46] font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-[#0B6B4F] shrink-0" />
+        <div className="rounded-xl border border-[var(--theme-primary-border)] bg-[var(--theme-primary-soft)] px-4 py-3 text-sm text-[var(--theme-primary-text)] font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
           <span>{t.pwa.alreadyInstalled}</span>
         </div>
       );
@@ -265,7 +265,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <button
             type="button"
             onClick={handleClick}
-            className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl bg-[#0B6B4F] px-4 py-3 text-sm sm:text-base font-bold text-white hover:bg-[#08543D] active:scale-[0.99] transition"
+            className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl bg-[var(--theme-primary)] px-4 py-3 text-sm sm:text-base font-bold text-white hover:bg-[var(--theme-primary-dark)] active:scale-[0.99] transition"
           >
             <Download className="w-5 h-5 shrink-0" />
             <span>{t.pwa.installFull}</span>
@@ -278,7 +278,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           className={`w-full min-h-[46px] flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
             isInstallable
               ? 'border border-[#CBD5E1] bg-white text-[#0F1F1A] hover:bg-[#F7F9F8]'
-              : 'bg-[#0B6B4F] text-white hover:bg-[#08543D]'
+              : 'bg-[var(--theme-primary)] text-white hover:bg-[var(--theme-primary-dark)]'
           }`}
         >
           <Smartphone className="w-4 h-4 shrink-0" />
@@ -306,7 +306,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         type="button"
         onClick={handleClick}
         aria-label={t.pwa.installFull}
-        className="min-h-[34px] min-w-[34px] flex items-center justify-center gap-1 rounded-lg bg-[#0B6B4F] px-2 py-1 text-xs font-semibold text-white hover:bg-[#08543D] transition whitespace-nowrap shrink-0"
+        className="min-h-[34px] min-w-[34px] flex items-center justify-center gap-1 rounded-lg bg-[var(--theme-primary)] px-2 py-1 text-xs font-semibold text-white hover:bg-[var(--theme-primary-dark)] transition whitespace-nowrap shrink-0"
       >
         {isIOS ? (
           <IOSShareIcon className="w-3.5 h-3.5 shrink-0" />

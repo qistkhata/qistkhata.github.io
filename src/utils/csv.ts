@@ -62,7 +62,13 @@ const CSV_HEADERS = [
   'cost_price',
   'markup_amount',
   'items_json',
+  'saved_plan_monthly',
+  'saved_plan_first_due',
+  'saved_plan_set_at',
+  'restored_at',
 ] as const;
+
+const RESTORED_AT_COL = 26;
 
 function escapeCsvCell(value: unknown): string {
   const str = value === undefined || value === null ? '' : String(value);
@@ -72,7 +78,16 @@ function escapeCsvCell(value: unknown): string {
   return str;
 }
 
-function rowToLine(cells: Array<string | number | boolean | undefined | null>): string {
+function rowToLine(
+  cells: Array<string | number | boolean | undefined | null>,
+  restoredAt?: string | null
+): string {
+  if (restoredAt) {
+    const padded = [...cells];
+    while (padded.length < RESTORED_AT_COL) padded.push('');
+    padded[RESTORED_AT_COL] = restoredAt;
+    return padded.map(escapeCsvCell).join(',');
+  }
   return cells.map(escapeCsvCell).join(',');
 }
 
@@ -106,7 +121,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
         '',
         b.createdAt,
         '',
-      ])
+      ], b.restoredAt)
     );
   }
 
@@ -133,6 +148,13 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
         '',
         c.createdAt,
         c.whatsappPhone ?? '',
+        '',
+        '',
+        '',
+        c.savedPlanMonthly || '',
+        c.savedPlanFirstDueDate || '',
+        c.savedPlanSetAt || '',
+        c.restoredAt || '',
       ])
     );
   }
@@ -163,7 +185,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
         e.costPrice ?? '',
         e.markupAmount ?? '',
         e.items && e.items.length > 0 ? JSON.stringify(e.items) : '',
-      ])
+      ], e.restoredAt)
     );
   }
 
@@ -192,7 +214,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
         '',
         '',
         '',
-      ])
+      ], s.restoredAt)
     );
   }
 
@@ -222,7 +244,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
         '',
         '',
         se.items && se.items.length > 0 ? JSON.stringify(se.items) : '',
-      ])
+      ], se.restoredAt)
     );
   }
 
@@ -258,7 +280,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
           '',
           '',
           '',
-        ])
+        ], wa.restoredAt)
       );
     }
   }
@@ -291,7 +313,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
           '',
           '',
           '',
-        ])
+        ], wc.restoredAt)
       );
     }
   }
@@ -324,7 +346,7 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
           '',
           '',
           '',
-        ])
+        ], we.restoredAt)
       );
     }
   }
@@ -496,6 +518,7 @@ export function parseCsvBackup(
       if (type === 'WALLET_SECTION') continue;
       const id = (r[1] || '').trim();
       if (!id) continue;
+      const restoredAt = (r[RESTORED_AT_COL] || '').trim() || undefined;
 
       if (type === 'BUSINESS') {
         businesses.push({
@@ -506,9 +529,15 @@ export function parseCsvBackup(
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
           deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
         });
       } else if (type === 'CUSTOMER') {
         const monthly = Number(r[14] || 0);
+        const savedPlanMonthly = Number(r[23] || 0);
+        const savedPlanFirstDueDate = r[24]
+          ? normalizeLocalDateISO(r[24], '') || undefined
+          : undefined;
+        const savedPlanSetAt = (r[25] || '').trim() || undefined;
         customers.push({
           id,
           businessId: r[2] || '',
@@ -520,9 +549,14 @@ export function parseCsvBackup(
           guarantorPhone: r[10] || '',
           monthlyInstallment: monthly > 0 ? Math.round(monthly) : undefined,
           nextDueDate: r[15] ? normalizeLocalDateISO(r[15], '') || undefined : undefined,
+          savedPlanMonthly:
+            savedPlanMonthly > 0 ? Math.round(savedPlanMonthly) : undefined,
+          savedPlanFirstDueDate,
+          savedPlanSetAt,
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
           deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
           whatsappPhone: r[19] || undefined,
         });
       } else if (type === 'LEDGER') {
@@ -567,6 +601,7 @@ export function parseCsvBackup(
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
           deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
           costPrice: r[20] !== '' && r[20] !== undefined ? Number(r[20]) : undefined,
           markupAmount: r[21] !== '' && r[21] !== undefined ? Number(r[21]) : undefined,
         });
@@ -581,6 +616,7 @@ export function parseCsvBackup(
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
           deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
         });
       } else if (type === 'SUPPLIER_ENTRY') {
         const rawType = (r[17] || '').trim();
@@ -612,6 +648,7 @@ export function parseCsvBackup(
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
           deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
         });
       } else if (type === 'WALLET_ACCOUNT') {
         const rawAccType = (r[17] || '').trim();
@@ -630,6 +667,7 @@ export function parseCsvBackup(
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
           deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
         });
       } else if (type === 'WALLET_CATEGORY') {
         const rawKind = (r[17] || '').trim();
@@ -647,6 +685,7 @@ export function parseCsvBackup(
           isSystem: isSystem || undefined,
           updatedAt: nowISO,
           deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
         });
       } else if (type === 'WALLET_ENTRY') {
         const rawKind = (r[17] || '').trim();
@@ -677,6 +716,7 @@ export function parseCsvBackup(
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
           deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
         });
       }
     }

@@ -74,9 +74,33 @@ declare global {
 
 export const CANONICAL_SYNC_FILE = 'qistkhata-sync.json';
 export const CANONICAL_SYNC_ENC_FILE = 'qistkhata-sync.enc.json';
+export const CANONICAL_SYNC_FILE_PREFIX = 'qistkhata-sync-';
+export const CLOCK_CHECK_FILE_PREFIX = '__clock-check-';
+
+export function isClockCheckTempFileName(name?: string): boolean {
+  return Boolean(name && name.startsWith(CLOCK_CHECK_FILE_PREFIX));
+}
 
 export function isCanonicalSyncFileName(name?: string): boolean {
-  return name === CANONICAL_SYNC_FILE || name === CANONICAL_SYNC_ENC_FILE;
+  if (!name || isClockCheckTempFileName(name)) return false;
+  if (name === CANONICAL_SYNC_FILE || name === CANONICAL_SYNC_ENC_FILE) {
+    return true;
+  }
+  return name.startsWith(CANONICAL_SYNC_FILE_PREFIX) && name.endsWith('.json');
+}
+
+export function buildImmutableCanonicalSyncFileName(
+  encrypted: boolean,
+  deviceId?: string
+): string {
+  const safeDevice =
+    (deviceId || 'device').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) || 'device';
+  const unique =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+      : Math.random().toString(36).slice(2, 14);
+  const ext = encrypted ? '.enc.json' : '.json';
+  return `${CANONICAL_SYNC_FILE_PREFIX}${safeDevice}-${Date.now()}-${unique}${ext}`;
 }
 
 export class OAuthRedirectInitiatedError extends Error {
@@ -90,6 +114,15 @@ export class DriveSyncConflictError extends Error {
   constructor() {
     super('DRIVE_SYNC_CONFLICT');
     this.name = 'DriveSyncConflictError';
+  }
+}
+
+export class DriveFileNotFoundError extends Error {
+  public readonly fileId: string;
+  constructor(fileId: string, message: string) {
+    super(message);
+    this.name = 'DriveFileNotFoundError';
+    this.fileId = fileId;
   }
 }
 
@@ -107,6 +140,198 @@ export function clearDriveSession(): void {
 
 export function hasActiveDriveToken(): boolean {
   return Boolean(cachedAccessToken && Date.now() < cachedTokenExpiry - 30_000);
+}
+
+export function getActiveDriveToken(): string | null {
+  return hasActiveDriveToken() ? cachedAccessToken : null;
+}
+
+export const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+export type DriveClockCheckResult =
+  | { ok: true; serverTimeMs: number; skewMs: number }
+  | {
+      ok: false;
+      reason: 'clock_skew' | 'server_time_unavailable';
+      serverTimeMs?: number;
+      skewMs?: number;
+      errorMessage: string;
+    };
+
+/**
+ * Validates the device clock against Google Drive's HTTP Date response header.
+ * Never guesses when the server time header is missing or unparseable.
+ */
+export function verifyDriveServerClock(
+  serverDateHeader: string | null | undefined,
+  lang: Language,
+  localNowMs: number = Date.now()
+): DriveClockCheckResult {
+  const errText = getTranslations(lang).driveErrors;
+  if (!serverDateHeader || !serverDateHeader.trim()) {
+    return {
+      ok: false,
+      reason: 'server_time_unavailable',
+      errorMessage: errText.serverTimeUnavailable,
+    };
+  }
+  const serverTimeMs = Date.parse(serverDateHeader);
+  if (!Number.isFinite(serverTimeMs)) {
+    return {
+      ok: false,
+      reason: 'server_time_unavailable',
+      errorMessage: errText.serverTimeUnavailable,
+    };
+  }
+  const skewMs = Math.abs(localNowMs - serverTimeMs);
+  if (skewMs > MAX_CLOCK_SKEW_MS) {
+    const diffMinutes = Math.max(1, Math.round(skewMs / 60_000));
+    return {
+      ok: false,
+      reason: 'clock_skew',
+      serverTimeMs,
+      skewMs,
+      errorMessage: errText.clockSkewWarning(diffMinutes),
+    };
+  }
+  return { ok: true, serverTimeMs, skewMs };
+}
+
+function buildClockCheckTempFileName(): string {
+  const uniquePart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${CLOCK_CHECK_FILE_PREFIX}${uniquePart}.tmp`;
+}
+
+/**
+ * Fallback server-time probe when CORS hides the HTTP Date header:
+ * creates a tiny metadata-only temp file in appDataFolder with a unique
+ * __clock-check- name, reads its Google-assigned createdTime, then deletes
+ * ONLY that exact returned file id. Even if delete fails, its prefix ensures
+ * it is never treated as a sync or backup file.
+ */
+export async function fetchDriveServerTimeViaTempFile(
+  accessToken: string,
+  lang: Language
+): Promise<string | null> {
+  const errText = getTranslations(lang).driveErrors;
+  const tempName = buildClockCheckTempFileName();
+  let createdId: string | null = null;
+  let createdTime: string | null = null;
+
+  try {
+    const res = await fetch(
+      'https://www.googleapis.com/drive/v3/files?fields=id,name,createdTime',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: tempName,
+          parents: ['appDataFolder'],
+          mimeType: 'application/octet-stream',
+        }),
+      }
+    );
+
+    if (res.status === 401) {
+      cachedAccessToken = null;
+      cachedTokenExpiry = 0;
+      throw new Error(errText.sessionExpired);
+    }
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const json = (await res.json()) as {
+      id?: string;
+      name?: string;
+      createdTime?: string;
+    };
+
+    if (typeof json?.id === 'string' && json.id.trim()) {
+      createdId = json.id.trim();
+    }
+
+    if (
+      typeof json?.createdTime === 'string' &&
+      Number.isFinite(Date.parse(json.createdTime))
+    ) {
+      createdTime = json.createdTime;
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message === errText.sessionExpired) {
+      throw err;
+    }
+    return null;
+  } finally {
+    if (createdId) {
+      try {
+        await fetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(createdId)}`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${accessToken}` },
+          }
+        );
+      } catch {
+        // Ignore cleanup failure; the __clock-check- prefix keeps this file
+        // isolated from all sync and backup listings.
+      }
+    }
+  }
+
+  return createdTime;
+}
+
+export type DriveClockCheckWithSourceResult = DriveClockCheckResult & {
+  source: 'header' | 'temp_file' | 'none';
+};
+
+/**
+ * Checks device clock against Google Drive server time.
+ * Uses the HTTP Date header when readable; otherwise falls back to reading
+ * createdTime from a short-lived temporary file in appDataFolder.
+ * Stops safely with server_time_unavailable if neither method returns a valid time.
+ */
+export async function verifyDriveServerClockWithFallback(params: {
+  serverDateHeader: string | null | undefined;
+  accessToken: string;
+  lang: Language;
+  localNowMs?: number;
+}): Promise<DriveClockCheckWithSourceResult> {
+  const headerResult = verifyDriveServerClock(
+    params.serverDateHeader,
+    params.lang,
+    params.localNowMs ?? Date.now()
+  );
+
+  if (headerResult.ok || headerResult.reason === 'clock_skew') {
+    return { ...headerResult, source: 'header' };
+  }
+
+  const tempCreatedTime = await fetchDriveServerTimeViaTempFile(
+    params.accessToken,
+    params.lang
+  );
+  if (!tempCreatedTime) {
+    return {
+      ...verifyDriveServerClock(null, params.lang, params.localNowMs ?? Date.now()),
+      source: 'none',
+    };
+  }
+
+  const tempResult = verifyDriveServerClock(
+    tempCreatedTime,
+    params.lang,
+    params.localNowMs ?? Date.now()
+  );
+  return { ...tempResult, source: 'temp_file' };
 }
 
 export interface DriveAccountInfo {
@@ -534,37 +759,219 @@ function mapDriveRawFile(f: DriveRawFile, etag?: string): DriveBackupFile {
   };
 }
 
+export function sortCanonicalFilesOldestFirst(files: DriveBackupFile[]): DriveBackupFile[] {
+  return [...files].sort((a, b) => {
+    const aMs = Date.parse(a.createdTime || '');
+    const bMs = Date.parse(b.createdTime || '');
+    const aValid = Number.isFinite(aMs);
+    const bValid = Number.isFinite(bMs);
+    if (aValid && bValid && aMs !== bMs) return aMs - bMs;
+    if (aValid !== bValid) return aValid ? -1 : 1;
+    if (a.id < b.id) return -1;
+    if (a.id > b.id) return 1;
+    return 0;
+  });
+}
+
+export async function findCanonicalSyncFilesWithServerTime(
+  accessToken: string,
+  lang: Language
+): Promise<{ files: DriveBackupFile[]; serverDateHeader: string | null }> {
+  const errText = getTranslations(lang).driveErrors;
+  const collected: DriveRawFile[] = [];
+  let pageToken: string | undefined;
+  let serverDateHeader: string | null = null;
+
+  do {
+    const params = new URLSearchParams({
+      spaces: 'appDataFolder',
+      fields: 'nextPageToken,files(id,name,createdTime,modifiedTime,size,version,headRevisionId)',
+      orderBy: 'createdTime asc',
+      pageSize: '100',
+      q: `(name = '${CANONICAL_SYNC_FILE}' or name = '${CANONICAL_SYNC_ENC_FILE}' or name contains '${CANONICAL_SYNC_FILE_PREFIX}') and trashed = false`,
+    });
+    if (pageToken) {
+      params.set('pageToken', pageToken);
+    }
+
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    if (res.status === 401) {
+      cachedAccessToken = null;
+      cachedTokenExpiry = 0;
+      throw new Error(errText.sessionExpired);
+    }
+
+    if (!res.ok) {
+      throw new Error(errText.listFailed(res.status));
+    }
+
+    const dateHdr = res.headers.get('date');
+    if (dateHdr && !serverDateHeader) {
+      serverDateHeader = dateHdr;
+    }
+
+    const json = (await res.json()) as { files?: DriveRawFile[]; nextPageToken?: string };
+    if (json.files && json.files.length > 0) {
+      collected.push(...json.files);
+    }
+    pageToken = json.nextPageToken || undefined;
+  } while (pageToken);
+
+  return {
+    files: sortCanonicalFilesOldestFirst(
+      collected
+        .filter((f) => isCanonicalSyncFileName(f.name))
+        .map((f) => mapDriveRawFile(f))
+    ),
+    serverDateHeader,
+  };
+}
+
 export async function findCanonicalSyncFiles(
   accessToken: string,
   lang: Language
 ): Promise<DriveBackupFile[]> {
-  const errText = getTranslations(lang).driveErrors;
-  const url =
-    'https://www.googleapis.com/drive/v3/files?' +
-    new URLSearchParams({
-      spaces: 'appDataFolder',
-      fields: 'files(id,name,createdTime,modifiedTime,size,version,headRevisionId)',
-      orderBy: 'modifiedTime desc',
-      pageSize: '10',
-      q: `(name = '${CANONICAL_SYNC_FILE}' or name = '${CANONICAL_SYNC_ENC_FILE}') and trashed = false`,
-    }).toString();
+  const { files } = await findCanonicalSyncFilesWithServerTime(accessToken, lang);
+  return files;
+}
 
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+export type ReadAllCanonicalResult =
+  | {
+      ok: true;
+      primaryFile: DriveBackupFile;
+      primaryRevision: {
+        etag?: string;
+        headRevisionId?: string;
+        version?: string;
+        modifiedTime?: string;
+      };
+      primaryPayload: BackupPayload;
+      extraFiles: DriveBackupFile[];
+      extraPayloads: BackupPayload[];
+      adoptedPassword?: string;
+    }
+  | {
+      ok: false;
+      reason: 'password_required' | 'decrypt_failed';
+      failedFile: DriveBackupFile;
+      envelope: EncryptedBackupEnvelope;
+      errorMessage: string;
+    };
 
-  if (res.status === 401) {
-    cachedAccessToken = null;
-    cachedTokenExpiry = 0;
-    throw new Error(errText.sessionExpired);
+/**
+ * Downloads and decrypts EVERY canonical sync file before any merge, upload,
+ * or delete occurs. Stops immediately if any file cannot be read or decrypted
+ * with the current password so no data is ever overwritten or removed.
+ */
+export async function readAllCanonicalSyncFiles(params: {
+  accessToken: string;
+  canonicalFiles: DriveBackupFile[];
+  lang: Language;
+  candidatePassword?: string;
+  hasLocalPasswordEnabled: boolean;
+}): Promise<ReadAllCanonicalResult> {
+  const errText = getTranslations(params.lang).driveErrors;
+  const hasCandidatePassword = Boolean(params.candidatePassword && params.candidatePassword.trim());
+  const maxRelistAttempts = 2;
+  let currentFiles = params.canonicalFiles;
+
+  for (let attempt = 0; attempt <= maxRelistAttempts; attempt++) {
+    const sorted = sortCanonicalFilesOldestFirst(currentFiles);
+    const primaryFile = sorted[0];
+    const extraFiles = sorted.slice(1);
+
+    let primaryPayload: BackupPayload | null = null;
+    let primaryRevision: {
+      etag?: string;
+      headRevisionId?: string;
+      version?: string;
+      modifiedTime?: string;
+    } = {};
+    const extraPayloads: BackupPayload[] = [];
+    let adoptedPassword: string | undefined;
+    let missingFileError: DriveFileNotFoundError | null = null;
+
+    for (let i = 0; i < sorted.length; i++) {
+      const file = sorted[i];
+      let downloaded: Awaited<ReturnType<typeof downloadDriveBackup>>;
+      try {
+        downloaded = await downloadDriveBackup(params.accessToken, file.id, params.lang);
+      } catch (err) {
+        if (err instanceof DriveFileNotFoundError && attempt < maxRelistAttempts) {
+          missingFileError = err;
+          break;
+        }
+        throw err;
+      }
+
+      let payload: BackupPayload;
+      if (downloaded.encrypted) {
+        if (!hasCandidatePassword) {
+          return {
+            ok: false,
+            reason: 'password_required',
+            failedFile: file,
+            envelope: downloaded.envelope,
+            errorMessage: errText.syncUnreadablePasswordRequired,
+          };
+        }
+        try {
+          payload = await unlockEncryptedBackup(
+            downloaded.envelope,
+            params.candidatePassword!,
+            params.lang
+          );
+          if (!params.hasLocalPasswordEnabled && !adoptedPassword) {
+            adoptedPassword = params.candidatePassword;
+          }
+        } catch {
+          return {
+            ok: false,
+            reason: 'decrypt_failed',
+            failedFile: file,
+            envelope: downloaded.envelope,
+            errorMessage: errText.syncUnreadablePasswordRequired,
+          };
+        }
+      } else {
+        payload = downloaded.payload;
+      }
+
+      if (i === 0) {
+        primaryPayload = payload;
+        primaryRevision = downloaded.revision;
+      } else {
+        extraPayloads.push(payload);
+      }
+    }
+
+    if (missingFileError) {
+      const refreshed = await findCanonicalSyncFilesWithServerTime(
+        params.accessToken,
+        params.lang
+      );
+      if (refreshed.files.length === 0) {
+        throw missingFileError;
+      }
+      currentFiles = refreshed.files;
+      continue;
+    }
+
+    return {
+      ok: true,
+      primaryFile,
+      primaryRevision,
+      primaryPayload: primaryPayload!,
+      extraFiles,
+      extraPayloads,
+      adoptedPassword,
+    };
   }
 
-  if (!res.ok) {
-    throw new Error(errText.listFailed(res.status));
-  }
-
-  const json = (await res.json()) as { files?: DriveRawFile[] };
-  return (json.files || []).map((f) => mapDriveRawFile(f));
+  throw new Error(errText.downloadFailed(404));
 }
 
 export async function listDriveBackups(
@@ -578,8 +985,8 @@ export async function listDriveBackups(
       spaces: 'appDataFolder',
       fields: 'files(id,name,createdTime,modifiedTime,size,version,headRevisionId)',
       orderBy: 'modifiedTime desc',
-      pageSize: '25',
-      q: `(name = '${CANONICAL_SYNC_FILE}' or name = '${CANONICAL_SYNC_ENC_FILE}' or name contains 'qistkhata-backup-') and trashed = false`,
+      pageSize: '100',
+      q: `(name = '${CANONICAL_SYNC_FILE}' or name = '${CANONICAL_SYNC_ENC_FILE}' or name contains '${CANONICAL_SYNC_FILE_PREFIX}' or name contains 'qistkhata-backup-') and trashed = false`,
     }).toString();
 
   const res = await fetch(url, {
@@ -597,7 +1004,13 @@ export async function listDriveBackups(
   }
 
   const json = (await res.json()) as { files?: DriveRawFile[] };
-  return (json.files || []).map((f) => mapDriveRawFile(f));
+  return (json.files || [])
+    .filter(
+      (f) =>
+        !isClockCheckTempFileName(f.name) &&
+        (isCanonicalSyncFileName(f.name) || Boolean(f.name && f.name.includes('qistkhata-backup-')))
+    )
+    .map((f) => mapDriveRawFile(f));
 }
 
 export async function deleteDriveBackupFiles(
@@ -617,10 +1030,9 @@ export async function upsertCanonicalSyncFile(params: {
   snapshot: AppDataSnapshot;
   lang: Language;
   encryptionPassword?: string;
-  existingFileId?: string;
-  expectedEtag?: string;
-  expectedHeadRevisionId?: string;
-  expectedVersion?: string;
+  deviceId?: string;
+  mergedSourceIds?: string[];
+  /** @deprecated Kept optional for backwards compatibility; use mergedSourceIds. */
   obsoleteCanonicalIds?: string[];
 }): Promise<{
   uploaded: DriveBackupFile;
@@ -636,117 +1048,15 @@ export async function upsertCanonicalSyncFile(params: {
     encrypted = true;
   }
 
-  const fileName = encrypted ? CANONICAL_SYNC_ENC_FILE : CANONICAL_SYNC_FILE;
+  // Always create a new uniquely named immutable sync file inside appDataFolder.
+  // Drive API v3 does not enforce If-Match on uploads, so PATCH would risk silent overwrites.
+  const fileName = buildImmutableCanonicalSyncFileName(
+    encrypted,
+    params.deviceId || params.snapshot.settings.deviceId
+  );
   const jsonContent = JSON.stringify(bodyObject);
-  const boundary = `qistkhata_sync_${Date.now()}`;
+  const boundary = `qistkhata_sync_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-  if (params.existingFileId) {
-    // Optimistic concurrency check before PATCH if ETag was unavailable from CORS headers
-    if (!params.expectedEtag && (params.expectedHeadRevisionId || params.expectedVersion)) {
-      const checkRes = await fetch(
-        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
-          params.existingFileId
-        )}?fields=headRevisionId,version`,
-        {
-          headers: { Authorization: `Bearer ${params.accessToken}` },
-        }
-      );
-      if (checkRes.status === 401) {
-        cachedAccessToken = null;
-        cachedTokenExpiry = 0;
-        throw new Error(errText.sessionExpired);
-      }
-      if (checkRes.status === 404) {
-        throw new DriveSyncConflictError();
-      }
-      if (checkRes.ok) {
-        const latestMeta = (await checkRes.json()) as {
-          headRevisionId?: string;
-          version?: string;
-        };
-        if (
-          (params.expectedHeadRevisionId &&
-            latestMeta.headRevisionId &&
-            latestMeta.headRevisionId !== params.expectedHeadRevisionId) ||
-          (params.expectedVersion &&
-            latestMeta.version &&
-            latestMeta.version !== params.expectedVersion)
-        ) {
-          throw new DriveSyncConflictError();
-        }
-      }
-    }
-
-    const patchMetadata = {
-      name: fileName,
-      mimeType: 'application/json',
-    };
-    const multipartPatchBody =
-      `--${boundary}\r\n` +
-      `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-      `${JSON.stringify(patchMetadata)}\r\n` +
-      `--${boundary}\r\n` +
-      `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-      `${jsonContent}\r\n` +
-      `--${boundary}--`;
-
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${params.accessToken}`,
-      'Content-Type': `multipart/related; boundary=${boundary}`,
-    };
-    if (params.expectedEtag) {
-      headers['If-Match'] = params.expectedEtag;
-    }
-
-    const patchRes = await fetch(
-      `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(
-        params.existingFileId
-      )}?uploadType=multipart&fields=id,name,createdTime,modifiedTime,size,version,headRevisionId`,
-      {
-        method: 'PATCH',
-        headers,
-        body: multipartPatchBody,
-      }
-    );
-
-    if (patchRes.status === 401) {
-      cachedAccessToken = null;
-      cachedTokenExpiry = 0;
-      throw new Error(errText.sessionExpired);
-    }
-
-    if (patchRes.status === 412 || patchRes.status === 404) {
-      throw new DriveSyncConflictError();
-    }
-
-    if (!patchRes.ok) {
-      throw new Error(errText.uploadFailed(patchRes.status));
-    }
-
-    const updatedRaw = (await patchRes.json()) as DriveRawFile;
-    const uploaded = mapDriveRawFile(
-      {
-        ...updatedRaw,
-        size: updatedRaw.size || String(new Blob([jsonContent]).size),
-      },
-      patchRes.headers.get('etag') || undefined
-    );
-
-    const extraIds = (params.obsoleteCanonicalIds || []).filter(
-      (id) => id && id !== uploaded.id
-    );
-    if (extraIds.length > 0) {
-      try {
-        await deleteDriveBackupFiles(params.accessToken, extraIds);
-      } catch {
-        // Non-fatal cleanup
-      }
-    }
-
-    return { uploaded, encrypted };
-  }
-
-  // Create initial canonical sync file inside appDataFolder
   const createMetadata = {
     name: fileName,
     parents: ['appDataFolder'],
@@ -792,18 +1102,169 @@ export async function upsertCanonicalSyncFile(params: {
     uploadRes.headers.get('etag') || undefined
   );
 
-  const extraIds = (params.obsoleteCanonicalIds || []).filter(
-    (id) => id && id !== uploaded.id
+  // Download back and verify the newly created file before deleting any merged source IDs.
+  const verified = await verifyUploadedCanonicalFile({
+    accessToken: params.accessToken,
+    fileId: uploaded.id,
+    expectedPayload: payload,
+    encrypted,
+    encryptionPassword: params.encryptionPassword,
+    lang: params.lang,
+  });
+  if (!verified) {
+    throw new Error(errText.uploadFailed(500));
+  }
+
+  const rawIds =
+    params.mergedSourceIds !== undefined
+      ? params.mergedSourceIds
+      : params.obsoleteCanonicalIds || [];
+  const idsToDelete = Array.from(
+    new Set(rawIds.filter((id) => Boolean(id) && id !== uploaded.id))
   );
-  if (extraIds.length > 0) {
-    try {
-      await deleteDriveBackupFiles(params.accessToken, extraIds);
-    } catch {
-      // Non-fatal cleanup
-    }
+  if (idsToDelete.length > 0) {
+    await deleteDriveBackupFiles(params.accessToken, idsToDelete);
   }
 
   return { uploaded, encrypted };
+}
+
+function canonicalizeForVerify(value: unknown): string {
+  const sortValue = (v: unknown): unknown => {
+    if (Array.isArray(v)) {
+      return v.map(sortValue);
+    }
+    if (v && typeof v === 'object') {
+      const obj = v as Record<string, unknown>;
+      const sorted: Record<string, unknown> = {};
+      for (const key of Object.keys(obj).sort()) {
+        if (obj[key] !== undefined) {
+          sorted[key] = sortValue(obj[key]);
+        }
+      }
+      return sorted;
+    }
+    return v;
+  };
+  return JSON.stringify(sortValue(value));
+}
+
+function collectionsMatchExactly(
+  expected: unknown[] | undefined,
+  actual: unknown[] | undefined
+): boolean {
+  const expList = expected || [];
+  if (actual === undefined) {
+    return expList.length === 0;
+  }
+  if (!Array.isArray(actual) || actual.length !== expList.length) {
+    return false;
+  }
+
+  const expById = new Map<
+    string,
+    { updatedAt: unknown; deletedAt: unknown; canonical: string }
+  >();
+  for (const item of expList) {
+    if (!item || typeof item !== 'object' || typeof (item as { id?: unknown }).id !== 'string') {
+      return false;
+    }
+    const rec = item as Record<string, unknown>;
+    const id = rec.id as string;
+    if (expById.has(id)) {
+      return false;
+    }
+    expById.set(id, {
+      updatedAt: rec.updatedAt ?? null,
+      deletedAt: rec.deletedAt ?? null,
+      canonical: canonicalizeForVerify(rec),
+    });
+  }
+
+  const seenActualIds = new Set<string>();
+  for (const item of actual) {
+    if (!item || typeof item !== 'object' || typeof (item as { id?: unknown }).id !== 'string') {
+      return false;
+    }
+    const rec = item as Record<string, unknown>;
+    const id = rec.id as string;
+    if (seenActualIds.has(id)) {
+      return false;
+    }
+    seenActualIds.add(id);
+
+    const expectedEntry = expById.get(id);
+    if (!expectedEntry) {
+      return false;
+    }
+    if ((rec.updatedAt ?? null) !== expectedEntry.updatedAt) {
+      return false;
+    }
+    if ((rec.deletedAt ?? null) !== expectedEntry.deletedAt) {
+      return false;
+    }
+    if (canonicalizeForVerify(rec) !== expectedEntry.canonical) {
+      return false;
+    }
+  }
+
+  return seenActualIds.size === expById.size;
+}
+
+async function verifyUploadedCanonicalFile(params: {
+  accessToken: string;
+  fileId: string;
+  expectedPayload: BackupPayloadV2;
+  encrypted: boolean;
+  encryptionPassword?: string;
+  lang: Language;
+}): Promise<boolean> {
+  const downloaded = await downloadDriveBackup(
+    params.accessToken,
+    params.fileId,
+    params.lang
+  );
+  let verifiedPayload: BackupPayload;
+  if (params.encrypted) {
+    if (!downloaded.encrypted || !params.encryptionPassword?.trim()) {
+      return false;
+    }
+    verifiedPayload = await unlockEncryptedBackup(
+      downloaded.envelope,
+      params.encryptionPassword,
+      params.lang
+    );
+  } else {
+    if (downloaded.encrypted) {
+      return false;
+    }
+    verifiedPayload = downloaded.payload;
+  }
+
+  if (
+    verifiedPayload?.schemaVersion !== 2 ||
+    !verifiedPayload.data ||
+    !('ledgerEntries' in verifiedPayload.data)
+  ) {
+    return false;
+  }
+
+  const exp = params.expectedPayload.data;
+  const got = verifiedPayload.data;
+  if (!Array.isArray(got.customers) || !Array.isArray(got.ledgerEntries)) {
+    return false;
+  }
+
+  return (
+    collectionsMatchExactly(exp.businesses, got.businesses) &&
+    collectionsMatchExactly(exp.customers, got.customers) &&
+    collectionsMatchExactly(exp.ledgerEntries, got.ledgerEntries) &&
+    collectionsMatchExactly(exp.suppliers, got.suppliers) &&
+    collectionsMatchExactly(exp.supplierEntries, got.supplierEntries) &&
+    collectionsMatchExactly(exp.walletAccounts, got.walletAccounts) &&
+    collectionsMatchExactly(exp.walletCategories, got.walletCategories) &&
+    collectionsMatchExactly(exp.walletEntries, got.walletEntries)
+  );
 }
 
 export async function uploadBackupToDrive(params: {
@@ -873,7 +1334,7 @@ export async function uploadBackupToDrive(params: {
 
   const created = (await uploadRes.json()) as DriveRawFile;
   const allLegacyBackups = (await listDriveBackups(params.accessToken, params.lang)).filter(
-    (f) => !isCanonicalSyncFileName(f.name)
+    (f) => !isCanonicalSyncFileName(f.name) && !isClockCheckTempFileName(f.name)
   );
   const olderFilesToPrune = allLegacyBackups.slice(MAX_DRIVE_BACKUPS);
 
@@ -927,6 +1388,9 @@ export async function downloadDriveBackup(
   }
 
   if (!mediaRes.ok) {
+    if (mediaRes.status === 404) {
+      throw new DriveFileNotFoundError(fileId, errText.downloadFailed(404));
+    }
     throw new Error(errText.downloadFailed(mediaRes.status));
   }
 

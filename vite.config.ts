@@ -58,14 +58,15 @@ export default defineConfig(() => {
         },
         workbox: {
           cacheId: 'qist-khata-v2',
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff2}'],
           globIgnores: ['icons/source-1024.png', 'assets/aistudio/**'],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),

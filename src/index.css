@@ -26,10 +26,240 @@
     box-sizing: border-box;
   }
 
-  :root {
+  :root,
+  html[data-theme="multicolor"] {
     --font-system-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif;
     --font-ui: 'Noto Nastaliq Urdu', var(--font-system-ui);
     --font-num: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+    --theme-bg: #F4F6F9;
+    --theme-surface: #FFFFFF;
+    --theme-border: #D8E0EA;
+    --theme-divider: #E8EEF5;
+    --theme-text: #132238;
+    --theme-text-muted: #475569;
+
+    --theme-primary: #1F4E8C;
+    --theme-primary-dark: #163A6B;
+    --theme-primary-soft: #E3EEFC;
+    --theme-primary-border: #B9D2F2;
+    --theme-primary-on-dark: #CFE2FB;
+    --theme-primary-text: #123E75;
+
+    --theme-switcher-bg: #E6ECF4;
+    --theme-switcher-border: #CBD6E4;
+
+    /* Top app header (soft white in Multicolor) */
+    --header-bg: #FFFFFF;
+    --header-fg: #123E75;
+    --header-muted: #47658B;
+    --header-border: #D8E0EA;
+    --header-hover-bg: #F0F5FC;
+    --header-shadow: none;
+
+    /* Dashboard top blue summary box (soft flat tint in Multicolor) */
+    --hero-bg: #E3EEFC;
+    --hero-fg: #123E75;
+    --hero-label: #234F8A;
+    --hero-sub: #2E5689;
+    --hero-border: #C9DCF5;
+    --hero-divider: #C9DCF5;
+    --hero-shadow: none;
+    --hero-btn-primary-bg: #2F64A8;
+    --hero-btn-primary-hover: #26548F;
+    --hero-btn-primary-fg: #FFFFFF;
+    --hero-btn-primary-shadow: none;
+    --hero-btn-sec-bg: #FFFFFF;
+    --hero-btn-sec-hover: #F2F7FD;
+    --hero-btn-sec-fg: #123E75;
+    --hero-btn-sec-border: #C9DCF5;
+
+    /* Semantic dashboard / report cards */
+    --card-balance-bg: #E3EEFC;
+    --card-balance-fg: #123E75;
+    --card-balance-border: #BDD5F5;
+
+    --card-overdue-bg: #FCE8E8;
+    --card-overdue-fg: #8F2424;
+    --card-overdue-border: #F2BDBD;
+
+    --card-due-today-bg: #FDF0D5;
+    --card-due-today-fg: #7A4B00;
+    --card-due-today-border: #EED39A;
+
+    --card-collection-bg: #E2F4E8;
+    --card-collection-fg: #1C5E36;
+    --card-collection-border: #B4DEC2;
+
+    --card-sales-bg: #EEE9FB;
+    --card-sales-fg: #43318F;
+    --card-sales-border: #D1C5F2;
+
+    --card-profit-bg: #DDF3F4;
+    --card-profit-fg: #0E5A61;
+    --card-profit-border: #A8DCE0;
+
+    --card-purchases-bg: #FBE9DF;
+    --card-purchases-fg: #85391A;
+    --card-purchases-border: #EFCBB5;
+
+    --card-payable-bg: #FAE7F0;
+    --card-payable-fg: #842856;
+    --card-payable-border: #ECBED3;
+  }
+
+  html[data-theme="calm_blue"] {
+    --theme-bg: #F3F6FB;
+    --theme-surface: #FFFFFF;
+    --theme-border: #D5E0EF;
+    --theme-divider: #E6EDF7;
+    --theme-text: #12233B;
+    --theme-text-muted: #475A73;
+
+    --theme-primary: #1E5AA8;
+    --theme-primary-dark: #164482;
+    --theme-primary-soft: #E6EFFB;
+    --theme-primary-border: #BED4F2;
+    --theme-primary-on-dark: #D6E6FB;
+    --theme-primary-text: #133D75;
+
+    --theme-switcher-bg: #E4ECF7;
+    --theme-switcher-border: #C7D6EA;
+
+    /* Top app header (soft white matching Multicolor) */
+    --header-bg: #FFFFFF;
+    --header-fg: #133D75;
+    --header-muted: #475A73;
+    --header-border: #D5E0EF;
+    --header-hover-bg: #EFF4FB;
+    --header-shadow: none;
+
+    /* Dashboard top box (light blue tint, no gradient) */
+    --hero-bg: #E6EFFB;
+    --hero-fg: #133D75;
+    --hero-label: #1E4F8F;
+    --hero-sub: #2C5A96;
+    --hero-border: #BED4F2;
+    --hero-divider: #BED4F2;
+    --hero-shadow: none;
+    --hero-btn-primary-bg: #1E5AA8;
+    --hero-btn-primary-hover: #164482;
+    --hero-btn-primary-fg: #FFFFFF;
+    --hero-btn-primary-shadow: none;
+    --hero-btn-sec-bg: #FFFFFF;
+    --hero-btn-sec-hover: #F2F6FC;
+    --hero-btn-sec-fg: #133D75;
+    --hero-btn-sec-border: #BED4F2;
+
+    --card-balance-bg: #E3EEFC;
+    --card-balance-fg: #123E75;
+    --card-balance-border: #BDD5F5;
+
+    /* Always red / amber / green across all themes */
+    --card-overdue-bg: #FCE8E8;
+    --card-overdue-fg: #8F2424;
+    --card-overdue-border: #F2BDBD;
+
+    --card-due-today-bg: #FDF0D5;
+    --card-due-today-fg: #7A4B00;
+    --card-due-today-border: #EED39A;
+
+    --card-collection-bg: #E2F4E8;
+    --card-collection-fg: #1C5E36;
+    --card-collection-border: #B4DEC2;
+
+    --card-sales-bg: #EAF2FC;
+    --card-sales-fg: #1D4C8A;
+    --card-sales-border: #C6DAF4;
+
+    --card-profit-bg: #E6F3FA;
+    --card-profit-fg: #125073;
+    --card-profit-border: #BBDDF0;
+
+    --card-purchases-bg: #EFF4FA;
+    --card-purchases-fg: #284B7A;
+    --card-purchases-border: #CBD9EC;
+
+    --card-payable-bg: #E8EEF7;
+    --card-payable-fg: #253F6B;
+    --card-payable-border: #C5D2E6;
+  }
+
+  html[data-theme="soft_green"] {
+    --theme-bg: #F7F9F8;
+    --theme-surface: #FFFFFF;
+    --theme-border: #DDE5E1;
+    --theme-divider: #EBF0EE;
+    --theme-text: #0F1F1A;
+    --theme-text-muted: #4A5D56;
+
+    --theme-primary: #0B6B4F;
+    --theme-primary-dark: #08543D;
+    --theme-primary-soft: #ECFDF5;
+    --theme-primary-border: #A7F3D0;
+    --theme-primary-on-dark: #A7F3D0;
+    --theme-primary-text: #065F46;
+
+    --theme-switcher-bg: #E9EFEC;
+    --theme-switcher-border: #D5DFDA;
+
+    /* Top app header (soft white matching Multicolor) */
+    --header-bg: #FFFFFF;
+    --header-fg: #065F46;
+    --header-muted: #4A5D56;
+    --header-border: #DDE5E1;
+    --header-hover-bg: #EFF7F3;
+    --header-shadow: none;
+
+    /* Dashboard top box (light green tint, no gradient) */
+    --hero-bg: #E6F4EE;
+    --hero-fg: #0B5D46;
+    --hero-label: #125E47;
+    --hero-sub: #23614E;
+    --hero-border: #B8DFCF;
+    --hero-divider: #B8DFCF;
+    --hero-shadow: none;
+    --hero-btn-primary-bg: #0B6B4F;
+    --hero-btn-primary-hover: #08543D;
+    --hero-btn-primary-fg: #FFFFFF;
+    --hero-btn-primary-shadow: none;
+    --hero-btn-sec-bg: #FFFFFF;
+    --hero-btn-sec-hover: #F1F8F5;
+    --hero-btn-sec-fg: #0B5D46;
+    --hero-btn-sec-border: #B8DFCF;
+
+    --card-balance-bg: #E6F4EE;
+    --card-balance-fg: #0B5D46;
+    --card-balance-border: #B8DFCF;
+
+    /* Always red / amber / green across all themes */
+    --card-overdue-bg: #FCE8E8;
+    --card-overdue-fg: #8F2424;
+    --card-overdue-border: #F2BDBD;
+
+    --card-due-today-bg: #FDF0D5;
+    --card-due-today-fg: #7A4B00;
+    --card-due-today-border: #EED39A;
+
+    --card-collection-bg: #E2F4E8;
+    --card-collection-fg: #1C5E36;
+    --card-collection-border: #B4DEC2;
+
+    --card-sales-bg: #EDF6F2;
+    --card-sales-fg: #155A44;
+    --card-sales-border: #C6E3D7;
+
+    --card-profit-bg: #E4F5EF;
+    --card-profit-fg: #0E5B49;
+    --card-profit-border: #B4E0D0;
+
+    --card-purchases-bg: #F1F6F3;
+    --card-purchases-fg: #2C5446;
+    --card-purchases-border: #CEDED7;
+
+    --card-payable-bg: #ECF3F0;
+    --card-payable-fg: #284F42;
+    --card-payable-border: #C6DAD2;
   }
 
   html[data-urdu-font="simple"] {
@@ -57,8 +287,8 @@
     margin: 0;
     overflow-x: clip;
     overflow-y: visible;
-    background-color: #F7F9F8;
-    color: #0F1F1A;
+    background-color: var(--theme-bg);
+    color: var(--theme-text);
     line-height: 1.65;
   }
 

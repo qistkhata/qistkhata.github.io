@@ -166,34 +166,80 @@ export async function generateBillReceiptImage(
     valueColor: params.totalDueNow > 0 ? '#B91C1C' : '#0B6B4F',
   });
 
-  if (params.totalDueNow > 0 && params.monthlyInstallment && params.monthlyInstallment > 0) {
-    rows.push({
-      label: tr.monthlyInstallment,
-      value: formatPKR(params.monthlyInstallment),
-      isNumericLtr: true,
-    });
-  }
-  if (plan && plan.months > 0) {
-    rows.push({
-      label: tr.remainingMonths,
-      value: t.billModal.remainingMonthsCount(plan.months),
-    });
-    rows.push({
-      label: tr.installmentPlan,
-      value: t.billModal.remainingMonthsBreakdown(
-        plan.regularCount,
-        formatPKR(plan.regularAmount),
-        plan.months,
-        plan.hasDifferentLast ? formatPKR(plan.lastInstallment) : undefined
-      ),
-      isNumericLtr: true,
-    });
-  }
-  if (params.totalDueNow > 0 && params.nextDueDate) {
-    rows.push({
-      label: tr.nextDueDate,
-      value: formatDate(params.nextDueDate, params.lang),
-    });
+  if (params.totalDueNow > 0 && params.activePlans && params.activePlans.length > 0) {
+    for (const p of params.activePlans) {
+      const title = p.isSavedPlan
+        ? t.ledger.savedPlanLabel
+        : p.isUdhaar
+          ? p.label
+            ? `${t.ledger.udhaarLabel} — ${p.label}`
+            : t.ledger.udhaarLabel
+          : p.label ||
+            (p.saleDate
+              ? formatDate(p.saleDate, params.lang)
+              : tr.monthlyInstallment);
+      rows.push({
+        label: title,
+        value: formatPKR(p.remainingAmount),
+        isNumericLtr: true,
+      });
+      const rightDate = p.nextFutureDueDate
+        ? formatDate(p.nextFutureDueDate, params.lang)
+        : '';
+      rows.push({
+        label: p.isUdhaar
+          ? t.ledger.udhaarSingleLabel
+          : `${formatPKR(p.monthlyAmount)} · ${t.ledger.planMonthsLeft(p.monthsLeft)}`,
+        value: rightDate,
+      });
+      if (p.overdueAmount > 0 && p.overdueSinceDate) {
+        rows.push({
+          label: t.ledger.overdueSinceLine(
+            formatPKR(p.overdueAmount),
+            formatDate(p.overdueSinceDate, params.lang)
+          ),
+          value: '',
+          valueColor: '#B91C1C',
+        });
+      }
+      if (p.dueTodayAmount > 0) {
+        rows.push({
+          label: t.ledger.dueTodayAmountLine(formatPKR(p.dueTodayAmount)),
+          value: '',
+          valueColor: '#B45309',
+        });
+      }
+    }
+  } else {
+    if (params.totalDueNow > 0 && params.monthlyInstallment && params.monthlyInstallment > 0) {
+      rows.push({
+        label: tr.monthlyInstallment,
+        value: formatPKR(params.monthlyInstallment),
+        isNumericLtr: true,
+      });
+    }
+    if (plan && plan.months > 0) {
+      rows.push({
+        label: tr.remainingMonths,
+        value: t.billModal.remainingMonthsCount(plan.months),
+      });
+      rows.push({
+        label: tr.installmentPlan,
+        value: t.billModal.remainingMonthsBreakdown(
+          plan.regularCount,
+          formatPKR(plan.regularAmount),
+          plan.months,
+          plan.hasDifferentLast ? formatPKR(plan.lastInstallment) : undefined
+        ),
+        isNumericLtr: true,
+      });
+    }
+    if (params.totalDueNow > 0 && params.nextDueDate && params.nextDueDate > getTodayISO()) {
+      rows.push({
+        label: tr.nextDueDate,
+        value: formatDate(params.nextDueDate, params.lang),
+      });
+    }
   }
 
   const validItems =
@@ -503,7 +549,7 @@ export async function generateLedgerStatementImage(params: {
     params.customer.monthlyInstallment
       ? tl.monthlyPlan(
           formatPKR(params.customer.monthlyInstallment),
-          params.customer.nextDueDate
+          params.customer.nextDueDate && params.customer.nextDueDate > getTodayISO()
             ? formatDate(params.customer.nextDueDate, params.lang)
             : undefined
         )
