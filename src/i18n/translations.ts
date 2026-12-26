@@ -36,10 +36,11 @@ export const LANGUAGE_OPTIONS: Array<{
   { code: 'ur', shortLabel: 'اردو', fullLabel: 'اردو (Urdu)', dir: 'rtl' },
   { code: 'roman', shortLabel: 'Roman', fullLabel: 'Roman Urdu', dir: 'ltr' },
   { code: 'en', shortLabel: 'EN', fullLabel: 'English', dir: 'ltr' },
+  { code: 'ps', shortLabel: 'پښتو', fullLabel: 'پښتو', dir: 'rtl' },
 ];
 
 export function getLanguageDir(lang: Language): 'rtl' | 'ltr' {
-  return lang === 'ur' ? 'rtl' : 'ltr';
+  return lang === 'ur' || lang === 'ps' ? 'rtl' : 'ltr';
 }
 
 export interface TranslationStrings {
@@ -136,6 +137,18 @@ export interface TranslationStrings {
     hideGuideBtn: string;
     updateReadyText: string;
     refreshBtn: string;
+    updateScreenTitle: string;
+    updateScreenMessage: string;
+    updateNowBtn: string;
+    updatingBtn: string;
+    updateFailedTitle: string;
+    updateFailedMessage: string;
+    tryAgainBtn: string;
+    continueBtn: string;
+    inAppBrowserHeading: string;
+    inAppBrowserNote: string;
+    inAppSteps: [string, string, string];
+    androidFallbackNote: string;
   };
 
   pin: {
@@ -1332,6 +1345,24 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       hideGuideBtn: 'طریقہ چھپائیں',
       updateReadyText: 'نیا ورژن تیار ہے',
       refreshBtn: 'ریفریش کریں',
+      updateScreenTitle: 'نیا ورژن تیار ہے',
+      updateScreenMessage: 'بہتر کارکردگی کے لیے ابھی اپڈیٹ کریں۔ آپ کا کھاتہ اور تمام ڈیٹا محفوظ رہے گا۔',
+      updateNowBtn: 'ابھی اپڈیٹ کریں',
+      updatingBtn: 'اپڈیٹ ہو رہا ہے...',
+      updateFailedTitle: 'اپڈیٹ مکمل نہیں ہوئی',
+      updateFailedMessage: 'دوبارہ کوشش کریں یا فی الحال ایپ استعمال جاری رکھیں۔ آپ کا ڈیٹا محفوظ ہے۔',
+      tryAgainBtn: 'دوبارہ کوشش کریں',
+      continueBtn: 'فی الحال جاری رکھیں',
+      inAppBrowserHeading: 'واٹس ایپ / فیس بک',
+      inAppBrowserNote:
+        'یہ ایپ واٹس ایپ، فیس بک یا کسی اور ایپ کے اندر کھلی ہے۔ انسٹال کرنے کے لیے اوپر مینو (⋮ یا •••) دبائیں اور "Open in Chrome" یا "Open in Safari" چنیں۔',
+      inAppSteps: [
+        'اوپر یا نیچے کونے میں تین نقطوں (⋮ یا •••) پر ٹیپ کریں۔',
+        '"Open in Chrome" یا "Open in Safari" منتخب کریں۔',
+        'وہاں کھلنے کے بعد دوبارہ "انسٹال" یا "Add to Home Screen" دبائیں۔',
+      ],
+      androidFallbackNote:
+        'اگر براؤزر میں انسٹال بٹن نظر نہ آئے تو کروم مینو (⋮) سے "Add to Home screen" یا "Install app" چنیں۔',
     },
 
     pin: {
@@ -2737,6 +2768,24 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       hideGuideBtn: 'Tariqa chhupayein',
       updateReadyText: 'Naya version tayyar hai',
       refreshBtn: 'Refresh',
+      updateScreenTitle: 'Naya version tayyar hai',
+      updateScreenMessage: 'Behtar kaam ke liye abhi update karein. Aap ka khata aur sara data mehfooz rahega.',
+      updateNowBtn: 'Abhi update karein',
+      updatingBtn: 'Update ho raha hai...',
+      updateFailedTitle: 'Update mukammal nahi hui',
+      updateFailedMessage: 'Dobara koshish karein ya filhaal app chalana jari rakhein. Aap ka data mehfooz hai.',
+      tryAgainBtn: 'Dobara koshish karein',
+      continueBtn: 'Filhaal jari rakhein',
+      inAppBrowserHeading: 'WhatsApp / Facebook',
+      inAppBrowserNote:
+        'Yeh app WhatsApp, Facebook ya kisi aur app ke andar khuli hai. Install karne ke liye menu (⋮ ya •••) dabayein aur "Open in Chrome" ya "Open in Safari" chunein.',
+      inAppSteps: [
+        'Upar ya neeche kone mein 3 dots (⋮ ya •••) par tap karein.',
+        '"Open in Chrome" ya "Open in Safari" chunein.',
+        'Browser mein khulne ke baad "Install" ya "Add to Home screen" dabayein.',
+      ],
+      androidFallbackNote:
+        'Agar browser mein Install button na dikhe to Chrome menu (⋮) se "Add to Home screen" ya "Install app" chunein.',
     },
 
     pin: {
@@ -4141,6 +4190,24 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       hideGuideBtn: 'Hide Guide',
       updateReadyText: 'New version ready',
       refreshBtn: 'Refresh',
+      updateScreenTitle: 'New version ready',
+      updateScreenMessage: 'Update now to get the latest version. Your ledger and saved data will stay safe.',
+      updateNowBtn: 'Update now',
+      updatingBtn: 'Updating...',
+      updateFailedTitle: 'Update did not finish',
+      updateFailedMessage: 'You can try again now or continue using the app. Your data is safe.',
+      tryAgainBtn: 'Try again',
+      continueBtn: 'Continue for now',
+      inAppBrowserHeading: 'WhatsApp / Facebook',
+      inAppBrowserNote:
+        'You opened this app inside WhatsApp, Facebook, or another app. Tap the menu (⋮ or •••) and choose "Open in Chrome" or "Open in Safari" to install it.',
+      inAppSteps: [
+        'Tap the 3-dot menu (⋮ or •••) in the top or bottom corner.',
+        'Choose "Open in Chrome" or "Open in Safari".',
+        'Once opened in the browser, tap "Install app" or "Add to Home screen".',
+      ],
+      androidFallbackNote:
+        'If the browser does not show an automatic Install popup, open Chrome menu (⋮) and tap "Install app" or "Add to Home screen".',
     },
 
     pin: {
@@ -5432,6 +5499,1434 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         wcat_out_medical: 'Medical',
         wcat_out_other: 'Other',
         wcat_sys_biz_payment: 'Business purchase / supplier payment',
+      },
+    },
+  },
+
+  // =========================================================================
+  // 4. PASHTO (RTL) — Simple shopkeeper Pashto
+  // =========================================================================
+  ps: {
+    appDefaultName: 'قسط کھاتہ',
+    logoAriaLabel: 'قسط کھاتہ',
+    loadingApp: 'قسط کھاتہ خلاصېږي...',
+    offlineBanner: 'آفلاین حالت — ټول معلومات ستاسو پر موبایل خوندي دي',
+    close: 'بندول',
+    cancel: 'لغوه کول',
+    save: 'خوندي کول',
+    saving: 'خوندي کېږي...',
+    pleaseWait: 'مهرباني وکړئ صبر وکړئ...',
+    back: 'شاته',
+    edit: 'بدلول',
+    delete: 'لیرې کول',
+    understood: 'سمه ده',
+    noneDash: '—',
+    neverBackedUp: 'هیڅکله نه دی همغږی شوی',
+
+    months: [
+      'جنوري', 'فبروري', 'مارچ', 'اپریل', 'مۍ', 'جون',
+      'جولای', 'اګست', 'سپتمبر', 'اکتوبر', 'نومبر', 'دسمبر',
+    ],
+    paymentMethods: {
+      cash: 'نغد',
+      jazzcash: 'جیز کیش',
+      easypaisa: 'ایزي پیسه',
+      bank: 'بینک',
+    },
+
+    nav: {
+      dashboard: 'کور',
+      customers: 'پیرودونکي',
+      suppliers: 'سوداګر',
+      wallet: 'بټوه',
+      calculator: 'کیلکولیټر',
+      reports: 'راپورونه',
+      settings: 'ترتیبات',
+    },
+
+    business: {
+      firstLaunchTitle: 'د خپل کاروبار نوم ولیکئ',
+      firstLaunchSubtitle:
+        'ستاسو ټول حسابونه په بشپړ ډول شخصي ستاسو پر موبایل خوندي پاتې کېږي او آفلاین کار کوي.',
+      businessNameLabel: 'د کاروبار / دوکان نوم',
+      businessNamePlaceholder: 'مثلاً: مدینه کلات او قسطونه',
+      startBtn: 'کھاتہ پیل کړئ',
+      errNameRequired: 'مهرباني وکړئ د کاروبار نوم ولیکئ.',
+      switcherTitle: 'کاروبار بدل کړئ',
+      addNewBusinessBtn: 'نوی کاروبار زیات کړئ',
+      addBusinessModalTitle: 'نوی کاروبار زیات کړئ',
+      editBusinessModalTitle: 'د کاروبار معلومات بدل کړئ',
+      phoneLabel: 'د دوکان تلیفون (د بل او رسید لپاره، اختیاري)',
+      phonePlaceholder: '0300-1234567',
+      addressLabel: 'د دوکان پته (د بل او رسید لپاره، اختیاري)',
+      addressPlaceholder: 'مثلاً: مین بازار، پېښور',
+      activeDetailsHeading: 'د اوسني دوکان معلومات (پر بل او رسید ښکاري)',
+      saveDetailsBtn: 'معلومات خوندي کړئ',
+      customersCount: (n) => `${n} پیرودونکي`,
+      activeBadge: 'فعال',
+      allBusinessesToggle: 'د ټولو کاروبارونو ګډ حساب وښايه',
+      allBusinessesTitle: 'ټول کاروبارونه یوځای',
+      allBusinessesReceivable: 'ټول ترلاسه کېدونکي (ټول)',
+      allBusinessesMonthCollection: 'د دې میاشتې وصولي (ټول)',
+      allBusinessesCount: (n) => `${n} کاروبارونه`,
+      manageTitle: 'کاروبارونه',
+      manageDesc:
+        'هر کاروبار خپل پیرودونکي، کھاتہ، نوم او تلیفون لري. Google Drive او CSV بیک اپ ټول کاروبارونه خوندي کوي.',
+      renameBtn: 'بدلول',
+      deleteBtn: 'لیرې کول',
+      deleteTitle: 'کاروبار لیرې شي؟',
+      deleteMessage: (name, count) =>
+        `آیا ډاډه یاست چې "${name}" او د دې ټول ${count} پیرودونکي او حسابونه لیرې کړئ؟ دا بیا نه شي راګرځېدای.`,
+      deleteConfirmBtn: 'هو، لیرې یې کړئ',
+      cannotDeleteLast: 'لږ تر لږه یو کاروبار باید پاتې وي.',
+    },
+
+    pwa: {
+      installShort: 'انسټال',
+      installFull: 'پر موبایل انسټال کړئ',
+      alreadyInstalled: 'دا اپلیکېشن ستاسو د موبایل پر سکرین انسټال شوی دی.',
+      guideTitle: 'پر سکرین انسټال کړئ',
+      iosSteps: [
+        'د Safari په لاندې برخه کې پر Share تڼۍ کیکاږئ.',
+        'لاندې لاړ شئ او Add to Home Screen وټاکئ.',
+        'په پورتنۍ ښۍ خوا کې Add کیکاږئ.',
+      ],
+      androidSteps: [
+        'د Chrome په پورتنۍ کونج کې پر درې ټکو (⋮) کیکاږئ.',
+        'Install app یا Add to Home screen وټاکئ.',
+        'له انسټال وروسته به اپلیکېشن پرته له انټرنیټ هم خلاصېږي.',
+      ],
+      iosBannerTitle: 'د آیفون پر سکرین یې زیات کړئ',
+      iosBannerBody:
+        'په Safari کې د پرانیستې پاتې کېدو له امله آیفون کېدای شي څو ورځې وروسته ځايي معلومات لیرې کړي. اپلیکېشن پر سکرین زیات کړئ او بیک اپ اخلئ.',
+      iosBannerGuideBtn: 'طریقه وګورئ',
+      iosBannerDismissLabel: 'بندول',
+      iosOpenInSafariNote:
+        'پر آیفون د انسټال لپاره مهرباني وکړئ دا لینک په Safari براوزر کې خلاص کړئ.',
+      iosGuideHeading: 'آیفون / آی پیډ (Safari)',
+      androidGuideHeading: 'انډرایډ (Chrome)',
+      iosStep1Title: '1. د Share تڼۍ کیکاږئ',
+      iosStep1Desc: 'د Safari په لاندې منځ کې د تیر والا بکس (Share) پر نښه ټپ وکړئ.',
+      iosStep2Title: '2. Add to Home Screen وټاکئ',
+      iosStep2Desc: 'مینو پورته کش کړئ او "Add to Home Screen" باندې ټپ وکړئ.',
+      iosStep3Title: '3. پورته Add کیکاږئ',
+      iosStep3Desc: 'د اپلیکېشن نښه به ستاسو پر سکرین راښکاره شي.',
+      shareIconLabel: 'Share',
+      addToHomeLabel: 'Add to Home Screen',
+      addConfirmLabel: 'Add',
+      showGuideBtn: 'د انسټال طریقه وګورئ',
+      hideGuideBtn: 'طریقه پټه کړئ',
+      updateReadyText: 'نوې نسخه تیاره ده',
+      refreshBtn: 'تازه کول',
+      updateScreenTitle: 'نوې نسخه تیاره ده',
+      updateScreenMessage: 'د غوره کار لپاره اوس اپډیټ کړئ. ستاسو کھاتہ او ټول معلومات به خوندي پاتې شي.',
+      updateNowBtn: 'اوس اپډیټ کړئ',
+      updatingBtn: 'اپډیټ کېږي...',
+      updateFailedTitle: 'اپډیټ بشپړ نه شو',
+      updateFailedMessage: 'بیا هڅه وکړئ یا اوس خپل کار ته دوام ورکړئ. ستاسو معلومات خوندي دي.',
+      tryAgainBtn: 'بیا هڅه وکړئ',
+      continueBtn: 'اوس دوام ورکړئ',
+      inAppBrowserHeading: 'واټس اپ / فېسبوک',
+      inAppBrowserNote:
+        'تاسو دا اپلیکېشن د واټس اپ، فېسبوک یا بل اپلیکېشن دننه خلاص کړی دی. د انسټال لپاره مینو (⋮ یا •••) کیکاږئ او "Open in Chrome" یا "Open in Safari" وټاکئ.',
+      inAppSteps: [
+        'پورته یا لاندې کونج کې پر درې ټکو (⋮ یا •••) ټپ وکړئ.',
+        '"Open in Chrome" یا "Open in Safari" وټاکئ.',
+        'په براوزر کې له خلاصېدو وروسته "Install app" یا "Add to Home screen" کیکاږئ.',
+      ],
+      androidFallbackNote:
+        'که د براوزر انسټال تڼۍ ونه ښکاري، نو د Chrome مینو (⋮) خلاص کړئ او "Install app" یا "Add to Home screen" وټاکئ.',
+    },
+
+    pin: {
+      enterSubtitle: 'د خلاصولو لپاره خپل ۴ عددي پن ولیکئ',
+      wrongPin: 'غلط پن کوډ — بیا هڅه وکړئ',
+      backspaceLabel: 'پاکول',
+    },
+
+    dashboard: {
+      restoreFromGoogleBtn: 'له Google سره ونښلوئ او معلومات راوړئ',
+      checkingDrive: 'Google Drive کتل کېږي...',
+      lastBackupLabel: 'وروستۍ همغږي:',
+      connectedAsLabel: 'Google اکاونټ:',
+      backupNow: 'اوس سنک کړئ',
+      backupRunning: 'سنک کېږي...',
+      savingBackup: 'سنک کېږي...',
+      syncStatusOffline: 'آفلاین — د سنک لپاره انټرنیټ ونښلوئ',
+      syncStatusSynced: 'همغږی دی',
+      noBackupYetTitle: 'تر اوسه له Google Drive سره سنک نه دی شوی',
+      daysSinceBackupTitle: (days) => `له وروستۍ همغږۍ ${days} ورځې تېرې شوې دي`,
+      backupWarningBody:
+        'اوس سنک کړئ تر څو ستاسو د کاروبار حسابونه پر ټولو موبایلونو خوندي او تازه پاتې شي.',
+      entriesReminderTitle: (count) =>
+        `له وروستي سنک وروسته ${count} نوي بدلونونه شوي دي`,
+      entriesReminderBody: 'د نویو لیکو د خوندي کولو لپاره "اوس سنک کړئ" کیکاږئ.',
+      searchCustomersLabel: 'پیرودونکي ولټوئ...',
+      addNewCustomer: 'نوی پیرودونکی',
+      viewCustomersBtn: 'ټول پیرودونکي وګورئ',
+      kpiOutstanding: 'ټول باقي',
+      customersWithBalance: (count) => `${count} باقي لرونکي`,
+      kpiMonthCollection: 'د دې میاشتې وصولي',
+      paymentsCount: (count) => `${count} تادیات`,
+      kpiDueToday: 'د نن قسط',
+      dueTodayCount: (count) => `نن ${count} پیرودونکي`,
+      kpiOverdue: 'نېټه تېره',
+      overdueCount: (count) => `${count} ناوخته`,
+      emptyTitle: 'ښه راغلاست! ستاسو کھاتہ چمتو دی',
+      emptyBody: 'د پیل لپاره لاندې "+ نوی پیرودونکی" تڼۍ کیکاږئ.',
+      emptyAddCustomerBtn: '+ نوی پیرودونکی',
+      todayDueHeading: (count) => `د نن ورځې قسط (${count})`,
+      noDueToday: 'نن د کوم پیرودونکي قسط نه دی.',
+      monthlyPlanLine: (monthly, total) => `میاشتنۍ ${monthly} · باقي ${total}`,
+      gotBtn: 'ما ترلاسه کړل',
+      reminderBtn: 'یادونه',
+      overdueHeading: (count) => `ناوخته پیرودونکي (${count})`,
+      noOverdue: 'ښه ده! هیڅ پیرودونکی ناوخته نه دی.',
+      daysLateLine: (days, dateStr) => `${days} ورځې ناوخته · نېټه ${dateStr}`,
+      overdueMissedLine: (days, missed, dateStr) =>
+        `${days} ${days === 1 ? 'ورځ' : 'ورځې'} ناوخته · ${missed} قسطونه پاتې · نېټه ${dateStr}`,
+      billCalculatorBtn: 'د بل او قسط کیلکولیټر',
+      suppliersBtn: 'سوداګر او اخیستنې',
+      financialOverviewHeading: 'د میاشتې ګټه او مالي لنډیز',
+      selectedMonthLabel: 'میاشت:',
+      kpiMonthlyProfit: 'د میاشتې ګټه',
+      kpiProfitExplain: 'په ترلاسه شویو پیسو ګټه',
+      kpiSalesExplain: 'د دې میاشتې د ټولو پلور مجموعه',
+      salesWithoutCostNote: (count) =>
+        `${count} پلورنه بې له بیې نه دي حساب شوي`,
+      costNotEnteredForSales: (count) =>
+        `د ${count} پلورنو د اخیستلو بیه نه ده لیکل شوې`,
+      noCostSalesYet: 'د دې میاشتې د پلور د اخیستلو بیه نه ده لیکل شوې',
+      kpiMarkupProfitSub: (markup) => `وصول شوې ګټه: ${markup}`,
+      kpiNetMarginSub: 'پلور منفي اخیستل (خالص)',
+      kpiMonthSales: 'د میاشتې پلور',
+      kpiAllTimeSalesSub: (amt) => `ټول پلور: ${amt}`,
+      kpiMonthPurchases: 'د میاشتې اخیستل',
+      kpiAllTimePurchasesSub: (amt) => `ټول اخیستل: ${amt}`,
+      kpiTotalPayables: 'سوداګرو ته باقي',
+      suppliersWithBalance: (count) => `${count} سوداګرو ته باقي`,
+      kpiMonthlyDue: 'د میاشتې / ناوخته قسط',
+    },
+
+    customers: {
+      title: 'پیرودونکي',
+      totalReceivableLabel: 'ټول باقي (ټول پیرودونکي)',
+      exportListPdfBtn: 'PDF جوړول',
+      exportingPdf: 'چمتو کېږي...',
+      addNewBtn: 'نوی پیرودونکی',
+      searchPlaceholder: 'نوم یا تلیفون...',
+      clearSearchLabel: 'لټون پاک کړئ',
+      foundCount: (shown, total) => `${shown} له ${total} څخه`,
+      filterAll: 'ټول',
+      filterOwing: 'باقي لرونکي',
+      filterOverdue: 'نېټه تېره',
+      sortLabel: 'ترتیب:',
+      sortRecent: 'نوی حرکت',
+      sortName: 'نوم الف–ی',
+      sortHighest: 'تر ټولو زیات باقي',
+      emptyNone: 'تر اوسه هیڅ پیرودونکی نشته. لاندې تڼۍ کیکاږئ او لومړی پیرودونکی زیات کړئ.',
+      emptyNoMatch: 'کوم پیرودونکی ونه موندل شو',
+      addFromSearchBtn: (q) => `"${q}" د نوي پیرودونکي په توګه زیات کړئ`,
+      settledLabel: 'خلاص',
+      creditLabel: 'پیشګي',
+      lastActivityPrefix: 'وروستی:',
+      noActivityYet: 'تر اوسه حساب نشته',
+      overdueTag: (days) => `${days} ورځې ناوخته`,
+      overdueMissedTag: (days, missed) => `${days} ورځې ناوخته · ${missed} پاتې`,
+      dueTodayTag: 'نن نېټه ده',
+      monthlyShort: (amt) => `${amt}/میاشت`,
+      nextDueShort: (date) => `نېټه ${date}`,
+      calculatorShortcutBtn: 'کیلکولیټر',
+      modalAddTitle: 'نوی پیرودونکی زیات کړئ',
+      modalEditTitle: 'د پیرودونکي معلومات بدل کړئ',
+      nameLabel: 'د پیرودونکي نوم',
+      namePlaceholder: 'مثلاً: محمد اسلم',
+      phoneLabel: 'تلیفون / واټس اپ (اختیاري)',
+      phonePlaceholder: '0300-1234567',
+      cnicLabel: 'پېژندپاڼه / CNIC (اختیاري)',
+      cnicPlaceholder: '35202-1234567-1',
+      addressLabel: 'پته / سیمه / یادښت (اختیاري)',
+      addressPlaceholder: 'کوڅه، سیمه، ښار',
+      guarantorNameLabel: 'د ضامن نوم (اختیاري)',
+      guarantorNamePlaceholder: 'د ضامن پوره نوم',
+      guarantorPhoneLabel: 'د ضامن تلیفون (اختیاري)',
+      guarantorPhonePlaceholder: '0301-7654321',
+      errNameRequired: 'د پیرودونکي نوم اړین دی.',
+      pickFromContactsBtn: 'د موبایل له شمېرو وټاکئ',
+      pdfListTitle: 'د پیرودونکو د باقي لیست',
+      pdfColCustomer: 'پیرودونکی',
+      pdfColPhone: 'تلیفون',
+      pdfColNextDue: 'راتلونکې نېټه',
+      pdfColBalance: 'باقي',
+      duplicateWarningMessage: (name) => `په دې نوم ("${name}") پیرودونکی مخکې شته. خلاص یې کړو؟`,
+      duplicateOpenBtn: 'خلاص کړئ',
+      duplicateAddAnywayBtn: 'بیا هم زیات کړئ',
+    },
+
+    ledger: {
+      totalBalanceLabel: 'ټول باقي (تاسو به ترلاسه کوئ)',
+      creditBalanceLabel: 'د پیرودونکي پیشګي پیسې',
+      settledBadge: 'خلاص',
+      creditBadge: 'پیشګي',
+      youWillGet: 'تاسو به اخلئ',
+      reportPdfBtn: 'راپور (PDF)',
+      shareImageBtn: 'انځور ولېږئ',
+      preparingImage: 'چمتو کېږي...',
+      reminderBtn: 'یادونه',
+      callBtn: 'زنګ',
+      smsBtn: 'پیغام',
+      editPlanLink: 'بدلول',
+      setDueDateBtn: 'نېټه وټاکئ',
+      monthlyPlanLabel: 'میاشتنۍ قسط',
+      nextDueDateLabel: 'راتلونکې نېټه',
+      noPlanSet: 'نه دی ټاکل شوی',
+      combinedPlanEven: (total, months, monthly) =>
+        `ټول باقي ${total} | ${months} میاشتې (${months} × ${monthly})`,
+      combinedPlanWithLast: (total, months, monthly, last) =>
+        `ټول باقي ${total} | ${months} میاشتې × ${monthly} | وروستۍ قسط ${last}`,
+      combinedPlanSingle: (total, amount) =>
+        `ټول باقي ${total} | 1 قسط ${amount}`,
+      activePlansHeading: (count) => `فعال د قسطونو پلانونه (${count})`,
+      savedPlanLabel: 'خوندي پلان',
+      planRemainingLabel: 'پاتې',
+      planMonthsLeft: (months) => (months === 1 ? '1 میاشت پاتې' : `${months} میاشتې پاتې`),
+      unplannedDebtLabel: 'بې پلانه باقي',
+      planModalTitle: 'د قسط پلان او نېټه',
+      planSelectLabel: 'پلان وټاکئ',
+      planMonthlyInputLabel: 'میاشتنۍ قسط (PKR)',
+      planDueDateInputLabel: 'پاتې قسطونه پیل کېږي له',
+      planClearDueDate: 'نېټه پاکه کړئ',
+      overdueSinceLine: (amount, date) => `ناوخته: ${amount}، له ${date} څخه`,
+      dueTodayAmountLine: (amount) => `د نن قسط: ${amount}`,
+      entriesHeading: (count) => `د کھاتې لیکې (${count})`,
+      noEntries: 'تر اوسه هیڅ لیکه نشته. لاندې "ما ورکړل" یا "ما ترلاسه کړل" کیکاږئ.',
+      entryGaveInstallment: 'ما ورکړل (په قسط)',
+      entryGaveCash: 'نغد پلور (باقي بدل نه شو)',
+      entryGaveUdhaar: 'ما ورکړل (پور)',
+      udhaarLabel: 'پور',
+      udhaarSingleLabel: 'یو ځل تادیه',
+      udhaarDueLabel: 'نېټه',
+      entryGot: 'ما ترلاسه کړل',
+      entryAdvance: 'پیشګي ترلاسه شوه',
+      runningBalanceLabel: 'باقي',
+      iGaveBtn: 'ما ورکړل',
+      iGotBtn: 'ما ترلاسه کړل',
+      colDate: 'نېټه',
+      colDetail: 'تفصیل',
+      colGave: 'ورکړل',
+      colGot: 'ترلاسه شول',
+      colBalance: 'باقي',
+      totalDueNowLabel: 'ټول باقي',
+      phonePrefix: 'تلیفون:',
+      cnicPrefix: 'CNIC:',
+      addressPrefix: 'سیمه:',
+      guarantorPrefix: 'ضامن:',
+      deleteCustomerLabel: 'پیرودونکی لیرې کړئ',
+      deleteTitle: 'د پیرودونکي کھاتہ لیرې شي؟',
+      deleteMessage: (name) =>
+        `آیا ډاډه یاست چې "${name}" او د هغه ټولې لیکې د تل لپاره لیرې کړئ؟ دا بیا نه شي راګرځېدای.`,
+      deleteConfirmBtn: 'هو، لیرې یې کړئ',
+      deleteEntryTitle: 'دا لیکه لیرې شي؟',
+      deleteEntryMessage: 'دا لیکه لیرې شي؟ باقي به بیا حساب شي.',
+      editEntryTitle: 'لیکه بدله کړئ',
+      editEntryAmountLabel: 'مقدار / پیسې (PKR)',
+      editEntryNoteLabel: 'توکی / یادښت (اختیاري)',
+      editEntryDateLabel: 'نېټه',
+      editEntryConfirmTitle: 'بدلونونه خوندي شي؟',
+      editEntryConfirmMessage: (amount, date) =>
+        `دا لیکه ${amount} پر نېټه ${date} بدله شي؟ باقي او د قسط پلان به بیا حساب شي.`,
+      editEntryConfirmBtn: 'هو، خوندي یې کړئ',
+      editEntryErrAmount: 'مهرباني وکړئ له صفر زیات مقدار ولیکئ.',
+      noPhoneForCall: 'د زنګ وهلو لپاره لومړی د دې پیرودونکي شمېره زیاته کړئ.',
+      receiptAction: 'رسید / بل',
+      feedbackShared: 'د بیان انځور د لېږلو لپاره چمتو دی',
+      feedbackDownloaded: 'د بیان انځور خوندي شو',
+      printSubtitle: 'د پیرودونکي کھاتہ بیان',
+      datePrefix: 'نېټه:',
+      costNotEnteredBadge: 'بیه نه ده لیکل شوې',
+      importedBadge: 'راوړل شوی',
+      noDueDateSet: 'نېټه نه ده ټاکل شوې',
+      overdueDetail: (days, missed) =>
+        `${days} ${days === 1 ? 'ورځ' : 'ورځې'} ناوخته · ${missed} ${
+          missed === 1 ? 'قسط' : 'قسطونه'
+        } پاتې`,
+    },
+
+    gaveSheet: {
+      title: 'ما ورکړل (سامان / پلور)',
+      amountLabel: 'پیسې / مقدار (PKR)',
+      amountPlaceholder: 'مثلاً: 10,000',
+      noteLabel: 'توکی / یادښت (اختیاري)',
+      notePlaceholder: 'مثلاً: ۳ جوړې جامې، د ګنډلو ماشین',
+      entryDatePrefix: 'نېټه:',
+      modeCash: 'نغد',
+      modeCashDesc: 'باقي نه بدلېږي، په تاریخ کې خوندي کېږي',
+      modeUdhaar: 'پور',
+      modeUdhaarDesc: 'وروسته په یو ځل تادیه، باقي ته زیاتېږي',
+      modeInstallments: 'قسطونه',
+      modeInstallmentsDesc: 'پاتې پیسې د پیرودونکي باقي ته زیاتېږي',
+      udhaarPromiseDateLabel: 'د وعدې نېټه (اختیاري)',
+      udhaarNoPromiseDate: 'نېټه نشته',
+      udhaarSetDateLink: 'نېټه وټاکئ',
+      udhaarClearDateLink: 'نېټه پاکه کړئ',
+      udhaarSummaryWithDate: (amount, date) => `پور ${amount} — نېټه ${date}`,
+      udhaarSummaryNoDate: (amount) => `پور ${amount} — بې پلانه باقي ته زیات شو`,
+      advanceLabel: 'پیشګي (اختیاري)',
+      advancePlaceholder: '0',
+      monthlyLabel: 'میاشتنۍ قسط (PKR)',
+      monthlyPlaceholder: 'مثلاً: 500',
+      liveSummaryEven: (remaining, months, regAmt) =>
+        `پاتې ${remaining} | ${months} × ${regAmt}`,
+      liveSummaryMulti: (remaining, months, regCount, regAmt, lastAmt) =>
+        `پاتې ${remaining} | ${months} میاشتې | ${regCount} × ${regAmt} + وروستۍ ${lastAmt}`,
+      liveSummarySingle: (remaining, amount) =>
+        `پاتې ${remaining} | 1 × ${amount}`,
+      liveSummaryPaidFull: 'پیشګي پوره ده — پاتې باقي صفر دی',
+      longPlanWarning: (months, years, remMonths) =>
+        remMonths > 0
+          ? `دا ${months} میاشتې (${years} کاله ${remMonths} میاشتې) وخت نیسي. مهرباني وکړئ پیسې او قسط وګورئ.`
+          : `دا ${months} میاشتې (${years} کاله) وخت نیسي. مهرباني وکړئ پیسې او قسط وګورئ.`,
+      previousBalanceNotice: (prev, added, total) =>
+        `پخوانی باقي ${prev} + نوی ${added} = ټول باقي ${total}`,
+      firstDueDatePrefix: 'لومړۍ نېټه:',
+      changeDateLink: 'نېټه بدله کړئ',
+      hideDateLink: 'سمه ده',
+      saveCashBtn: 'نغد پلور خوندي کړئ',
+      saveUdhaarBtn: 'پور خوندي کړئ',
+      saveInstallmentBtn: 'د قسط پلور خوندي کړئ',
+      errAmountRequired: 'مهرباني وکړئ له صفر زیاتې پیسې ولیکئ.',
+      errAdvanceTooHigh: 'پیشګي له ټول مقدار څخه زیاته نه شي کېدای.',
+      errMonthlyRequired: 'مهرباني وکړئ میاشتنۍ قسط ولیکئ.',
+      costPriceLabel: 'د اخیستلو بیه (د ګټې حساب لپاره، اختیاري)',
+      costPricePlaceholder: 'مثلاً: 7,500',
+      profitPreview: (profit) => `اټکل شوې ګټه: ${profit}`,
+      headerLiveTitle: (amount, name) => `تاسو ${name} ته Rs. ${amount} ورکړل`,
+      addNotePrompt: 'توکی / یادښت زیات کړئ',
+      clearAmountAria: 'پیسې پاکې کړئ',
+      moreDetailsLabel: 'نور تفصیل',
+      noteRowLabel: 'یادښت',
+      dateRowLabel: 'نېټه',
+    },
+
+    gotSheet: {
+      title: 'ما ترلاسه کړل (تادیه)',
+      currentBalanceLabel: 'اوسنی باقي:',
+      amountLabel: 'ترلاسه شوې پیسې (PKR)',
+      amountPlaceholder: 'مثلاً: 2,000',
+      quickMonthlyBtn: (amt) => `میاشتنۍ (${amt})`,
+      quickFullBtn: (amt) => `پوره باقي (${amt})`,
+      noteLabel: 'یادښت (اختیاري)',
+      notePlaceholder: 'مثلاً: میاشتنۍ قسط ترلاسه شو',
+      methodLabel: 'د تادیې طریقه',
+      dateLabel: 'نېټه:',
+      changeDateLink: 'نېټه بدله کړئ',
+      nextDueAdvanceHint: (newDate) => `راتلونکې نېټه به ${newDate} شي`,
+      balanceAfterLabel: 'له تادیې وروسته باقي:',
+      creditAfterLabel: 'له تادیې وروسته پیشګي:',
+      overpayTitle: 'له باقي زیاتې پیسې',
+      overpayMessage: (creditAmt) =>
+        `دا پیسې له باقي څخه زیاتې دي. بیا هم خوندي شي؟ پیرودونکی به ${creditAmt} پیشګي ولري.`,
+      overpayConfirmBtn: 'بیا هم خوندي کړئ',
+      saveBtn: 'تادیه خوندي کړئ',
+      errAmountRequired: 'مهرباني وکړئ له صفر زیاتې پیسې ولیکئ.',
+      headerLiveTitle: (amount, name) => `تاسو له ${name} څخه Rs. ${amount} واخیستل`,
+      addNotePrompt: 'یادښت زیات کړئ (اختیاري)',
+    },
+
+    billModal: {
+      titleSale: 'د پلور بل',
+      titlePayment: 'د تادیې رسید',
+      savedSuccess: 'لیکه په بریالیتوب خوندي شوه',
+      doneBtn: 'سمه ده',
+      itemsLabel: 'توکي',
+      itemNoteLabel: 'توکی / یادښت',
+      previousBalance: 'پخوانی باقي',
+      thisSale: 'دا پلور',
+      paymentReceived: 'تادیه ترلاسه شوه',
+      totalDueNow: 'ټول باقي',
+      customerCredit: 'د پیرودونکي پیشګي',
+      monthlyInstallmentLabel: 'میاشتنۍ قسط',
+      remainingMonthsLabel: 'پاتې میاشتې',
+      remainingMonthsCount: (months) =>
+        `${months} ${months === 1 ? 'میاشت' : 'میاشتې'}`,
+      remainingMonthsBreakdown: (regCount, monthly, totalMonths, lastDifferent) =>
+        lastDifferent
+          ? `${monthly} x ${regCount} + ${lastDifferent}`
+          : `${monthly} x ${totalMonths}`,
+      remainingMonthsValue: (months, monthly, lastDifferent) =>
+        lastDifferent
+          ? `${months} میاشتې (${monthly} x ${Math.max(1, months - 1)} + ${lastDifferent})`
+          : `${months} میاشتې (${monthly} x ${months})`,
+      nextDueDateLabel: 'راتلونکې نېټه',
+      cashSaleNoBalanceChange: 'نغد پلور — د پیرودونکي باقي بدل نه شو',
+      receiptLangLabel: 'د رسید او واټس اپ ژبه:',
+      shareImageBtn: 'انځور ولېږئ',
+      shareImageShort: 'انځور',
+      sharePdfShort: 'PDF',
+      downloadImageBtn: 'انځور خوندي کړئ',
+      sendWhatsAppBtn: 'پر واټس اپ ولېږئ',
+      sendWhatsAppShort: 'واټس اپ',
+      preparingReceipt: 'رسید جوړېږي...',
+      feedbackShared: 'رسید د لېږلو لپاره چمتو دی',
+      feedbackDownloaded: 'د رسید انځور خوندي شو',
+      paperSizeLabel: 'د کاغذ / پرنټر اندازه:',
+      paperA4: 'عادي A4',
+      paper80mm: '80mm تھرمل',
+      paper58mm: '58mm تھرمل',
+      printPdfBtn: 'پرنټ / PDF خوندي کړئ',
+      printPdfShort: 'پرنټ / PDF',
+      invoiceBadgeSale: 'د پلور بل',
+      invoiceBadgePayment: 'د تادیې رسید',
+      colItem: 'توکی',
+      colQtyRate: 'شمېر × بیه',
+      colTotal: 'مجموعه',
+      thermalPrinterTitle: 'د تھرمل پرنټر پیوستون',
+      connectBluetoothBtn: 'بلوټوت پرنټر ونښلوئ',
+      connectUsbBtn: 'USB / سیریل پرنټر',
+      disconnectPrinterBtn: 'قطع کول',
+      printThermalBtn: 'پر تھرمل پرنټر چاپ کړئ',
+      printingThermalBtn: 'چاپ کېږي...',
+      printerConnectedStatus: (name) => `ونښلول شو: ${name}`,
+      printerUnsupportedFallback:
+        'په دې براوزر کې مستقیم بلوټوت/USB پرنټر نه کار کوي. پورته 58mm یا 80mm وټاکئ او "پرنټ / PDF" یا "انځور ولېږئ" وکاروئ.',
+      printerNoWritableService:
+        'په دې پرنټر کې د چاپ سمه طریقه ونه موندل شوه. مهرباني وکړئ "پرنټ / PDF" وکاروئ.',
+      printerConnectFailed: 'له پرنټر سره اړیکه ونه نیول شوه. وګورئ چې پرنټر روښانه دی او بیا هڅه وکړئ.',
+      printerPrintSuccess: 'تھرمل پرنټر ته ولېږل شو',
+      printerPrintFailed: 'تھرمل چاپ ناکام شو. "پرنټ / PDF" یا "انځور ولېږئ" وکاروئ.',
+      printFallbackToImage: 'دلته پرنټ ممکن نه دی — د رسید انځور جوړېږي',
+    },
+
+    itemsSheet: {
+      rowLabel: 'توکي زیات کړئ',
+      rowEmptyHint: 'اختیاري',
+      rowSummary: (count, total) =>
+        `${count} ${count === 1 ? 'توکی' : 'توکي'} · ${total}`,
+      moreItemsSuffix: (extra) => `+${extra} نور`,
+      title: 'توکي زیات کړئ',
+      itemNameLabel: 'د توکي نوم',
+      itemNamePlaceholder: 'مثلاً: د لان جوړه',
+      qtyLabel: 'شمېر / اندازه',
+      unitPriceLabel: 'د یوې بیه',
+      lineTotalLabel: 'مجموعه',
+      addAnotherBtn: '+ بل توکی زیات کړئ',
+      useTotalBtn: (total) => `دا مجموعه وکاروئ (${total})`,
+      saveItemsBtn: 'سمه ده',
+      grandTotalLabel: 'د توکو مجموعه',
+      removeItemAria: 'توکی لیرې کړئ',
+      errEmptyItems: 'لږ تر لږه یو توکی له شمېر او بیې سره ولیکئ.',
+      mismatchTitle: 'مقدار د توکو له مجموعې سره توپیر لري',
+      mismatchInline: (entered, itemsTotal) =>
+        `یادونه: ستاسو لیکلې پیسې (${entered}) د توکو له مجموعې (${itemsTotal}) سره توپیر لري.`,
+      mismatchBody: (entered, itemsTotal) =>
+        `تاسو ${entered} لیکلي، خو د توکو مجموعه ${itemsTotal} ده. آیا بیا هم خوندي شي؟`,
+      useItemsTotalBtn: (itemsTotal) => `د توکو مجموعه وکاروئ (${itemsTotal})`,
+      saveAnywayBtn: 'بیا هم خوندي کړئ',
+    },
+
+    entryDetails: {
+      title: 'د لیکې تفصیل',
+      typeLabel: 'ډول',
+      dateTimeLabel: 'نېټه او وخت',
+      amountLabel: 'مقدار',
+      advanceLabel: 'پیشګي',
+      monthlyLabel: 'میاشتنۍ قسط',
+      itemsLabel: 'توکي',
+      noteLabel: 'یادښت',
+      costPriceLabel: 'د اخیستلو بیه',
+      methodLabel: 'د تادیې طریقه',
+      receiptNoLabel: 'د رسید شمېره',
+      balanceAfterLabel: 'له دې لیکې وروسته باقي',
+      receiptBtn: 'رسید / بل',
+      editBtn: 'بدلول',
+      deleteBtn: 'لیرې کول',
+      typeCashSale: 'نغد پلور',
+      typeUdhaarSale: 'پور',
+      typeInstallmentSale: 'د قسط پلور',
+      typePayment: 'تادیه ترلاسه شوه',
+      typeAdvance: 'پیشګي تادیه',
+      typePurchase: 'اخیستل',
+      typeSupplierPayment: 'سوداګر ته تادیه',
+    },
+
+    privacy: {
+      cardTitle: 'محرمیت',
+      cardDesc: 'ستاسو معلومات څنګه خوندي پاتې کېږي — بې له سرور، بې له اعلاناتو.',
+      openBtn: 'محرمیت وګورئ',
+      pageTitle: 'محرمیت',
+      intro: 'قسط کھاتہ داسې جوړ شوی چې ستاسو د کاروبار حسابونه په بشپړ ډول شخصي پاتې شي.',
+      points: [
+        {
+          title: 'ستاسو معلومات ستاسو پر موبایل پاتې کېږي',
+          body: 'ستاسو ټول کاروبارونه، پیرودونکي، سوداګر او حسابونه همدلته ستاسو پر موبایل خوندي دي.',
+        },
+        {
+          title: 'بیک اپ یوازې ستاسو خپل Google Drive ته ځي',
+          body: 'کله چې تاسو بیک اپ اخلئ، ستاسو معلومات یوازې ستاسو د Google Drive پټې فولډر (drive.appdata) ته ځي.',
+        },
+        {
+          title: 'هیڅ سرور نشته',
+          body: 'دا اپلیکېشن داسې کوم سرور نه لري چې ستاسو حسابونه راټول یا خوندي کړي.',
+        },
+        {
+          title: 'هیڅ اعلانات نشته',
+          body: 'په دې اپلیکېشن کې هیڅ اعلانات او هیڅ تعقیب کوونکي نشته.',
+        },
+        {
+          title: 'جوړونکی ستاسو معلومات نه شي لیدلای',
+          body: 'نه د اپلیکېشن جوړونکی او نه بل څوک ستاسو حسابونه یا بیک اپ لیدلای شي.',
+        },
+      ],
+    },
+
+    reports: {
+      title: 'د کاروبار راپورونه',
+      subtitle: 'د میاشتې وصولي، د کاروبار لنډیز او ناوخته پیرودونکي',
+      monthLabel: 'میاشت:',
+      yearLabel: 'کال:',
+      monthlyCollectionTitle: (monthLabel) => `د میاشتې وصولي (${monthLabel})`,
+      collectedLabel: 'وصول شوي',
+      expectedMonthLabel: 'ټاکل شوې میاشتنۍ',
+      collectionRateLabel: 'د وصولۍ فیصدي',
+      methodsHeading: 'د تادیې طریقې له مخې',
+      businessSummaryTitle: 'د کاروبار لنډیز',
+      totalGaveInstallmentsLabel: 'ټول د قسط پلور (ما ورکړل)',
+      totalGaveCashLabel: 'ټول نغد پلور',
+      totalCollectedAllTimeLabel: 'ټوله وصولي (تر اوسه)',
+      totalReceivableLabel: 'اوسنی ټول باقي',
+      sixMonthsTitle: 'د تېرو ۶ میاشتو وصولي',
+      defaultersHeading: (count) => `ناوخته پیرودونکي (${count})`,
+      noDefaulters: 'اوس هیڅ ناوخته پیرودونکی نشته.',
+      defaulterMeta: (daysLate, dueDate) => `${daysLate} ورځې ناوخته · نېټه ${dueDate}`,
+      defaulterMissedMeta: (daysLate, missed, dueDate) =>
+        `${daysLate} ${daysLate === 1 ? 'ورځ' : 'ورځې'} ناوخته · ${missed} پاتې · نېټه ${dueDate}`,
+      monthlyPrefix: 'میاشتنۍ:',
+      exportPdfBtn: 'PDF جوړول',
+      shareImageBtn: 'انځور ولېږئ',
+      shareWhatsAppBtn: 'د واټس اپ لنډیز',
+      monthlyProfitTitle: 'د میاشتې ګټه، پلور او اخیستل',
+      monthlyProfitLabel: 'د میاشتې ګټه',
+      kpiProfitExplain: 'په ترلاسه شویو پیسو ګټه',
+      kpiSalesExplain: 'د دې میاشتې د پلور مجموعه',
+      salesWithoutCostExcluded: (count) =>
+        `${count} پلورنه له ګټې ویستل شوي (بیه نه ده لیکل شوې)`,
+      costNotEnteredForSales: (count) =>
+        `د ${count} پلورنو د اخیستلو بیه نه ده لیکل شوې`,
+      noCostSalesYet: 'د دې میاشتې د پلور د اخیستلو بیه نه ده لیکل شوې',
+      saleMarkupProfitLabel: 'په وصول شویو پیسو ګټه',
+      netSalesMinusPurchasesLabel: 'پلور منفي اخیستل (دا ګټه نه ده)',
+      monthSalesLabel: 'د دې میاشتې پلور',
+      monthPurchasesLabel: 'د دې میاشتې اخیستل',
+      monthSupplierPaidLabel: 'سوداګرو ته تادیه (میاشت)',
+      totalSalesAllTimeLabel: 'ټول پلور (تر اوسه)',
+      totalPurchasesAllTimeLabel: 'ټول اخیستل (تر اوسه)',
+      totalPayableLabel: 'سوداګرو ته ټول باقي',
+      monthlyDueOverdueLabel: 'میاشتنۍ / ناوخته قسط',
+      suppliersPayableHeading: (count) => `باقي لرونکي سوداګر (${count})`,
+      noSuppliersPayable: 'سوداګرو ته کوم باقي نشته.',
+      printMonthlyTitle: (monthLabel) => `میاشتنی مالي راپور — ${monthLabel}`,
+      profitNoteMarkup:
+        'دا ګټه د هغو پلورنو پر وصول شویو پیسو حساب شوې چې د اخیستلو بیه یې لیکل شوې ده.',
+      profitNoteFallback:
+        'هغه پلورنه چې د اخیستلو بیه یې نه وي لیکل شوې د ګټې په حساب کې نه راځي.',
+      feedbackShared: 'د راپور انځور د لېږلو لپاره چمتو دی',
+      feedbackDownloaded: 'د راپور انځور خوندي شو',
+    },
+
+    suppliers: {
+      title: 'سوداګر او اخیستنې',
+      totalPayableLabel: 'ټول باقي (ټول سوداګر)',
+      totalPurchasesAllTimeLabel: 'ټول اخیستل (تر اوسه)',
+      totalPurchasesMonthLabel: 'د دې میاشتې اخیستل',
+      exportListPdfBtn: 'PDF جوړول',
+      addNewBtn: 'نوی سوداګر',
+      searchPlaceholder: 'د سوداګر نوم، تلیفون یا بازار ولټوئ...',
+      filterAll: 'ټول',
+      filterPayable: 'باقي لرونکي',
+      emptyNone: 'تر اوسه سوداګر نه دی زیات شوی. لومړی سوداګر زیات کړئ.',
+      emptyNoMatch: 'کوم سوداګر ونه موندل شو',
+      addFromSearchBtn: (q) => `"${q}" د نوي سوداګر په توګه زیات کړئ`,
+      settledLabel: 'خلاص',
+      advanceLabel: 'پیشګي',
+      youWillPay: 'ورکول دي',
+      supplierAdvanceBadge: 'پیشګي',
+      modalAddTitle: 'نوی سوداګر زیات کړئ',
+      modalEditTitle: 'د سوداګر معلومات بدل کړئ',
+      nameLabel: 'د سوداګر / عمده پلورونکي نوم',
+      namePlaceholder: 'مثلاً: فیصل آباد کلات هول سیل',
+      phoneLabel: 'تلیفون / واټس اپ (اختیاري)',
+      phonePlaceholder: '0300-1234567',
+      addressLabel: 'بازار / پته (اختیاري)',
+      addressPlaceholder: 'مثلاً: اعظم مارکیټ، لاهور',
+      notesLabel: 'یادښت (اختیاري)',
+      notesPlaceholder: 'مثلاً: د لان او خدر جامې',
+      errNameRequired: 'مهرباني وکړئ د سوداګر نوم ولیکئ.',
+      totalPayableHeaderLabel: 'ټول باقي (تاسو یې ورکوئ)',
+      totalPurchasedLabel: 'ټول اخیستل شوي',
+      totalPaidLabel: 'ټول تادیه شوي',
+      recordPurchaseBtn: 'اخیستنه ثبت کړئ',
+      paySupplierBtn: 'سوداګر ته تادیه',
+      purchaseSheetTitle: 'د مال اخیستنه ثبت کړئ',
+      paymentSheetTitle: 'سوداګر ته تادیه ثبت کړئ',
+      amountLabel: 'مقدار / پیسې (PKR)',
+      amountPlaceholder: 'مثلاً: 50,000',
+      notePurchaseLabel: 'د سامان / بل تفصیل (اختیاري)',
+      notePurchasePlaceholder: 'مثلاً: ۴۰ جوړې جامې، بل نمبر 102',
+      notePaymentLabel: 'یادښت / حواله (اختیاري)',
+      notePaymentPlaceholder: 'مثلاً: بینک انتقال / نغد ورکړل شوي',
+      methodLabel: 'د تادیې طریقه',
+      dateLabel: 'نېټه',
+      savePurchaseBtn: 'اخیستنه خوندي کړئ',
+      savePaymentBtn: 'تادیه خوندي کړئ',
+      errAmountRequired: 'مهرباني وکړئ له صفر زیات مقدار ولیکئ.',
+      entryPurchase: 'مال اخیستل',
+      entryPayment: 'سوداګر ته تادیه',
+      colDate: 'نېټه',
+      colDetail: 'تفصیل',
+      colPurchase: 'اخیستل',
+      colPaid: 'تادیه',
+      colBalance: 'باقي',
+      entriesHeading: (count) => `د سوداګر د کھاتې لیکې (${count})`,
+      noEntries: 'تر اوسه هیڅ لیکه نشته. لاندې "اخیستنه ثبت کړئ" یا "سوداګر ته تادیه" کیکاږئ.',
+      deleteSupplierLabel: 'سوداګر لیرې کړئ',
+      deleteTitle: 'د سوداګر کھاتہ لیرې شي؟',
+      deleteMessage: (name) =>
+        `آیا ډاډه یاست چې "${name}" او د هغه ټولې لیکې د تل لپاره لیرې کړئ؟`,
+      deleteConfirmBtn: 'هو، لیرې یې کړئ',
+      deleteEntryTitle: 'دا لیکه لیرې شي؟',
+      deleteEntryMessage: 'دا لیکه لیرې شي؟ باقي به بیا حساب شي.',
+      editEntryTitle: 'لیکه بدله کړئ',
+      whatsappSummaryBtn: 'د واټس اپ لنډیز',
+      printSubtitle: 'د سوداګر کھاتہ بیان',
+      pdfListTitle: 'د سوداګرو د باقي لیست',
+      pdfColSupplier: 'سوداګر',
+      pdfColPhone: 'تلیفون',
+      pdfColPurchased: 'ټول اخیستل',
+      pdfColPayable: 'باقي',
+      totalPayableNowLabel: 'اوسنی ټول باقي',
+      purchaseHeaderLiveTitle: (amount, name) => `له ${name} څخه Rs. ${amount} اخیستل`,
+      paymentHeaderLiveTitle: (amount, name) => `تاسو ${name} ته Rs. ${amount} ورکړل`,
+      addNotePrompt: 'د بل / توکي یادښت (اختیاري)',
+    },
+
+    calculator: {
+      title: 'د بل او قسط کیلکولیټر',
+      subtitle: 'پیشګي، ګټه، میاشتنۍ قسط او پوره مهالوېش پر یوه پاڼه حساب کړئ',
+      customerLabel: 'پیرودونکی وټاکئ (اختیاري، کھاتې کې مستقیم خوندي کېدو لپاره)',
+      noCustomerOption: 'یوازې کیلکولیټر (بې له پیرودونکي)',
+      itemNoteLabel: 'د توکي / بل تفصیل',
+      itemNotePlaceholder: 'مثلاً: ۵ جوړې جامې + د ګنډلو ماشین',
+      itemAmountLabel: 'د نغدو بیه (PKR)',
+      itemAmountPlaceholder: 'مثلاً: 30,000',
+      downPaymentLabel: 'پیشګي (PKR)',
+      downPaymentPlaceholder: 'مثلاً: 6,000',
+      markupModeLabel: 'د ګټې حساب طریقه',
+      modeFixedPkr: 'ثابتې روپۍ',
+      modePercent: 'فیصدي (%)',
+      modeTotalFinanced: 'ټول بل',
+      markupPkrLabel: 'ګټه / اضافه (PKR)',
+      markupPercentLabel: 'د ګټې فیصدي (%)',
+      totalFinancedLabel: 'ټول د قسط بل (له پیشګي سره)',
+      monthsLabel: 'د میاشتو شمېر',
+      monthsPlaceholder: 'مثلاً: 6',
+      firstDueDateLabel: 'لومړۍ نېټه',
+      saleDateLabel: 'د پلور نېټه',
+      monthlyInstallmentKpi: 'میاشتنۍ قسط',
+      totalPayableKpi: 'ټول بل',
+      totalMarkupKpi: 'ټوله ګټه',
+      financedPrincipalKpi: 'په قسطونو پاتې',
+      remainingAfterAdvanceLabel: 'له پیشګي وروسته',
+      scheduleHeading: (months) => `د میاشتنیو قسطونو مهالوېش (${months} میاشتې)`,
+      colNo: '#',
+      colDueDate: 'نېټه',
+      colAmount: 'مقدار',
+      colRemaining: 'پاتې',
+      emptyScheduleHint: 'د میاشتنۍ قسط او مهالوېش د کتلو لپاره بیه او میاشتې ولیکئ.',
+      saveToCustomerBtn: 'د پیرودونکي په کھاتہ کې خوندي کړئ',
+      selectCustomerToSaveHint: 'کھاتې کې د خوندي کولو لپاره پورته پیرودونکی وټاکئ.',
+      printPdfBtn: 'پرنټ / PDF',
+      shareImageBtn: 'انځور ولېږئ',
+      shareWhatsAppBtn: 'پر واټس اپ ولېږئ',
+      resetBtn: 'پاکول',
+      errSelectCustomer: 'د دې پلور د خوندي کولو لپاره پیرودونکی وټاکئ.',
+      errInvalidAmounts: 'مهرباني وکړئ سمه بیه ولیکئ.',
+      errAdvanceTooHigh: 'پیشګي له ټول بل څخه زیاته نه شي کېدای.',
+      errMonthsRequired: 'مهرباني وکړئ د میاشتو شمېر ولیکئ.',
+      printSubtitle: 'د قسط بل او مهالوېش',
+      feedbackShared: 'د مهالوېش انځور د لېږلو لپاره چمتو دی',
+      feedbackDownloaded: 'د مهالوېش انځور خوندي شو',
+      lastInstallmentNote: (lastAmt) => `وروستۍ قسط: ${lastAmt}`,
+      customerBarLabel: 'پیرودونکی:',
+      customerNone: 'پیرودونکی نه دی ټاکل شوی',
+      selectCustomerBtn: 'وټاکئ',
+      changeCustomerBtn: 'بدلول',
+      clearCustomerBtn: 'پاکول',
+      selectCustomerModalTitle: 'پیرودونکی وټاکئ',
+      searchCustomerPlaceholder: 'نوم یا تلیفون ولټوئ...',
+      monthlyInstallmentBig: 'میاشتنۍ قسط',
+      totalBillShort: 'ټول بل',
+      remainingShort: 'پاتې',
+      monthsShort: 'میاشتې',
+      myProfitShort: 'زما ګټه',
+      costPriceRow: 'د سامان اصلي بیه',
+      profitRow: 'ګټه',
+      finalPriceRow: 'وروستۍ بیه',
+      advanceRow: 'پیشګي (اختیاري)',
+      monthlyRow: 'میاشتنۍ قسط',
+      monthsRow: 'د میاشتو شمېر',
+      switchRs: 'Rs.',
+      switchPercent: '%',
+      switchFinalPrice: 'وروستۍ بیه',
+      calcByMonthsLink: 'د میاشتو پر حساب حسابول',
+      calcByMonthlyLink: 'میاشتنۍ اندازه پخپله ولیکئ',
+      breakdownEven: (months, monthly) => `${months} × ${monthly}`,
+      breakdownWithLast: (reg, monthly, last) => `${reg} × ${monthly} + وروستۍ ${last}`,
+      paidInFullLabel: 'پوره تادیه شو',
+      noteCollapsedBtn: 'یادښت (اختیاري)',
+      noteModalTitle: 'توکی / یادښت (اختیاري)',
+      notePlaceholder: 'مثلاً: ۳ جوړې جامې',
+      sendQuoteWhatsAppBtn: 'واټس اپ قیمت',
+      saveToLedgerBtn: 'کھاتہ کې خوندي کړئ',
+      keyNext: 'بل',
+      keyClear: 'C',
+      errCostOrTotal: 'لومړی اصلي بیه یا وروستۍ بیه ولیکئ.',
+      errMonthlyOrMonths: 'میاشتنۍ قسط ولیکئ.',
+      rsPrefix: 'Rs.',
+      formulaTotalBill: 'ټول بل = اصلي بیه + ګټه',
+      formulaRemaining: 'پاتې = ټول بل − پیشګي',
+      formulaMonths: 'میاشتې = پاتې ÷ میاشتنۍ قسط',
+      formulaMonthly: 'میاشتنۍ قسط = پاتې ÷ میاشتې',
+      formulaMyProfit: 'زما ګټه = ټول بل − اصلي بیه',
+      hideKeypadBtn: 'کیپډ پټ کړئ',
+      showKeypadBtn: 'کیپډ وښايه',
+    },
+
+    settings: {
+      title: 'ترتیبات او بیک اپ',
+      subtitle: 'کاروبارونه، ژبه، Google Drive بیک اپ، CSV او پن لاک',
+      sectionBackup: 'بیک اپ',
+      sectionSecurity: 'امنیت',
+      sectionApp: 'اپلیکېشن',
+      sectionDangerZone: 'خطرناکه برخه',
+      languageTitle: 'ژبه وټاکئ',
+      languageDesc:
+        'خپله خوښه ژبه وټاکئ. اردو او پښتو له ښي څخه چپ لوري ته (RTL) دي او Roman Urdu او English له چپ څخه ښي لوري ته (LTR).',
+      urduFontTitle: 'د اردو فونټ',
+      urduFontDesc:
+        'د اردو لیکلو لپاره نستعلیق یا ساده فونټ وټاکئ. پښتو تل روښانه نسخ فونټ کاروي.',
+      urduFontNastaliq: 'نستعلیق',
+      urduFontSimple: 'ساده',
+      colorThemeTitle: 'د رنګ تیم',
+      colorThemeDesc: 'خپل خوښ رنګ وټاکئ. ناوخته سور، نننی زیړ او ترلاسه شوي شین پاتې کېږي.',
+      themeMulticolor: 'څو رنګه',
+      themeCalmBlue: 'ارام نیلي',
+      themeSoftGreen: 'نرم شین',
+      themeLocalOnlyNote: 'دا یوازې پر دې موبایل خوندي کېږي او Google Drive ته نه ځي.',
+      driveTitle: 'Google Drive سنک او بیک اپ',
+      signOutBtn: 'بندول',
+      switchAccountBtn: 'بل Google اکاونټ',
+      connectedAccountLabel: 'نښلول شوی Google اکاونټ:',
+      notConnectedAccount: 'تر اوسه کوم Google اکاونټ نه دی نښلول شوی',
+      driveDesc:
+        'ستاسو ټول کاروبارونه او بټوه ستاسو د Google Drive پټې فولډر (drive.appdata) کې خوندي همغږي کېږي تر څو موبایل او کمپیوټر تازه پاتې شي.',
+      clientIdMissingNote:
+        'په دې نسخه کې Google Drive سنک نشته. مهرباني وکړئ CSV بیک اپ وکاروئ.',
+      lastBackupLabel: 'وروستۍ همغږي:',
+      entriesSinceLabel: 'له وروستي سنک وروسته بدلونونه:',
+      persistentStorageLabel: 'خوندي حافظه:',
+      storageGranted: 'خوندي ده (منظور شوې)',
+      storageStandard: 'عادي',
+      storageUnsupported: 'د براوزر تر ادارې لاندې',
+      iosStorageWarningTitle: 'د آیفون د حافظې خبرداری',
+      iosStorageWarningBody:
+        'دا اپلیکېشن اوس په Safari براوزر کې خلاص دی. آیفون کېدای شي ځايي معلومات لیرې کړي، نو پر سکرین یې انسټال کړئ او بیک اپ اخلئ.',
+      iosStandaloneDriveNote:
+        'پر آیفون هوم سکرین کې Google سائن ان پوره صفحه پرانیزي او بیا بیرته راګرځي.',
+      exportCsvShareHint:
+        'Export یو CSV فایل ښکته کوي او "CSV ولېږئ" (یوازې موبایل) فایل شریکوي.',
+      backupNowBtn: 'اوس سنک کړئ',
+      restoreDriveBtn: 'له Drive څخه راوړل',
+      syncStatusLabel: 'د سنک حالت:',
+      syncStatusReady: 'سنک ته چمتو دی',
+      remind20Label: 'له هرو ۲۰ بدلونونو وروسته د سنک یادونه وښايه',
+      autoSyncLabel: 'اتومات سنک (Google Drive)',
+      autoSyncDesc: 'کله چې چالان وي، د خلاصولو، انټرنیټ راتلو او له بدلون شاوخوا ۳۰ ثانیو وروسته اتومات سنک کېږي.',
+      encryptionTitle: 'د بیک اپ پټ نوم (AES-GCM)',
+      encryptionWarning:
+        'مهم خبرداری: که د بیک اپ پټ نوم هېر کړئ، نو پټ شوی بیک اپ به هیڅکله خلاص نه شي. په خوندي ځای کې یې ولیکئ.',
+      encryptionActive: 'د بیک اپ قفل فعال دی (AES-256-GCM + PBKDF2)',
+      removePasswordBtn: 'د بیک اپ پټ نوم لیرې کړئ',
+      newPasswordPlaceholder: 'نوی پټ نوم (لږ تر لږه ۴ توري)',
+      confirmPasswordPlaceholder: 'پټ نوم بیا ولیکئ',
+      savePasswordBtn: 'پټ نوم خوندي کړئ',
+      csvTitle: 'Excel (CSV) بیک اپ — بې له Google',
+      csvDesc:
+        'ټول کاروبارونه، پیرودونکي او حسابونه د CSV فایل په توګه وباسئ یا بیرته راوړئ.',
+      exportCsvBtn: 'CSV فایل وباسئ',
+      shareCsvBtn: 'CSV ولېږئ',
+      importCsvBtn: 'له CSV څخه راوړئ',
+      pinTitle: '۴ عددي پن لاک',
+      pinDesc: 'د اپلیکېشن خلاصولو پر مهال د ۴ عددي پن غوښتنه وکړئ.',
+      pinActiveText: 'پن لاک اوس چالان دی.',
+      disablePinBtn: 'پن لاک بند کړئ',
+      pinPlaceholder: '۴ عددي پن',
+      pinConfirmPlaceholder: 'پن بیا ولیکئ',
+      enablePinBtn: 'پن لاک چالان کړئ',
+      thermalOptionTitle: 'پر رسید د تھرمل پرنټر تڼۍ وښايه',
+      thermalOptionDesc:
+        'که بلوټوت یا USB تھرمل پرنټر کاروئ نو دا چالان کړئ. که بند وي، عادي پرنټ / PDF به بیا هم کار کوي.',
+      thermalOptionOn: 'چالان دی',
+      thermalOptionOff: 'پټ دی',
+      pwaTitle: 'پر موبایل انسټال (PWA)',
+      pwaDesc:
+        'پرته له Play Store یا App Store مستقیم له براوزر انسټالېږي او بشپړ آفلاین کار کوي.',
+      resetTitle: 'ټول معلومات پاکول / نوی پیل',
+      resetDesc:
+        'په دې موبایل کې ټول کاروبارونه، پیرودونکي، سوداګر او حسابونه پاکوي. ستاسو Google Drive بیک اپ نه لیرې کېږي.',
+      resetBtn: 'ټول معلومات پاکول / نوی پیل',
+      resetStep1Title: 'ټول ځايي معلومات پاک شي؟ (۱ له ۲)',
+      resetStep1Body: (businesses, customers, suppliers) =>
+        `په دې سره به ${businesses} کاروبارونه، ${customers} پیرودونکي، ${suppliers} سوداګر او ټول حسابونه له دې موبایل پاک شي. لومړی بیک اپ واخلئ.`,
+      resetStep1ContinueBtn: 'دوام ورکړئ',
+      resetStep2Title: 'وروستۍ تاییدي (۲ له ۲)',
+      resetStep2Body:
+        'آیا بشپړ ډاډه یاست چې ټول معلومات پاک کړئ او له سره پیل وکړئ؟ دا بیا نه شي راګرځېدای.',
+      resetStep2TypePrompt: 'د تایید لپاره لاندې کټ مټ RESET ولیکئ:',
+      resetStep2Placeholder: 'RESET ولیکئ',
+      resetStep2ConfirmBtn: 'هو، ټول پاک کړئ',
+      csvConfirmTitle: 'له CSV معلومات بیرته راوړئ؟',
+      csvConfirmBody: (businesses, custs, entries) =>
+        `په دې فایل کې ${businesses} کاروبارونه، ${custs} پیرودونکي او ${entries} لیکې دي. اوسني معلومات به بدل شي.`,
+      csvConfirmBtn: 'هو، بیرته راوړئ',
+      digiKhataTitle: 'د DigiKhata JSON راوړل',
+      digiKhataDesc:
+        'د DigiKhata له JSON فایل څخه پیرودونکي او سوداګر ستاسو اوسني کاروبار ته په خوندي ډول یوځای کوي.',
+      digiKhataPickFileBtn: 'JSON فایل وټاکئ',
+      digiKhataPasteBtn: 'JSON ولګوئ',
+      digiKhataPasteTitle: 'د DigiKhata JSON دلته ولګوئ',
+      digiKhataPastePlaceholder: 'پوره JSON دلته ولګوئ...',
+      digiKhataParseBtn: 'وګورئ او تایید کړئ',
+      digiKhataConfirmTitle: 'د DigiKhata معلومات یوځای شي؟',
+      digiKhataTargetLabel: 'مطلوب کاروبار:',
+      digiKhataCustomersLabel: 'پیرودونکي:',
+      digiKhataDebitLabel: 'ټول ورکړي:',
+      digiKhataCreditLabel: 'ټول ترلاسه شوي:',
+      digiKhataReceivableLabel: 'خالص باقي:',
+      digiKhataSuppliersLabel: 'سوداګر:',
+      digiKhataPayableLabel: 'سوداګرو ته باقي:',
+      digiKhataSettledNote: (custSettled, supSettled) =>
+        `خلاص حسابونه شامل دي: ${custSettled} پیرودونکي، ${supSettled} سوداګر`,
+      digiKhataMatchDiff: 'مهرباني وکړئ له یوځای کولو مخکې لاندې مجموعې وګورئ',
+      digiKhataSafeNote:
+        'خوندي یوځای کول: نور کاروبارونه او د بټوې معلومات نه بدلېږي او نه لیرې کېږي.',
+      digiKhataNoTargetError:
+        'هیڅ فعال کاروبار ونه موندل شو. لومړی یو کاروبار جوړ یا وټاکئ.',
+      digiKhataConfirmBtn: 'هو، خوندي یوځای کړئ',
+    },
+
+    whatsappModal: {
+      title: 'د واټس اپ پیغام ولېږئ',
+      messageLangLabel: 'د پیغام ژبه وټاکئ:',
+      messagePreviewLabel: 'پیغام (له لېږلو مخکې یې بدلولی شئ):',
+      recipientLabel: 'اخیستونکی:',
+      noPhonePickInWhatsApp: 'شمېره خوندي نه ده — په واټس اپ کې اړیکه وټاکئ',
+      openWhatsAppBtn: 'په واټس اپ کې خلاص کړئ',
+    },
+
+    whatsappTemplates: {
+      reminder: (p) => {
+        const lines = [
+          'السلام علیکم',
+          p.customerName,
+          '',
+          p.isOverdue
+            ? 'د تادیې یادونه - ستاسو قسط ناوخته شوی دی'
+            : 'د حساب دوستانه یادونه',
+          '',
+        ];
+        if (p.overdueAmount) {
+          lines.push(
+            p.overdueSinceDate
+              ? `ناوخته: ${p.overdueAmount}، له ${p.overdueSinceDate} څخه`
+              : `ناوخته: ${p.overdueAmount}`
+          );
+        }
+        if (p.dueTodayAmount) {
+          lines.push(`د نن قسط: ${p.dueTodayAmount}`);
+        }
+        lines.push(`ټول باقي: ${p.totalBalance}`);
+        if (p.planLines && p.planLines.length > 0) {
+          lines.push('');
+          for (const planLine of p.planLines) {
+            lines.push(planLine);
+          }
+        }
+        if (p.nextPaymentLine) {
+          lines.push('');
+          lines.push(p.nextPaymentLine);
+        }
+        lines.push('');
+        lines.push('مهرباني وکړئ پر وخت تادیه وکړئ. مننه');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      bill: (p) => {
+        const lines = [
+          'السلام علیکم',
+          p.customerName,
+          '',
+          p.isCashSale
+            ? 'د نغد پلور لنډیز'
+            : p.thisSale
+              ? 'د پلور / کھاتې بل'
+              : 'د تادیې رسید',
+          p.date,
+        ];
+        if (p.receiptNo) {
+          lines.push(`د رسید شمېره: ${p.receiptNo}`);
+        }
+        if (p.itemLines && p.itemLines.length > 0) {
+          lines.push('توکي:');
+          for (const itemLine of p.itemLines) {
+            lines.push(itemLine);
+          }
+        }
+        if (p.itemNote) {
+          lines.push(`توکی: ${p.itemNote}`);
+        }
+        lines.push('');
+        if (p.previousBalance !== undefined) {
+          lines.push(`پخوانی باقي: ${p.previousBalance}`);
+        }
+        if (p.thisSale !== undefined) {
+          lines.push(`دا پلور: ${p.thisSale}`);
+        }
+        if (p.paymentReceived !== undefined) {
+          lines.push(`تادیه ترلاسه شوه: ${p.paymentReceived}`);
+        }
+        lines.push(
+          p.isCredit
+            ? `د پیرودونکي پیشګي: ${p.totalDueNow}`
+            : `ټول باقي: ${p.totalDueNow}`
+        );
+        if (p.planLines && p.planLines.length > 0) {
+          lines.push('');
+          for (const planLine of p.planLines) {
+            lines.push(planLine);
+          }
+        }
+        if (p.nextPaymentLine) {
+          lines.push('');
+          lines.push(p.nextPaymentLine);
+        }
+        lines.push('');
+        lines.push('مننه');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        if (p.shopAddress) lines.push(p.shopAddress);
+        return lines.join('\n');
+      },
+      supplierSummary: (p) => {
+        const lines = [
+          'السلام علیکم',
+          p.supplierName,
+          '',
+          'د سوداګر د کھاتې لنډیز',
+          p.date,
+          '',
+          'ټول اخیستل شوي:',
+          p.totalPurchased,
+          'ټول تادیه شوي:',
+          p.totalPaid,
+          p.isAdvance ? 'پیشګي:' : 'اوسنی ټول باقي:',
+          p.payableNow,
+        ];
+        if (p.lastEntryLine) {
+          lines.push('');
+          lines.push(p.lastEntryLine);
+        }
+        if (p.itemLines && p.itemLines.length > 0) {
+          lines.push('توکي:');
+          for (const itemLine of p.itemLines) {
+            lines.push(itemLine);
+          }
+        }
+        lines.push('');
+        lines.push('مننه');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      schedule: (p) => {
+        const lines = ['السلام علیکم'];
+        if (p.customerName) lines.push(p.customerName);
+        lines.push('');
+        lines.push('د قسط بل او مهالوېش');
+        if (p.itemNote) {
+          lines.push('توکی / یادښت:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        lines.push('ټول بل:');
+        lines.push(p.totalPayable);
+        lines.push('پیشګي:');
+        lines.push(p.advance);
+        lines.push('میاشتنۍ قسط:');
+        lines.push(p.monthlyInstallment);
+        lines.push('ټولې میاشتې:');
+        lines.push(String(p.months));
+        if (p.lastInstallment) {
+          lines.push('وروستۍ قسط:');
+          lines.push(p.lastInstallment);
+        }
+        lines.push('لومړۍ نېټه:');
+        lines.push(p.firstDueDate);
+        lines.push('');
+        lines.push('مننه');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+      monthlyReport: (p) => {
+        const lines = [
+          p.shopName,
+          '',
+          'میاشتنی مالي لنډیز',
+          p.monthLabel,
+          '',
+          'د میاشتې ګټه:',
+          p.monthlyProfit,
+          'د میاشتې پلور:',
+          p.monthSales,
+          'د میاشتې اخیستل:',
+          p.monthPurchases,
+          'د میاشتې وصولي:',
+          p.monthCollection,
+          '',
+          'ټول باقي (پیرودونکي):',
+          p.totalReceivable,
+          'سوداګرو ته باقي:',
+          p.totalPayable,
+          'ناوخته قسطونه:',
+          p.overdueTotal,
+        ];
+        if (p.shopPhone) {
+          lines.push('');
+          lines.push(p.shopPhone);
+        }
+        return lines.join('\n');
+      },
+      calculatorQuote: (p) => {
+        const lines = ['السلام علیکم'];
+        if (p.customerName) lines.push(p.customerName);
+        lines.push('');
+        lines.push('د قسط قیمت');
+        if (p.itemNote) {
+          lines.push('توکی / یادښت:');
+          lines.push(p.itemNote);
+        }
+        lines.push('');
+        lines.push('ټول بل:');
+        lines.push(p.totalBill);
+        lines.push('پیشګي:');
+        lines.push(p.advance);
+        lines.push('میاشتنۍ قسط:');
+        lines.push(p.monthlyInstallment);
+        lines.push('میاشتې:');
+        lines.push(p.monthsText);
+        lines.push('');
+        lines.push('مننه');
+        lines.push(p.shopName);
+        if (p.shopPhone) lines.push(p.shopPhone);
+        return lines.join('\n');
+      },
+    },
+
+    canvasReceipt: {
+      subtitlePayment: (phone) => (phone ? `د تادیې رسید  ·  ${phone}` : 'د تادیې رسمي رسید'),
+      subtitleBill: (phone) => (phone ? `د کھاتې بل  ·  ${phone}` : 'د پلور او کھاتې بل'),
+      receiptNo: (no) => `د رسید شمېره: ${no}`,
+      date: (d) => `نېټه: ${d}`,
+      paidHeading: 'تادیه ترلاسه شوه',
+      saleHeading: 'ما ورکړل (پلور)',
+      cashSaleHeading: 'نغد پلور',
+      customerName: 'د پیرودونکي نوم',
+      phone: 'تلیفون',
+      items: 'توکي',
+      itemNote: 'توکی / یادښت',
+      method: 'د تادیې طریقه',
+      previousBalance: 'پخوانی باقي',
+      thisSale: 'دا پلور',
+      paymentReceived: 'تادیه ترلاسه شوه',
+      totalDueNow: 'ټول باقي',
+      customerCredit: 'د پیرودونکي پیشګي',
+      monthlyInstallment: 'میاشتنۍ قسط',
+      remainingMonths: 'پاتې میاشتې',
+      installmentPlan: 'قسطونه',
+      nextDueDate: 'راتلونکې نېټه',
+      footer: 'ستاسو له باوره مننه — کمپیوټري رسید',
+    },
+
+    canvasLedger: {
+      subtitle: 'د پیرودونکي د کھاتې بیان',
+      date: (d) => `نېټه: ${d}`,
+      phone: (p) => `تلیفون: ${p}`,
+      monthlyPlan: (amt, due) =>
+        due ? `میاشتنۍ: ${amt}  ·  راتلونکې نېټه: ${due}` : `میاشتنۍ: ${amt}`,
+      colDate: 'نېټه',
+      colDetail: 'تفصیل',
+      colGave: 'اخیستل',
+      colGot: 'تادیه',
+      colBalance: 'باقي',
+      entryPurchaseCash: 'نغد اخیستل (باقي بدل نه شو)',
+      entryPurchaseInstallment: 'اخیستل (په قسط)',
+      entryPurchaseUdhaar: 'اخیستل (پور)',
+      entryPayment: 'تادیه',
+      totalDueNow: 'ټول باقي',
+      noEntries: 'تر اوسه هیڅ لیکه نشته.',
+      moreEntriesNote: (count) => `پخوانۍ ${count} لیکې په PDF راپور کې وګورئ`,
+    },
+
+    modals: {
+      restoreTitle: 'دا Drive فایل یوځای شي؟',
+      latestFound: 'ټاکل شوی فایل:',
+      dateLabel: 'نېټه:',
+      sizeLabel: 'اندازه:',
+      availableBackups: (count) => `شته سنک او بیک اپ فایلونه (${count}):`,
+      overwriteWarning:
+        'هوښیار یوځای کول: د Drive او دې موبایل معلومات د نوي بدلون له مخې یوځای کېږي (لیرې شوي شیان لیرې پاتې کېږي).',
+      confirmRestoreBtn: 'هو، یوځای او سنک کړئ',
+      restoringBtn: 'یوځای کېږي...',
+      decryptTitle: 'د بیک اپ پټ نوم ولیکئ',
+      decryptBody:
+        'دا سنک / بیک اپ فایل په AES-GCM قفل شوی دی. د خلاصولو او یوځای کولو لپاره پټ نوم ولیکئ.',
+      decryptPlaceholder: 'د بیک اپ پټ نوم',
+      decryptSubmitBtn: 'خلاص او سنک کړئ',
+      decryptingBtn: 'خلاصېږي...',
+      pruneTitle: 'زاړه بیک اپ فایلونه لیرې شي؟',
+      pruneBody: (count) =>
+        `ستاسو وروستي ۵ بیک اپونه په Google Drive کې خوندي دي. ${count} زاړه فایلونه لیرې شي؟`,
+      pruneConfirmBtn: 'هو، زاړه لیرې کړئ',
+      pruneKeepBtn: 'پریږدئ یې',
+      driveFallbackTitle: 'د Google سائن ان بشپړ نه شو',
+      driveFallbackSuggestion:
+        'پروا مه کوئ — تاسو همدا اوس بې له Google څخه د Excel (CSV) فایل بیک اپ اخیستلای شئ.',
+      driveFallbackCsvBtn: 'اوس CSV بیک اپ واخلئ',
+      driveFallbackOpenSettingsBtn: 'د بیک اپ ترتیبات خلاص کړئ',
+      driveFallbackTryAgainBtn: 'له Google بیا هڅه وکړئ',
+      driveFallbackIosHint:
+        'د آیفون لارښوونه: که په هوم سکرین کې Google سائن ان خلاص نه شي، CSV بیک اپ وکاروئ.',
+    },
+
+    toasts: {
+      dbLoadError: 'د ځايي ډیټابیس په خلاصولو کې تېروتنه.',
+      businessCreated: 'نوی کاروبار زیات شو',
+      businessUpdated: 'د کاروبار معلومات بدل شول',
+      businessDeleted: 'کاروبار لیرې شو',
+      businessSwitched: (name) => `${name} ته بدل شو`,
+      customerAdded: 'نوی پیرودونکی زیات شو',
+      customerUpdated: 'پیرودونکی تازه شو',
+      customerDeleted: 'پیرودونکی او کھاتہ لیرې شول',
+      entrySaved: 'لیکه خوندي شوه',
+      entryUpdated: 'لیکه بدله شوه',
+      entryDeleted: 'لیکه لیرې شوه',
+      planUpdated: 'د قسط پلان تازه شو',
+      allDataReset: 'ټول ځايي معلومات پاک شول — د نوي پیل لپاره چمتو دی',
+      driveAccountConnected: (account) => `نښلول شوی Google اکاونټ: ${account}`,
+      backupEncryptedSuccess: 'له Google Drive سره سنک شو (قفل شوی)!',
+      backupSuccess: 'له Google Drive سره دوه اړخیزه سنک بشپړ شو!',
+      backupError: 'سنک ناکام شو. مهرباني وکړئ بیا هڅه وکړئ.',
+      syncSkippedUnreadableDuplicates: (count) =>
+        `سنک بشپړ شو، خو ${count} فایلونه ونه لوستل شول او پرته له لیرې کولو خوندي پاتې شول.`,
+      prunedSuccess: (count) => `${count} زاړه بیک اپونه لیرې شول (وروستي ۵ خوندي دي)`,
+      pruneError: 'زاړه بیک اپونه لیرې نه شول.',
+      noBackupFound: 'په Google Drive کې کوم سنک یا بیک اپ فایل ونه موندل شو.',
+      driveConnectError: 'له Google Drive سره اړیکه ونه نیول شوه.',
+      restoreSuccess: 'د Drive معلومات په بریالیتوب یوځای او سنک شول!',
+      restoreError: 'د Drive معلومات یوځای نه شول.',
+      wrongDecryptPassword: 'پټ نوم غلط دی',
+      csvRestored: 'ټول معلومات له CSV څخه په بریالیتوب راغلل!',
+      csvExported: 'فایل ښکته شو. خپل Downloads فولډر وګورئ.',
+      csvShared: 'CSV بیک اپ د لېږلو یا خوندي کولو لپاره چمتو دی',
+      csvReadError: 'د CSV فایل په لوستلو کې تېروتنه.',
+      digiKhataImported: (bizName, custCount, receivable, supCount, payable) =>
+        `په ${bizName} کې یوځای شول: ${custCount} پیرودونکي (${receivable} باقي)، ${supCount} سوداګر (${payable} سوداګرو ته).`,
+      digiKhataError: 'د DigiKhata JSON لوستل یا یوځای کول ناکام شول.',
+      pinMustBe4: 'مهرباني وکړئ کټ مټ ۴ عددونه (0-9) ولیکئ.',
+      pinMismatch: 'دواړه پنونه یو شان نه دي.',
+      pinEnabled: '۴ عددي پن لاک چالان شو',
+      pinDisabled: 'پن لاک بند شو',
+      passMin4: 'د بیک اپ پټ نوم باید لږ تر لږه ۴ توري وي.',
+      passMismatch: 'دواړه پټ نومونه یو شان نه دي.',
+      passSaved: 'د بیک اپ پټ نوم خوندي شو (AES-GCM)',
+      passRemoved: 'د بیک اپ پټ نوم لیرې شو',
+      driveSignedOut: 'له Google Drive څخه ووتل',
+      languageSaved: 'ژبه بدله شوه',
+      driveRedirectResume: 'Google سائن ان بشپړ شو — کار بشپړېږي...',
+      supplierAdded: 'نوی سوداګر زیات شو',
+      supplierUpdated: 'سوداګر تازه شو',
+      supplierDeleted: 'سوداګر او کھاتہ لیرې شول',
+      supplierEntrySaved: 'د سوداګر لیکه خوندي شوه',
+      supplierEntryUpdated: 'د سوداګر لیکه بدله شوه',
+      supplierEntryDeleted: 'د سوداګر لیکه لیرې شوه',
+    },
+
+    driveErrors: {
+      offline: 'انټرنیټ نشته. د Google Drive سنک لپاره انټرنیټ اړین دی.',
+      clientIdMissing:
+        'په دې نسخه کې Google Drive بیک اپ نشته. مهرباني وکړئ CSV بیک اپ وکاروئ.',
+      gisNotLoaded:
+        'د Google سائن ان اسکریپټ خلاص نه شو. انټرنیټ وګورئ یا CSV بیک اپ وکاروئ.',
+      signInFailed: 'Google سائن ان بشپړ نه شو. بیا هڅه وکړئ یا CSV بیک اپ وکاروئ.',
+      popupClosed: 'د Google سائن ان کړکۍ بنده شوه.',
+      popupBlocked:
+        'په دې براوزر کې د Google سائن ان کړکۍ بنده شوې ده. CSV بیک اپ وکاروئ یا په Safari کې خلاص کړئ.',
+      signInError: 'د Google سائن ان پر مهال تېروتنه وشوه. CSV بیک اپ وکاروئ.',
+      redirectError: 'د Google سائن ان بشپړ نه شو. بیا هڅه وکړئ یا CSV بیک اپ وکاروئ.',
+      sessionExpired: 'د Google ناسته پای ته رسېدلې ده. مهرباني وکړئ بیا سائن ان شئ.',
+      listFailed: (status) => `د Drive فایلونو لیست ناکام شو (${status})`,
+      uploadFailed: (status) => `د سنک فایل پورته کول ناکام شول (${status})`,
+      downloadFailed: (status) => `د سنک فایل ښکته کول ناکام شول (${status})`,
+      invalidFormat: 'دا د قسط کھاتہ سم سنک/بیک اپ فایل نه دی.',
+      wrongPassword: 'غلط پټ نوم — معلومات نه شي خلاصېدای.',
+      syncConflict: 'بل موبایل همدا اوس Drive تازه کړ. مهرباني وکړئ بیا "اوس سنک کړئ" کیکاږئ.',
+      syncUnreadablePasswordRequired:
+        'په Drive کې یو یا څو فایلونه په دې پټ نوم خلاص نه شول. سنک ودرول شو او هیڅ بدلون نه دی شوی. مهرباني وکړئ سم پټ نوم ولیکئ.',
+      firstSyncBusinessConflict: (localName, remoteName) =>
+        `لومړی سنک ودرول شو ځکه چې دا موبایل ("${localName}") او Drive ("${remoteName}") یو شان زوړ ID لري خو نومونه او معلومات جلا دي. هیڅ شی بدل نه شو.`,
+      clockSkewWarning: (diffMinutes) =>
+        `ستاسو د موبایل وخت د Google له وخت څخه ${diffMinutes} دقیقې توپیر لري. سنک ودرول شو. مهرباني وکړئ خپله نېټه او وخت سم کړئ.`,
+      serverTimeUnavailable:
+        'د Google Drive وخت ونه لوستل شو، نو سنک ودرول شو. هیڅ شی بدل نه شو.',
+    },
+
+    csvErrors: {
+      emptyFile: 'دا CSV فایل تش یا غلط دی.',
+      invalidFile: 'دا د قسط کھاتہ سم CSV بیک اپ فایل نه دی.',
+    },
+
+    wallet: {
+      title: 'بټوه',
+      subtitle: 'شخصي عاید او لګښتونه',
+      totalMoney: 'ټولې پیسې',
+      accountsTitle: 'اکاونټونه',
+      addAccountBtn: '+ اکاونټ',
+      editAccountTitle: 'اکاونټ بدل کړئ',
+      addAccountTitle: 'نوی اکاونټ زیات کړئ',
+      accountNameLabel: 'د اکاونټ نوم',
+      accountNamePlaceholder: 'مثلاً: جیز کیش، میزان بینک',
+      accountTypeLabel: 'د اکاونټ ډول',
+      openingBalanceLabel: 'پیل باقي (اختیاري)',
+      accountTypes: {
+        cash: 'نغد',
+        bank: 'بینک',
+        mobile: 'موبایل والټ',
+        other: 'نور',
+      },
+      defaultCashAccount: 'په لاس کې نغد',
+      renameAccount: 'بدلول',
+      deleteAccount: 'لیرې کول',
+      deleteAccountTitle: 'اکاونټ لیرې شي؟',
+      deleteAccountBody: (name) => `آیا ډاډه یاست چې "${name}" اکاونټ لیرې کړئ؟`,
+      cannotDeleteAccountHasEntries:
+        'په دې اکاونټ کې لیکې شته او نه شي لیرې کېدای.',
+      cannotDeleteLastAccount: 'لږ تر لږه یو اکاونټ باید پاتې وي.',
+      accountNameRequired: 'مهرباني وکړئ د اکاونټ نوم ولیکئ.',
+      accountSaved: 'اکاونټ خوندي شو',
+      accountDeleted: 'اکاونټ لیرې شو',
+      moneyInBtn: '+ پیسې راغلې',
+      moneyOutBtn: '- پیسې ووتلې',
+      transferBtn: 'انتقال',
+      incomeLabel: 'عاید',
+      expenseLabel: 'لګښت',
+      savedLabel: 'خالص بدلون',
+      overspentLabel: 'زیات لګښت',
+      incomeBySource: 'عاید د سرچینې له مخې',
+      expenseByCategory: 'لګښت د کټګورۍ له مخې',
+      noIncomeThisMonth: 'په دې میاشت کې عاید نه دی ثبت شوی.',
+      noExpenseThisMonth: 'په دې میاشت کې لګښت نه دی ثبت شوی.',
+      manageCategoriesBtn: 'کټګورۍ',
+      manageCategoriesTitle: 'د کټګوریو ترتیب',
+      inCategoriesTab: 'پیسې راغلې',
+      outCategoriesTab: 'پیسې ووتلې',
+      newCategoryPlaceholder: 'د نوې کټګورۍ نوم...',
+      addCategoryBtn: 'زیاتول',
+      defaultBadge: 'اصلي',
+      categoryNameRequired: 'مهرباني وکړئ د کټګورۍ نوم ولیکئ.',
+      categorySaved: 'کټګوري خوندي شوه',
+      categoryDeleted: 'کټګوري لیرې شوه',
+      cannotDeleteCategoryHasEntries:
+        'په دې کټګورۍ کې لیکې شته او نه شي لیرې کېدای.',
+      deleteCategoryTitle: 'کټګوري لیرې شي؟',
+      deleteCategoryBody: (name) => `آیا ډاډه یاست چې "${name}" کټګوري لیرې کړئ؟`,
+      entriesTitle: 'د میاشتې لیکې',
+      filterAll: 'ټول',
+      filterIn: 'راغلې',
+      filterOut: 'وتلې',
+      noEntriesThisMonth: 'په دې میاشت کې هیڅ لیکه نشته. پورته تڼۍ وکاروئ.',
+      transferTag: 'انتقال',
+      transferArrow: (from, to) => `${from} → ${to}`,
+      entryTitleIn: (amountStr) => `پیسې راغلې Rs. ${amountStr}`,
+      entryTitleOut: (amountStr) => `پیسې ووتلې Rs. ${amountStr}`,
+      entryTitleTransfer: (amountStr) => `انتقال Rs. ${amountStr}`,
+      editEntryTitleIn: 'راغلې پیسې بدلې کړئ',
+      editEntryTitleOut: 'وتلې پیسې بدلې کړئ',
+      editEntryTitleTransfer: 'انتقال بدل کړئ',
+      amountLabel: 'مقدار / پیسې',
+      categoryLabel: 'کټګوري',
+      accountLabel: 'اکاونټ',
+      fromAccountLabel: 'له اکاونټ څخه',
+      toAccountLabel: 'اکاونټ ته',
+      dateLabel: 'نېټه',
+      noteLabel: 'یادښت (اختیاري)',
+      notePlaceholder: 'لنډ یادښت ولیکئ...',
+      saveEntryBtn: 'خوندي کول',
+      updateEntryBtn: 'تازه کول',
+      deleteEntryBtn: 'لیکه لیرې کړئ',
+      deleteEntryTitle: 'لیکه لیرې شي؟',
+      deleteEntryBody: 'آیا ډاډه یاست چې دا د بټوې لیکه لیرې کړئ؟',
+      amountRequired: 'مهرباني وکړئ له صفر زیاتې پیسې ولیکئ.',
+      categoryRequired: 'مهرباني وکړئ کټګوري وټاکئ.',
+      accountRequired: 'مهرباني وکړئ اکاونټ وټاکئ.',
+      accountsMustDiffer: 'دواړه اکاونټونه باید جلا وي.',
+      needTwoAccountsForTransfer: 'د انتقال لپاره لږ تر لږه ۲ اکاونټونه زیات کړئ.',
+      entrySaved: 'د بټوې لیکه خوندي شوه',
+      entryUpdated: 'د بټوې لیکه بدله شوه',
+      entryDeleted: 'د بټوې لیکه لیرې شوه',
+      prevMonthAria: 'تېره میاشت',
+      nextMonthAria: 'راتلونکې میاشت',
+      saveFailed: 'خوندي نه شو. مهرباني وکړئ بیا هڅه وکړئ.',
+      systemBadge: 'سیسټم',
+      businessBadge: 'کاروبار',
+      linkedEditHint: 'دا د پیرودونکي یا سوداګر له کھاتې بدل کړئ',
+      sourceFilterAll: 'ټول',
+      sourceFilterPersonal: 'شخصي',
+      sourceFilterBusiness: 'کاروبار',
+      businessLinkTitle: 'د کاروبار پیسو تړاو',
+      linkBusinessToggle: 'د کاروبار پیسې له بټوې سره ونښلوئ',
+      linkBusinessOffNote: 'بند دی — نوی پلور او تادیات بټوې ته نه ځي',
+      defaultBusinessAccountLabel: 'د کاروبار پیسو اصلي اکاونټ',
+      addShopAccountBtn: '+ نوی اکاونټ',
+      shopCashPlaceholder: 'مثلاً: د دوکان نغد',
+      walletAccountRowLabel: 'د بټوې اکاونټ',
+      doNotAddToWallet: 'بټوې ته یې مه زیاتوئ',
+      defaultCategories: {
+        wcat_in_salary: 'معاش',
+        wcat_in_gift: 'ډالۍ',
+        wcat_in_prize: 'انعام',
+        wcat_in_business_withdrawal: 'له کاروبار څخه ایستل',
+        wcat_in_other: 'نور',
+        wcat_sys_biz_collection: 'د کاروبار وصولي',
+        wcat_out_food: 'خوراک',
+        wcat_out_household: 'د کور لګښت',
+        wcat_out_bills: 'بلونه',
+        wcat_out_fuel: 'تیل / سفر',
+        wcat_out_education: 'زده کړه',
+        wcat_out_charity: 'خیرات / صدقه',
+        wcat_out_medical: 'درملنه',
+        wcat_out_other: 'نور',
+        wcat_sys_biz_payment: 'د کاروبار اخیستل / سوداګر ته تادیه',
       },
     },
   },

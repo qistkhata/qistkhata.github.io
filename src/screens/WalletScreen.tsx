@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -33,6 +33,10 @@ import type {
 } from '../types/models';
 import { formatDate, formatNumber, generateId } from '../utils/formatters';
 import { getLocalTodayISO, parseLocalDateParts } from '../utils/localDate';
+import {
+  resolveNativeReplaceChange,
+  resolveNativeReplaceKeyDown,
+} from '../utils/nativeNumericReplace';
 import {
   type WalletSourceFilter,
   accountHasWalletEntries,
@@ -147,6 +151,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   const [accOpening, setAccOpening] = useState('');
   const [accError, setAccError] = useState('');
   const [accBusy, setAccBusy] = useState(false);
+  const armedOpeningRef = useRef(false);
 
   // Confirm delete account
   const [deletingAccount, setDeletingAccount] = useState<WalletAccount | null>(null);
@@ -1043,11 +1048,43 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                   {tw.openingBalanceLabel}
                 </label>
                 <input
-                  type="number"
+                  type="text"
                   dir="ltr"
-                  inputMode="numeric"
+                  inputMode="decimal"
                   value={accOpening}
-                  onChange={(e) => setAccOpening(e.target.value)}
+                  onPointerDown={() => {
+                    armedOpeningRef.current = true;
+                  }}
+                  onFocus={() => {
+                    armedOpeningRef.current = true;
+                  }}
+                  onBlur={() => {
+                    armedOpeningRef.current = false;
+                  }}
+                  onKeyDown={(e) => {
+                    const res = resolveNativeReplaceKeyDown(
+                      e.key,
+                      armedOpeningRef.current,
+                      e.ctrlKey || e.metaKey || e.altKey
+                    );
+                    armedOpeningRef.current = res.nextArmed;
+                    if (res.handled && res.nextValue !== undefined) {
+                      e.preventDefault();
+                      setAccOpening(res.nextValue);
+                    }
+                  }}
+                  onChange={(e) => {
+                    const ne = e.nativeEvent as InputEvent;
+                    const res = resolveNativeReplaceChange(
+                      e.target.value,
+                      armedOpeningRef.current,
+                      ne.inputType,
+                      ne.data,
+                      true
+                    );
+                    armedOpeningRef.current = res.nextArmed;
+                    setAccOpening(res.nextValue);
+                  }}
                   placeholder="0"
                   className="w-full min-h-[46px] rounded-xl border border-[#CBD5E1] px-3.5 text-base font-num"
                 />

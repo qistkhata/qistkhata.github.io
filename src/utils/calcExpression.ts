@@ -316,3 +316,44 @@ export function appendCalcKey(prev: string, key: string): string {
 
   return prev;
 }
+
+export interface CalcKeyStepResult {
+  value: string;
+  replaceNext: boolean;
+}
+
+/**
+ * Applies a keypad key press with optional "replace on first key" semantics.
+ * When `replaceNext` is true (e.g. right after tapping/focusing a field):
+ * - Digits ('0'-'9', '00') replace the current value (`appendCalcKey('', key)`).
+ * - '.' replaces the current value with '0.' (`appendCalcKey('', '.')`).
+ * - Operators (+, -, ×, ÷) and '%' continue from the current value.
+ * - 'BACKSPACE' edits the current value (removes last character).
+ * - 'AC' clears to ''.
+ * In all those cases, `replaceNext` becomes `false` so subsequent keys edit normally.
+ */
+export function applyCalcKeyWithReplace(
+  prev: string,
+  key: string,
+  replaceNext: boolean
+): CalcKeyStepResult {
+  if (key === 'AC') {
+    return { value: '', replaceNext: false };
+  }
+  if (key === 'BACKSPACE') {
+    return { value: prev.slice(0, -1), replaceNext: false };
+  }
+
+  const op = normalizeOperatorChar(key);
+  if (op !== null || key === '%') {
+    return { value: appendCalcKey(prev, key), replaceNext: false };
+  }
+
+  if (key === '.' || key === '00' || (key >= '0' && key <= '9')) {
+    const base = replaceNext ? '' : prev;
+    return { value: appendCalcKey(base, key), replaceNext: false };
+  }
+
+  return { value: prev, replaceNext };
+}
+

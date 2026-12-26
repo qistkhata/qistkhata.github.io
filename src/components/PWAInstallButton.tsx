@@ -32,35 +32,48 @@ const IOSShareIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' 
 
 interface IllustratedInstallGuideProps {
   lang: Language;
-  defaultPlatform: 'ios' | 'android';
+  defaultPlatform: 'ios' | 'android' | 'inapp';
   isIOSNonSafari?: boolean;
+  isInAppBrowser?: boolean;
   isInstallable?: boolean;
   onNativeInstall?: () => Promise<boolean>;
 }
 
 /**
- * Compact illustrated guide showing iPhone/Safari (Share -> Add to Home Screen)
- * and Android/Chrome install instructions. Zero external images; pure lightweight SVG/UI.
+ * Compact illustrated guide showing Chrome (Android), iPhone/Safari,
+ * and WhatsApp/Facebook in-app browser install instructions. Zero external images.
  */
 export const IllustratedInstallGuide: React.FC<IllustratedInstallGuideProps> = ({
   lang,
   defaultPlatform,
   isIOSNonSafari = false,
+  isInAppBrowser = false,
   isInstallable = false,
   onNativeInstall,
 }) => {
   const t = getTranslations(lang);
   const tp = t.pwa;
-  const [tab, setTab] = useState<'ios' | 'android'>(defaultPlatform);
+  const [tab, setTab] = useState<'android' | 'ios' | 'inapp'>(defaultPlatform);
 
   return (
     <div className="space-y-3.5">
-      {/* Platform selector so users can inspect either iPhone or Android steps */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#E9EFEC]">
+      {/* Platform selector: Chrome (Android), iPhone Safari, WhatsApp / Facebook */}
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#E9EFEC]">
+        <button
+          type="button"
+          onClick={() => setTab('android')}
+          className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition leading-tight ${
+            tab === 'android'
+              ? 'bg-white text-[#0F1F1A] shadow-xs'
+              : 'text-[#4A5D56] hover:text-[#0F1F1A]'
+          }`}
+        >
+          {tp.androidGuideHeading}
+        </button>
         <button
           type="button"
           onClick={() => setTab('ios')}
-          className={`min-h-[38px] px-2.5 rounded-lg text-xs font-bold transition ${
+          className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition leading-tight ${
             tab === 'ios'
               ? 'bg-white text-[#0F1F1A] shadow-xs'
               : 'text-[#4A5D56] hover:text-[#0F1F1A]'
@@ -70,14 +83,14 @@ export const IllustratedInstallGuide: React.FC<IllustratedInstallGuideProps> = (
         </button>
         <button
           type="button"
-          onClick={() => setTab('android')}
-          className={`min-h-[38px] px-2.5 rounded-lg text-xs font-bold transition ${
-            tab === 'android'
+          onClick={() => setTab('inapp')}
+          className={`min-h-[38px] px-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition leading-tight ${
+            tab === 'inapp'
               ? 'bg-white text-[#0F1F1A] shadow-xs'
               : 'text-[#4A5D56] hover:text-[#0F1F1A]'
           }`}
         >
-          {tp.androidGuideHeading}
+          {tp.inAppBrowserHeading}
         </button>
       </div>
 
@@ -125,6 +138,23 @@ export const IllustratedInstallGuide: React.FC<IllustratedInstallGuideProps> = (
             </div>
           </div>
         </div>
+      ) : tab === 'inapp' ? (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3 text-xs font-semibold text-[#92400E] leading-relaxed">
+            {tp.inAppBrowserNote}
+          </div>
+          <div className="rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] p-3.5 space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--theme-primary)]">
+              <MoreVertical className="w-4 h-4 shrink-0" />
+              <span>{tp.inAppBrowserHeading}</span>
+            </div>
+            <ol className="space-y-2 text-xs sm:text-sm text-[#334155] leading-6 list-decimal list-inside">
+              {tp.inAppSteps.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
+          </div>
+        </div>
       ) : (
         <div className="space-y-3">
           {isInstallable && onNativeInstall && (
@@ -138,6 +168,18 @@ export const IllustratedInstallGuide: React.FC<IllustratedInstallGuideProps> = (
               <Download className="w-4 h-4 shrink-0" />
               <span>{tp.installFull}</span>
             </button>
+          )}
+
+          {isInAppBrowser && (
+            <div className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3 text-xs font-semibold text-[#92400E] leading-relaxed">
+              {tp.inAppBrowserNote}
+            </div>
+          )}
+
+          {!isInstallable && !isInAppBrowser && (
+            <div className="rounded-xl border border-[var(--theme-primary-border)] bg-[var(--theme-primary-soft)] p-3 text-xs font-semibold text-[var(--theme-primary-text)] leading-relaxed">
+              {tp.androidFallbackNote}
+            </div>
           )}
 
           <div className="rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] p-3.5 space-y-2.5">
@@ -169,9 +211,15 @@ export const PWAInstallGuideModal: React.FC<PWAInstallGuideModalProps> = ({
   onClose,
 }) => {
   const t = getTranslations(lang);
-  const { isIOS, isIOSNonSafari, isInstallable, install } = usePWAInstall();
+  const { isIOS, isIOSNonSafari, isInAppBrowser, isInstallable, install } = usePWAInstall();
 
   if (!open) return null;
+
+  const defaultTab: 'ios' | 'android' | 'inapp' = isInAppBrowser
+    ? 'inapp'
+    : isIOS
+      ? 'ios'
+      : 'android';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
@@ -197,8 +245,9 @@ export const PWAInstallGuideModal: React.FC<PWAInstallGuideModalProps> = ({
 
         <IllustratedInstallGuide
           lang={lang}
-          defaultPlatform={isIOS ? 'ios' : 'android'}
+          defaultPlatform={defaultTab}
           isIOSNonSafari={isIOSNonSafari}
+          isInAppBrowser={isInAppBrowser}
           isInstallable={isInstallable}
           onNativeInstall={async () => {
             const ok = await install();
@@ -229,9 +278,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   variant = 'compact',
 }) => {
   const t = getTranslations(lang);
-  const { isInstallable, isInstalled, isIOS, isIOSNonSafari, install } = usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    isIOS,
+    isAndroid,
+    isIOSNonSafari,
+    isInAppBrowser,
+    install,
+  } = usePWAInstall();
   const [showModal, setShowModal] = useState(false);
-  const [showInlineGuide, setShowInlineGuide] = useState(isIOS);
+  const [showInlineGuide, setShowInlineGuide] = useState(isIOS || isInAppBrowser);
 
   if (isInstalled) {
     if (variant === 'card') {
@@ -245,10 +302,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     return null;
   }
 
-  // On compact top bar: hide gracefully if browser has neither native install prompt nor iOS guide
-  if (variant === 'compact' && !isInstallable && !isIOS) {
+  // Hide compact topbar button only on desktop when browser has no native prompt.
+  // On Android/iPhone/in-app browsers, always show it so users can install or see short instructions.
+  if (variant === 'compact' && !isInstallable && !isIOS && !isAndroid && !isInAppBrowser) {
     return null;
   }
+
+  const defaultTab: 'ios' | 'android' | 'inapp' = isInAppBrowser
+    ? 'inapp'
+    : isIOS
+      ? 'ios'
+      : 'android';
 
   const handleClick = async () => {
     if (isInstallable) {
@@ -289,8 +353,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <div className="pt-1">
             <IllustratedInstallGuide
               lang={lang}
-              defaultPlatform={isIOS ? 'ios' : 'android'}
+              defaultPlatform={defaultTab}
               isIOSNonSafari={isIOSNonSafari}
+              isInAppBrowser={isInAppBrowser}
               isInstallable={isInstallable}
               onNativeInstall={install}
             />
@@ -308,12 +373,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         aria-label={t.pwa.installFull}
         className="min-h-[34px] min-w-[34px] flex items-center justify-center gap-1 rounded-lg bg-[var(--theme-primary)] px-2 py-1 text-xs font-semibold text-white hover:bg-[var(--theme-primary-dark)] transition whitespace-nowrap shrink-0"
       >
-        {isIOS ? (
+        {isIOS && !isInAppBrowser ? (
           <IOSShareIcon className="w-3.5 h-3.5 shrink-0" />
         ) : (
           <Download className="w-3.5 h-3.5 shrink-0" />
         )}
-        <span className="hidden min-[400px]:inline">{t.pwa.installShort}</span>
+        <span className="hidden min-[440px]:inline">{t.pwa.installShort}</span>
       </button>
 
       <PWAInstallGuideModal

@@ -345,7 +345,13 @@ function formatMessagePlans(
           : p.label || t.ledger.savedPlanLabel;
 
     const monthlyLabel =
-      lang === 'ur' ? 'ماہانہ' : lang === 'roman' ? 'Mahana' : 'Monthly';
+      lang === 'ur'
+        ? 'ماہانہ'
+        : lang === 'ps'
+          ? 'میاشتنۍ'
+          : lang === 'roman'
+            ? 'Mahana'
+            : 'Monthly';
     planLines.push(`• ${title}`);
     planLines.push(
       `${t.ledger.planRemainingLabel} ${formatPKR(p.remainingAmount)} | ${monthlyLabel} ${formatPKR(p.monthlyAmount)} | ${t.ledger.planMonthsLeft(p.monthsLeft)}`
@@ -398,6 +404,8 @@ function formatMessagePlans(
     const formattedDate = formatDate(futureDate, lang);
     if (lang === 'ur') {
       nextPaymentLine = `اگلی ادائیگی: ${formattedAmount} (${formattedDate})`;
+    } else if (lang === 'ps') {
+      nextPaymentLine = `راتلونکې تادیه: ${formattedAmount} (${formattedDate})`;
     } else if (lang === 'roman') {
       nextPaymentLine = `Agli adaigi: ${formattedAmount} (${formattedDate})`;
     } else {

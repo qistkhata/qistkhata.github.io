@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -26,7 +26,7 @@ import type {
   SupplierEntryType,
 } from '../types/models';
 import {
-  appendCalcKey,
+  applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
@@ -101,6 +101,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
   const [editDate, setEditDate] = useState('');
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const editReplaceNextRef = useRef(true);
 
   const latestEntry = summary.entriesDesc[0];
   const lastEntryLine = latestEntry
@@ -173,6 +174,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
   };
 
   const openEditEntryModal = (entry: SupplierEntry) => {
+    editReplaceNextRef.current = true;
     setEditingEntry(entry);
     setEditAmountStr(String(normalizeDecimal(entry.amount)));
     setEditNote(entry.note || '');
@@ -184,6 +186,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
     if (editError) setEditError('');
     if (key === 'M+' || key === 'M-') return;
     if (key === '=' || key === 'ENTER') {
+      editReplaceNextRef.current = true;
       setEditAmountStr((prev) => {
         if (!prev) return prev;
         const res = evaluateCalcExpression(prev);
@@ -192,15 +195,9 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
       });
       return;
     }
-    if (key === 'AC') {
-      setEditAmountStr('');
-      return;
-    }
-    if (key === 'BACKSPACE') {
-      setEditAmountStr((prev) => prev.slice(0, -1));
-      return;
-    }
-    setEditAmountStr((prev) => appendCalcKey(prev, key));
+    const replaceNow = editReplaceNextRef.current;
+    editReplaceNextRef.current = false;
+    setEditAmountStr((prev) => applyCalcKeyWithReplace(prev, key, replaceNow).value);
   };
 
   const handleSaveEditEntry = async (e: React.FormEvent) => {
@@ -558,8 +555,13 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
                 active={true}
                 decimal
                 placeholder="0"
-                onFocusField={() => {}}
-                onClearField={() => setEditAmountStr('')}
+                onFocusField={() => {
+                  editReplaceNextRef.current = true;
+                }}
+                onClearField={() => {
+                  editReplaceNextRef.current = false;
+                  setEditAmountStr('');
+                }}
                 clearAriaLabel={t.gaveSheet.clearAmountAria}
               />
 
@@ -627,7 +629,10 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={editAmountStr}
               onKeyPress={handleEditKeypadPress}
-              onRecallMemory={(valStr) => setEditAmountStr(valStr)}
+              onRecallMemory={(valStr) => {
+                editReplaceNextRef.current = true;
+                setEditAmountStr(valStr);
+              }}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </form>

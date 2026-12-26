@@ -5,6 +5,7 @@
     "": {
       "name": "react-example",
       "dependencies": {
+        "@fontsource/noto-naskh-arabic": "^6.0.0",
         "@fontsource/noto-nastaliq-urdu": "^5.3.1",
         "@google/genai": "^2.4.0",
         "@tailwindcss/vite": "^4.3.3",
@@ -268,6 +269,8 @@
     "@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.27.7", "", { "os": "win32", "cpu": "ia32" }, "sha512-SmwKXe6VHIyZYbBLJrhOoCJRB/Z1tckzmgTLfFYOfpMAx63BJEaL9ExI8x7v0oAO3Zh6D/Oi1gVxEYr5oUCFhw=="],
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.27.7", "", { "os": "win32", "cpu": "x64" }, "sha512-56hiAJPhwQ1R4i+21FVF7V8kSD5zZTdHcVuRFMW0hn753vVfQN8xlx4uOPT4xoGH0Z/oVATuR82AiqSTDIpaHg=="],
+
+    "@fontsource/noto-naskh-arabic": ["@fontsource/noto-naskh-arabic@6.0.0", "", {}, "sha512-2KMf6qgleNLbdwV29Q40fe5X1kT3aSgQHoHfdYgwZ+ET5BSCVXQa7AhUvavterOETX22twZ/sOYYASC4GBrmKw=="],
 
     "@fontsource/noto-nastaliq-urdu": ["@fontsource/noto-nastaliq-urdu@5.3.1", "", {}, "sha512-Ie9n3oPY2oJSjX7+P00pjwErOjgLClWDve/5caTf1vU8OC7cf31b68TXEWO29sSZeu93r0yUIqylqkOlitOsxg=="],
 

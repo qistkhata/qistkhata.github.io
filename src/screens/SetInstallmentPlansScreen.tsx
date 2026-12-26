@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +10,10 @@ import { getLanguageDir } from '../i18n/translations';
 import type { Customer, Language, LedgerEntry } from '../types/models';
 import { computeCustomerLedger, formatPKR } from '../utils/formatters';
 import { useLocalTodayISO } from '../utils/localDate';
+import {
+  resolveNativeReplaceChange,
+  resolveNativeReplaceKeyDown,
+} from '../utils/nativeNumericReplace';
 
 interface SetInstallmentPlansScreenProps {
   lang: Language;
@@ -102,6 +106,26 @@ const LABELS: Record<
     closeAria: 'Close',
     planSavedTag: 'Plan saved',
   },
+  ps: {
+    title: 'د قسطونو پلانونه وټاکئ',
+    subtitle: 'یوازې هغه پیرودونکي ښودل کېږي چې باقي یې تر صفر زیات وي. خوندي شوی پلان د حساب له برابرولو سره نه بدلېږي.',
+    empty: 'په دې کاروبار کې د باقي لرونکی کوم پیرودونکی نشته.',
+    balanceLabel: 'باقي',
+    monthlyLabel: 'میاشتنۍ قسط',
+    nextDueLabel: 'د راتلونکې قسط نېټه',
+    saveBtn: 'خوندي کول',
+    savedBadge: 'خوندي شو',
+    saving: 'خوندي کېږي...',
+    invalidHint: 'سمه میاشتنۍ اندازه او نېټه ولیکئ.',
+    previewLine: (months, regular, last, hasDiff) =>
+      months === 1
+        ? `1 قسط: وروستۍ ${last}`
+        : hasDiff
+          ? `${months} میاشتې پاتې · ${regular}/میاشت · وروستۍ قسط ${last}`
+          : `${months} میاشتې پاتې · ${regular}/میاشت`,
+    closeAria: 'بندول',
+    planSavedTag: 'پلان خوندي دی',
+  },
 };
 
 export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps> = ({
@@ -118,6 +142,7 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
   const [errorIds, setErrorIds] = useState<Record<string, string>>({});
+  const armedMonthlyIdRef = useRef<string | null>(null);
 
   const owingRows = useMemo(() => {
     return customers
@@ -246,15 +271,46 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
                         {ui.monthlyLabel}
                       </span>
                       <input
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        step={1}
+                        type="text"
+                        inputMode="decimal"
                         dir="ltr"
                         value={monthlyVal}
+                        onPointerDown={() => {
+                          armedMonthlyIdRef.current = customer.id;
+                        }}
+                        onFocus={() => {
+                          armedMonthlyIdRef.current = customer.id;
+                        }}
+                        onBlur={() => {
+                          if (armedMonthlyIdRef.current === customer.id) {
+                            armedMonthlyIdRef.current = null;
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          const res = resolveNativeReplaceKeyDown(
+                            e.key,
+                            armedMonthlyIdRef.current === customer.id,
+                            e.ctrlKey || e.metaKey || e.altKey
+                          );
+                          armedMonthlyIdRef.current = res.nextArmed ? customer.id : null;
+                          if (res.handled && res.nextValue !== undefined) {
+                            e.preventDefault();
+                            const nextVal = res.nextValue;
+                            setMonthlyInputs((prev) => ({ ...prev, [customer.id]: nextVal }));
+                            setSavedIds((prev) => ({ ...prev, [customer.id]: false }));
+                          }
+                        }}
                         onChange={(e) => {
-                          const v = e.target.value;
-                          setMonthlyInputs((prev) => ({ ...prev, [customer.id]: v }));
+                          const ne = e.nativeEvent as InputEvent;
+                          const res = resolveNativeReplaceChange(
+                            e.target.value,
+                            armedMonthlyIdRef.current === customer.id,
+                            ne.inputType,
+                            ne.data,
+                            false
+                          );
+                          armedMonthlyIdRef.current = res.nextArmed ? customer.id : null;
+                          setMonthlyInputs((prev) => ({ ...prev, [customer.id]: res.nextValue }));
                           setSavedIds((prev) => ({ ...prev, [customer.id]: false }));
                         }}
                         className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-sm font-num font-bold text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"

@@ -429,11 +429,13 @@ export async function printCanvasToThermalPrinter(
 
 const SIMPLE_UI_FONT =
   "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif";
+const NASKH_UI_FONT = `'Noto Naskh Arabic', ${SIMPLE_UI_FONT}`;
 const NASTALIQ_UI_FONT = `'Noto Nastaliq Urdu', ${SIMPLE_UI_FONT}`;
 const SYSTEM_NUM_FONT =
   "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
 
-function getThermalUiFont(): string {
+function getThermalUiFont(lang?: Language): string {
+  if (lang === 'ps') return NASKH_UI_FONT;
   if (typeof document !== 'undefined' && document.documentElement.dataset.urduFont === 'simple') {
     return SIMPLE_UI_FONT;
   }
@@ -475,13 +477,14 @@ export function renderThermalReceiptCanvas(
   const width = is58 ? 384 : 576;
   const padX = is58 ? 14 : 22;
   const innerWidth = width - padX * 2;
-  const uiFont = getThermalUiFont();
+  const uiFont = getThermalUiFont(params.lang);
   const t = getTranslations(params.lang);
   const tr = t.canvasReceipt;
   const tb = t.billModal;
   const isRtl = getLanguageDir(params.lang) === 'rtl';
   const nastaliq =
-    typeof document === 'undefined' || document.documentElement.dataset.urduFont !== 'simple';
+    params.lang !== 'ps' &&
+    (typeof document === 'undefined' || document.documentElement.dataset.urduFont !== 'simple');
 
   const startX = isRtl ? width - padX : padX;
   const endX = isRtl ? padX : width - padX;

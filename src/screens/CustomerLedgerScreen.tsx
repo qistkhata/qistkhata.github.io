@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,7 +21,7 @@ import { EntryDetailsModal } from '../components/EntryDetailsModal';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { Business, Customer, Language, LedgerEntry } from '../types/models';
 import {
-  appendCalcKey,
+  applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
@@ -117,6 +117,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   const [planDueDate, setPlanDueDate] = useState('');
   const [savingPlan, setSavingPlan] = useState(false);
 
+  const editReplaceNextRef = useRef(true);
+  const planReplaceNextRef = useRef(true);
+
   const summary = useMemo(
     () => computeCustomerLedger(customer, ledgerEntries, today),
     [customer, ledgerEntries, today]
@@ -164,10 +167,12 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
   const applyCalcKeyToSetter = (
     setter: React.Dispatch<React.SetStateAction<string>>,
-    key: DigiKeypadKey
+    key: DigiKeypadKey,
+    replaceRef: React.MutableRefObject<boolean>
   ) => {
     if (key === 'M+' || key === 'M-') return;
     if (key === '=' || key === 'ENTER') {
+      replaceRef.current = true;
       setter((prev) => {
         if (!prev) return prev;
         const res = evaluateCalcExpression(prev);
@@ -176,15 +181,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       });
       return;
     }
-    if (key === 'AC') {
-      setter('');
-      return;
-    }
-    if (key === 'BACKSPACE') {
-      setter((prev) => prev.slice(0, -1));
-      return;
-    }
-    setter((prev) => appendCalcKey(prev, key));
+    const replaceNow = replaceRef.current;
+    replaceRef.current = false;
+    setter((prev) => applyCalcKeyWithReplace(prev, key, replaceNow).value);
   };
 
   const getPlanTitle = (plan: ActiveInstallmentPlan): string => {
@@ -202,6 +201,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       : undefined;
 
   const populatePlanFields = (plan: ActiveInstallmentPlan | undefined) => {
+    planReplaceNextRef.current = true;
     if (plan) {
       setSelectedPlanId(plan.id);
       setPlanMonthlyStr(
@@ -376,6 +376,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   };
 
   const openEditEntry = (entry: ComputedLedgerEntry) => {
+    editReplaceNextRef.current = true;
     setEditingEntry(entry);
     setEditAmountStr(String(normalizeDecimal(entry.amount)));
     setEditNote(entry.note || '');
@@ -1138,8 +1139,13 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                     rawValue={planMonthlyStr}
                     active={true}
                     placeholder="500"
-                    onFocusField={() => {}}
-                    onClearField={() => setPlanMonthlyStr('')}
+                    onFocusField={() => {
+                      planReplaceNextRef.current = true;
+                    }}
+                    onClearField={() => {
+                      planReplaceNextRef.current = false;
+                      setPlanMonthlyStr('');
+                    }}
                     clearAriaLabel={t.gaveSheet.clearAmountAria}
                   />
                 )}
@@ -1194,8 +1200,13 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                   hideKeypadLabel={t.calculator.hideKeypadBtn}
                   showKeypadLabel={t.calculator.showKeypadBtn}
                   activeRawValue={planMonthlyStr}
-                  onKeyPress={(k) => applyCalcKeyToSetter(setPlanMonthlyStr, k)}
-                  onRecallMemory={(valStr) => setPlanMonthlyStr(valStr)}
+                  onKeyPress={(k) =>
+                    applyCalcKeyToSetter(setPlanMonthlyStr, k, planReplaceNextRef)
+                  }
+                  onRecallMemory={(valStr) => {
+                    planReplaceNextRef.current = true;
+                    setPlanMonthlyStr(valStr);
+                  }}
                   backspaceAriaLabel={t.pin.backspaceLabel}
                 />
               )}
@@ -1234,8 +1245,13 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                   active={true}
                   decimal
                   placeholder="0"
-                  onFocusField={() => {}}
-                  onClearField={() => setEditAmountStr('')}
+                  onFocusField={() => {
+                    editReplaceNextRef.current = true;
+                  }}
+                  onClearField={() => {
+                    editReplaceNextRef.current = false;
+                    setEditAmountStr('');
+                  }}
                   clearAriaLabel={t.gaveSheet.clearAmountAria}
                 />
 
@@ -1306,9 +1322,12 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                 activeRawValue={editAmountStr}
                 onKeyPress={(k) => {
                   if (editError) setEditError('');
-                  applyCalcKeyToSetter(setEditAmountStr, k);
+                  applyCalcKeyToSetter(setEditAmountStr, k, editReplaceNextRef);
                 }}
-                onRecallMemory={(valStr) => setEditAmountStr(valStr)}
+                onRecallMemory={(valStr) => {
+                  editReplaceNextRef.current = true;
+                  setEditAmountStr(valStr);
+                }}
                 backspaceAriaLabel={t.pin.backspaceLabel}
               />
             </form>

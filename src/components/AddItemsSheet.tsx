@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { EntryItem, Language } from '../types/models';
 import {
-  appendCalcKey,
+  applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
   hasCalcOperator,
@@ -56,6 +56,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   const fieldElRefs = useRef<Record<string, HTMLElement | null>>({});
   const nameBlurTimerRef = useRef<number | null>(null);
   const wasOpenRef = useRef(false);
+  const replaceNextRef = useRef(true);
 
   const [rows, setRows] = useState<DraftItemRow[]>([]);
   const [activeTarget, setActiveTarget] = useState<{
@@ -116,10 +117,12 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       });
       setRows(seeded);
       setActiveTarget(null);
+      replaceNextRef.current = true;
     } else {
       const first = makeEmptyRow();
       setRows([first]);
       setActiveTarget(null);
+      replaceNextRef.current = true;
     }
   }, [open, initialItems]);
 
@@ -232,13 +235,13 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     if (key === 'M+' || key === 'M-') return;
     const rawKey = activeTarget.field === 'qty' ? 'qtyRaw' : 'priceRaw';
 
-    if (key === 'AC') {
-      updateRowRaw(activeTarget.rowId, rawKey, () => '');
-      return;
-    }
-
-    if (key === 'BACKSPACE') {
-      updateRowRaw(activeTarget.rowId, rawKey, (prev) => prev.slice(0, -1));
+    if (key === 'AC' || key === 'BACKSPACE') {
+      replaceNextRef.current = false;
+      updateRowRaw(
+        activeTarget.rowId,
+        rawKey,
+        (prev) => applyCalcKeyWithReplace(prev, key, false).value
+      );
       return;
     }
 
@@ -250,6 +253,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           const formatted = formatEvaluatedFieldValue(res.value, 'decimal');
           updateRowRaw(activeTarget.rowId, rawKey, () => formatted);
         }
+        replaceNextRef.current = true;
         return;
       }
 
@@ -257,17 +261,26 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
         // Move to next numeric box (qty -> price -> next row qty -> close keypad)
         const idx = rows.findIndex((r) => r.id === activeTarget.rowId);
         if (activeTarget.field === 'qty') {
+          replaceNextRef.current = true;
           setActiveTarget({ rowId: activeTarget.rowId, field: 'price' });
         } else if (idx >= 0 && idx < rows.length - 1) {
+          replaceNextRef.current = true;
           setActiveTarget({ rowId: rows[idx + 1].id, field: 'qty' });
         } else {
+          replaceNextRef.current = false;
           setActiveTarget(null);
         }
       }
       return;
     }
 
-    updateRowRaw(activeTarget.rowId, rawKey, (prev) => appendCalcKey(prev, key));
+    const replaceNow = replaceNextRef.current;
+    replaceNextRef.current = false;
+    updateRowRaw(
+      activeTarget.rowId,
+      rawKey,
+      (prev) => applyCalcKeyWithReplace(prev, key, replaceNow).value
+    );
   };
 
   const focusNumericCell = (rowId: string, field: 'qty' | 'price') => {
@@ -280,6 +293,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
+    replaceNextRef.current = true;
     setActiveTarget({ rowId, field });
   };
 
@@ -484,7 +498,12 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                     active={activeTarget?.rowId === row.id && activeTarget.field === 'qty'}
                     placeholder="1"
                     onFocusField={() => focusNumericCell(row.id, 'qty')}
-                    onClearField={() => updateRowRaw(row.id, 'qtyRaw', () => '')}
+                    onClearField={() => {
+                      if (activeTarget?.rowId === row.id && activeTarget.field === 'qty') {
+                        replaceNextRef.current = false;
+                      }
+                      updateRowRaw(row.id, 'qtyRaw', () => '');
+                    }}
                     clearAriaLabel={t.gaveSheet.clearAmountAria}
                   />
                 </div>
@@ -505,7 +524,12 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                     active={activeTarget?.rowId === row.id && activeTarget.field === 'price'}
                     placeholder="0"
                     onFocusField={() => focusNumericCell(row.id, 'price')}
-                    onClearField={() => updateRowRaw(row.id, 'priceRaw', () => '')}
+                    onClearField={() => {
+                      if (activeTarget?.rowId === row.id && activeTarget.field === 'price') {
+                        replaceNextRef.current = false;
+                      }
+                      updateRowRaw(row.id, 'priceRaw', () => '');
+                    }}
                     clearAriaLabel={t.gaveSheet.clearAmountAria}
                   />
                 </div>
@@ -561,6 +585,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           onKeyPress={handleKeypadPress}
           onRecallMemory={(valStr) => {
             const rawKey = activeTarget.field === 'qty' ? 'qtyRaw' : 'priceRaw';
+            replaceNextRef.current = true;
             updateRowRaw(activeTarget.rowId, rawKey, () => valStr);
           }}
           enableKeyboard={open && activeTarget !== null}

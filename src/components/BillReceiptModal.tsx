@@ -202,7 +202,7 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
     setFeedback('');
     setPrinterError('');
     if (supportsPrint()) {
-      await ensureUrduFontsLoaded();
+      await ensureUrduFontsLoaded(receiptLang);
       applyDynamicPrintPageStyle(paperSize);
       document.body.classList.add('printing-receipt');
       const cleanup = () => {
@@ -257,7 +257,7 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
     setPrinterError('');
     setIsThermalPrinting(true);
     try {
-      await ensureUrduFontsLoaded();
+      await ensureUrduFontsLoaded(receiptLang);
       const targetPaper: '80mm' | '58mm' = paperSize === '58mm' ? '58mm' : '80mm';
       const canvas = renderThermalReceiptCanvas({ ...bill, lang: receiptLang }, targetPaper);
       const outcome = await printCanvasToThermalPrinter(canvas);
@@ -348,13 +348,19 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
 
               <div className="space-y-1.5">
                 <p className="text-xs font-semibold text-[#4A5D56]">{tb.receiptLangLabel}</p>
-                <div className="grid grid-cols-3 gap-2" dir="ltr">
+                <div className="grid grid-cols-4 gap-1.5" dir="ltr">
                   {LANGUAGE_OPTIONS.map((opt) => (
                     <button
                       key={opt.code}
                       type="button"
                       onClick={() => setReceiptLang(opt.code)}
-                      className={`min-h-[36px] rounded-xl border text-xs font-bold transition whitespace-nowrap ${
+                      lang={opt.code === 'ps' ? 'ps' : opt.code === 'ur' ? 'ur' : 'en'}
+                      style={
+                        opt.code === 'ps'
+                          ? { fontFamily: "'Noto Naskh Arabic', system-ui, sans-serif" }
+                          : undefined
+                      }
+                      className={`min-h-[36px] px-1 rounded-xl border text-[11px] sm:text-xs font-bold transition whitespace-nowrap ${
                         receiptLang === opt.code
                           ? 'bg-[#0F1F1A] text-white border-[#0F1F1A]'
                           : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#F7F9F8]'
@@ -371,6 +377,12 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
             <div className="rounded-2xl bg-[#EEF2F0] p-2.5 sm:p-3 border border-[#DDE5E1]">
               <div
                 dir={receiptDir}
+                lang={receiptLang === 'ps' ? 'ps' : receiptLang === 'ur' ? 'ur' : 'en'}
+                style={
+                  receiptLang === 'ps'
+                    ? { fontFamily: "'Noto Naskh Arabic', system-ui, sans-serif" }
+                    : undefined
+                }
                 className={`mx-auto bg-white text-[#0F1F1A] transition-all ${
                   paperSize === '58mm'
                     ? 'max-w-[235px] border border-dashed border-[#64748B] px-3 py-3 text-[11px] shadow-sm'

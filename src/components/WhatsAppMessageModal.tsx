@@ -82,7 +82,7 @@ export const WhatsAppMessageModal: React.FC<WhatsAppMessageModalProps> = ({
           <label className="block text-xs font-semibold text-[#4A5D56]">
             {t.whatsappModal.messageLangLabel}
           </label>
-          <div className="grid grid-cols-3 gap-2" dir="ltr">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir="ltr">
             {LANGUAGE_OPTIONS.map((opt) => {
               const active = messageLang === opt.code;
               return (
@@ -90,6 +90,12 @@ export const WhatsAppMessageModal: React.FC<WhatsAppMessageModalProps> = ({
                   key={opt.code}
                   type="button"
                   onClick={() => handleChangeMsgLang(opt.code)}
+                  lang={opt.code === 'ps' ? 'ps' : opt.code === 'ur' ? 'ur' : 'en'}
+                  style={
+                    opt.code === 'ps'
+                      ? { fontFamily: "'Noto Naskh Arabic', system-ui, sans-serif" }
+                      : undefined
+                  }
                   className={`min-h-[42px] px-2 rounded-xl border text-xs font-bold transition whitespace-nowrap ${
                     active
                       ? 'bg-[var(--theme-primary)] text-white border-[var(--theme-primary)]'
@@ -110,6 +116,12 @@ export const WhatsAppMessageModal: React.FC<WhatsAppMessageModalProps> = ({
           <textarea
             rows={6}
             dir={getLanguageDir(messageLang)}
+            lang={messageLang === 'ps' ? 'ps' : messageLang === 'ur' ? 'ur' : 'en'}
+            style={
+              messageLang === 'ps'
+                ? { fontFamily: "'Noto Naskh Arabic', system-ui, sans-serif" }
+                : undefined
+            }
             value={messageText}
             onChange={(e) => setMessageText(e.target.value)}
             className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-base text-[#0F1F1A] leading-relaxed focus:outline-none focus:border-[var(--theme-primary)]"

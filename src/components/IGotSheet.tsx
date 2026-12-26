@@ -29,7 +29,7 @@ import type {
   WalletAccount,
 } from '../types/models';
 import {
-  appendCalcKey,
+  applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
@@ -132,6 +132,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const amountFieldRef = useRef<HTMLDivElement | null>(null);
   const lastSessionKeyRef = useRef<string | null>(null);
+  const replaceNextRef = useRef(true);
 
   useVisualViewportFit(open, sheetRef);
 
@@ -148,6 +149,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
         ? Math.min(currentBalance, customer.monthlyInstallment)
         : 0;
     setAmountRaw(defaultAmt > 0 ? String(Math.round(defaultAmt)) : '');
+    replaceNextRef.current = true;
     setKeypadOpen(true);
     setItems([]);
     setItemsSheetOpen(false);
@@ -216,17 +218,12 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
       if (key === 'M+' || key === 'M-') return;
       if (key === '=' || key === 'ENTER') {
         evaluateInPlace();
+        replaceNextRef.current = true;
         return;
       }
-      if (key === 'AC') {
-        setAmountRaw('');
-        return;
-      }
-      if (key === 'BACKSPACE') {
-        setAmountRaw((prev) => prev.slice(0, -1));
-        return;
-      }
-      setAmountRaw((prev) => appendCalcKey(prev, key));
+      const replaceNow = replaceNextRef.current;
+      replaceNextRef.current = false;
+      setAmountRaw((prev) => applyCalcKeyWithReplace(prev, key, replaceNow).value);
     },
     [error, evaluateInPlace]
   );
@@ -408,10 +405,12 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
               active={!noteFocused && !showDatePicker}
               placeholder="0"
               onFocusField={() => {
+                replaceNextRef.current = true;
                 if (isCompactDevice) showKeypad();
               }}
               onClearField={() => {
                 setAmountRaw('');
+                replaceNextRef.current = false;
                 if (isCompactDevice) showKeypad();
               }}
               clearAriaLabel={t.gaveSheet.clearAmountAria}
@@ -424,7 +423,10 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
               {monthlyPlan > 0 && monthlyPlan < currentBalance && (
                 <button
                   type="button"
-                  onClick={() => setAmountRaw(String(Math.round(monthlyPlan)))}
+                  onClick={() => {
+                    setAmountRaw(String(Math.round(monthlyPlan)));
+                    replaceNextRef.current = true;
+                  }}
                   className="min-h-[34px] px-3 rounded-full bg-[#ECFDF5] border border-[#86EFAC] text-xs font-bold text-[#15803D]"
                 >
                   {tg.quickMonthlyBtn(formatPKR(monthlyPlan))}
@@ -432,7 +434,10 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
               )}
               <button
                 type="button"
-                onClick={() => setAmountRaw(String(Math.round(Math.max(0, currentBalance))))}
+                onClick={() => {
+                  setAmountRaw(String(Math.round(Math.max(0, currentBalance))));
+                  replaceNextRef.current = true;
+                }}
                 className="min-h-[34px] px-3 rounded-full bg-white border border-[#CBD5E1] text-xs font-bold text-[#0F1F1A]"
               >
                 {tg.quickFullBtn(formatPKR(Math.max(0, currentBalance)))}
@@ -652,7 +657,10 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
-              onRecallMemory={(valStr) => setAmountRaw(valStr)}
+              onRecallMemory={(valStr) => {
+                replaceNextRef.current = true;
+                setAmountRaw(valStr);
+              }}
               enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
@@ -681,7 +689,10 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
               showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
-              onRecallMemory={(valStr) => setAmountRaw(valStr)}
+              onRecallMemory={(valStr) => {
+                replaceNextRef.current = true;
+                setAmountRaw(valStr);
+              }}
               enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
@@ -713,6 +724,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
             const sum = normalizeDecimal(nextItems.reduce((acc, it) => acc + it.total, 0));
             if (sum > 0) {
               setAmountRaw(String(sum));
+              replaceNextRef.current = true;
             }
           }
           setItemsSheetOpen(false);
@@ -728,6 +740,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
         itemsTotal={itemsTotal}
         onUseItemsTotal={() => {
           setAmountRaw(String(itemsTotal));
+          replaceNextRef.current = true;
           setMismatchModalOpen(false);
         }}
         onSaveAnyway={() => {

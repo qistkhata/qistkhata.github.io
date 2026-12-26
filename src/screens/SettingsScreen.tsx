@@ -840,7 +840,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <span>
                   {lang === 'ur'
                     ? 'DigiKhata PDF سے درآمد (صرف پیش نظارہ)'
-                    : 'Import from DigiKhata PDF (preview only)'}
+                    : lang === 'ps'
+                      ? 'د DigiKhata PDF څخه راوړل (یوازې کتنه)'
+                      : lang === 'roman'
+                        ? 'DigiKhata PDF se import (sirf preview)'
+                        : 'Import from DigiKhata PDF (preview only)'}
                 </span>
               </button>
 
@@ -853,7 +857,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <span>
                   {lang === 'ur'
                     ? 'قسط کے منصوبے مقرر کریں'
-                    : 'Set installment plans'}
+                    : lang === 'ps'
+                      ? 'د قسطونو پلانونه وټاکئ'
+                      : lang === 'roman'
+                        ? 'Qist ke plan muqarrar karein'
+                        : 'Set installment plans'}
                 </span>
               </button>
             </section>

@@ -11,6 +11,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/noto-naskh-arabic": "^6.0.0",
     "@fontsource/noto-nastaliq-urdu": "^5.3.1",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",

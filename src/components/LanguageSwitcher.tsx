@@ -15,7 +15,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
 }) => {
   if (variant === 'full') {
     return (
-      <div className="grid grid-cols-3 gap-2" dir="ltr">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir="ltr">
         {LANGUAGE_OPTIONS.map((opt) => {
           const active = value === opt.code;
           return (
@@ -24,11 +24,17 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
               type="button"
               onClick={() => onChange(opt.code)}
               aria-pressed={active}
+              lang={opt.code === 'ps' ? 'ps' : opt.code === 'ur' ? 'ur' : 'en'}
               className={`min-h-[48px] px-2.5 rounded-xl border text-xs sm:text-sm font-bold transition whitespace-nowrap ${
                 active
                   ? 'bg-[var(--theme-primary)] text-white border-[var(--theme-primary)]'
                   : 'bg-white text-[var(--theme-text)] border-[#CBD5E1] hover:bg-[var(--theme-bg)]'
               }`}
+              style={
+                opt.code === 'ps'
+                  ? { fontFamily: "'Noto Naskh Arabic', system-ui, sans-serif" }
+                  : undefined
+              }
             >
               {opt.fullLabel}
             </button>
@@ -53,11 +59,17 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
             type="button"
             onClick={() => onChange(opt.code)}
             aria-pressed={active}
-            className={`min-h-[32px] px-1.5 min-[360px]:px-2 min-[400px]:px-2.5 rounded-md text-[11px] min-[360px]:text-xs font-bold transition whitespace-nowrap ${
+            lang={opt.code === 'ps' ? 'ps' : opt.code === 'ur' ? 'ur' : 'en'}
+            className={`min-h-[32px] px-1 min-[360px]:px-1.5 min-[420px]:px-2 rounded-md text-[10px] min-[360px]:text-[11px] min-[420px]:text-xs font-bold transition whitespace-nowrap ${
               active
                 ? 'bg-[var(--theme-primary)] text-white shadow-xs'
                 : 'text-[#334155] hover:text-[var(--theme-text)]'
             }`}
+            style={
+              opt.code === 'ps'
+                ? { fontFamily: "'Noto Naskh Arabic', system-ui, sans-serif" }
+                : undefined
+            }
           >
             {opt.shortLabel}
           </button>

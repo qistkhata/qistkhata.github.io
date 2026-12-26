@@ -30,7 +30,7 @@ import type {
   WalletAccount,
 } from '../types/models';
 import {
-  appendCalcKey,
+  applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
@@ -117,6 +117,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const amountFieldRef = useRef<HTMLDivElement | null>(null);
   const lastSessionKeyRef = useRef<string | null>(null);
+  const replaceNextRef = useRef(true);
 
   useVisualViewportFit(open, sheetRef);
 
@@ -129,6 +130,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     if (lastSessionKeyRef.current === sessionKey) return;
     lastSessionKeyRef.current = sessionKey;
     setAmountRaw('');
+    replaceNextRef.current = true;
     setKeypadOpen(true);
     setItems([]);
     setItemsSheetOpen(false);
@@ -196,17 +198,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       if (key === 'M+' || key === 'M-') return;
       if (key === '=' || key === 'ENTER') {
         evaluateInPlace();
+        replaceNextRef.current = true;
         return;
       }
-      if (key === 'AC') {
-        setAmountRaw('');
-        return;
-      }
-      if (key === 'BACKSPACE') {
-        setAmountRaw((prev) => prev.slice(0, -1));
-        return;
-      }
-      setAmountRaw((prev) => appendCalcKey(prev, key));
+      const replaceNow = replaceNextRef.current;
+      replaceNextRef.current = false;
+      setAmountRaw((prev) => applyCalcKeyWithReplace(prev, key, replaceNow).value);
     },
     [error, evaluateInPlace]
   );
@@ -323,10 +320,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               active={!noteFocused && !showDatePicker}
               placeholder="0"
               onFocusField={() => {
+                replaceNextRef.current = true;
                 if (isCompactDevice) showKeypad();
               }}
               onClearField={() => {
                 setAmountRaw('');
+                replaceNextRef.current = false;
                 if (isCompactDevice) showKeypad();
               }}
               clearAriaLabel={t.gaveSheet.clearAmountAria}
@@ -337,7 +336,10 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
           {!isPurchase && currentPayable > 0 && (
             <button
               type="button"
-              onClick={() => setAmountRaw(String(Math.round(currentPayable)))}
+              onClick={() => {
+                setAmountRaw(String(Math.round(currentPayable)));
+                replaceNextRef.current = true;
+              }}
               className="min-h-[34px] px-3 rounded-full border border-[#86EFAC] bg-[#ECFDF5] text-xs font-bold text-[#15803D]"
             >
               {ts.totalPayableHeaderLabel}:{' '}
@@ -593,7 +595,10 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
-              onRecallMemory={(valStr) => setAmountRaw(valStr)}
+              onRecallMemory={(valStr) => {
+                replaceNextRef.current = true;
+                setAmountRaw(valStr);
+              }}
               enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
@@ -622,7 +627,10 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
-              onRecallMemory={(valStr) => setAmountRaw(valStr)}
+              onRecallMemory={(valStr) => {
+                replaceNextRef.current = true;
+                setAmountRaw(valStr);
+              }}
               enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
@@ -658,6 +666,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
             const sum = normalizeDecimal(nextItems.reduce((acc, it) => acc + it.total, 0));
             if (sum > 0) {
               setAmountRaw(String(sum));
+              replaceNextRef.current = true;
             }
           }
           setItemsSheetOpen(false);
@@ -673,6 +682,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
         itemsTotal={itemsTotal}
         onUseItemsTotal={() => {
           setAmountRaw(String(itemsTotal));
+          replaceNextRef.current = true;
           setMismatchModalOpen(false);
         }}
         onSaveAnyway={() => {

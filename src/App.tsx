@@ -6,7 +6,6 @@ import {
   ChevronDown,
   FileSpreadsheet,
   Home,
-  RefreshCw,
   Settings,
   Truck,
   Users,
@@ -126,7 +125,14 @@ import {
   getTodayISO,
 } from './utils/formatters';
 import { dismissStartupSplash, hasStartupSplash } from './utils/splash';
-import { applySwUpdate, subscribeSwUpdate } from './utils/swUpdater';
+import { FullScreenUpdateOverlay } from './components/FullScreenUpdateOverlay';
+import {
+  type SwUpdateState,
+  applySwUpdate,
+  dismissSwUpdate,
+  isSwUpdateWaitingOrApplying,
+  subscribeSwUpdateState,
+} from './utils/swUpdater';
 import {
   type AutoSyncController,
   createAutoSyncController,
@@ -201,9 +207,56 @@ export default function App() {
   });
   const [unlocked, setUnlocked] = useState(false);
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
-  const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
+  const [swUpdateState, setSwUpdateState] = useState<SwUpdateState>({
+    status: 'idle',
+    dismissed: false,
+  });
+  const [isUserTyping, setIsUserTyping] = useState(false);
+  const [hasOpenDialog, setHasOpenDialog] = useState(false);
 
-  useEffect(() => subscribeSwUpdate(setSwUpdateAvailable), []);
+  useEffect(() => subscribeSwUpdateState(setSwUpdateState), []);
+
+  useEffect(() => {
+    const isEditable = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        el.isContentEditable
+      );
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      if (isEditable(e.target)) setIsUserTyping(true);
+    };
+    const onFocusOut = () => {
+      window.setTimeout(() => {
+        setIsUserTyping(isEditable(document.activeElement));
+      }, 0);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+    const checkDialogs = () => {
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      const otherDialogOpen = Array.from(dialogs).some(
+        (el) => el.getAttribute('data-update-overlay') !== 'true'
+      );
+      setHasOpenDialog(otherDialogOpen);
+    };
+    checkDialogs();
+    const observer = new MutationObserver(checkDialogs);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [previousTab, setPreviousTab] = useState<ActiveTab>('dashboard');
@@ -365,7 +418,7 @@ export default function App() {
   // Automatically sync HTML dir, lang, and Urdu font preference on every change
   useEffect(() => {
     document.documentElement.dir = dir;
-    document.documentElement.lang = lang === 'ur' ? 'ur' : 'en';
+    document.documentElement.lang = lang === 'ur' ? 'ur' : lang === 'ps' ? 'ps' : 'en';
     document.documentElement.dataset.urduFont = snapshot.settings.urduFont || 'nastaliq';
   }, [dir, lang, snapshot.settings.urduFont]);
 
@@ -695,7 +748,8 @@ export default function App() {
           Boolean(s.lastBackupAt) &&
           !manualSyncBusyRef.current &&
           !syncPasswordBlockedRef.current &&
-          !encryptedRestorePromptRef.current
+          !encryptedRestorePromptRef.current &&
+          !isSwUpdateWaitingOrApplying()
         );
       },
       runSync: async () => {
@@ -1740,31 +1794,37 @@ export default function App() {
           </div>
         )}
 
-        {/* PWA New Version Ready Banner (never auto-refreshes; hidden while a form or entry screen is open) */}
-        {swUpdateAvailable &&
-          !gaveTargetCustomerId &&
-          !gotTargetCustomerId &&
-          !supplierEntrySheet.open &&
-          !customerModal.open &&
-          !supplierModal.open &&
-          !businessFormModal.open &&
-          !isCalculatorView && (
-            <div className="no-print bg-[var(--theme-primary-soft)] border-b border-[var(--theme-primary-border)] px-4 py-2 text-xs font-semibold text-[var(--theme-primary-text)] flex flex-wrap items-center justify-center gap-2.5">
-              <div className="inline-flex items-center gap-1.5">
-                <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[var(--theme-primary)]" />
-                <span>{t.pwa.updateReadyText}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  void applySwUpdate();
-                }}
-                className="min-h-[30px] px-3 rounded-lg bg-[var(--theme-primary)] text-white text-xs font-bold hover:bg-[var(--theme-primary-dark)] transition"
-              >
-                {t.pwa.refreshBtn}
-              </button>
-            </div>
-          )}
+        {/* Full-screen PWA Update Prompt (replaces small banner; never opens/reloads while a form is open or user is typing) */}
+        {(swUpdateState.status === 'applying' ||
+          ((swUpdateState.status === 'ready' || swUpdateState.status === 'error') &&
+            !swUpdateState.dismissed &&
+            !isUserTyping &&
+            !hasOpenDialog &&
+            !billPreview &&
+            !gaveTargetCustomerId &&
+            !gotTargetCustomerId &&
+            !supplierEntrySheet.open &&
+            !customerModal.open &&
+            !supplierModal.open &&
+            !businessFormModal.open &&
+            !businessSwitcherOpen &&
+            !driveBackupsList &&
+            !selectedBackupToRestore &&
+            !encryptedRestorePrompt &&
+            !prunePrompt &&
+            !driveFallbackModal &&
+            !isCalculatorView)) && (
+          <FullScreenUpdateOverlay
+            lang={lang}
+            status={swUpdateState.status}
+            onUpdateNow={() => {
+              void applySwUpdate();
+            }}
+            onContinue={() => {
+              dismissSwUpdate();
+            }}
+          />
+        )}
 
         {/* Toast Notification */}
         {toast && (

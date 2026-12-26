@@ -54,6 +54,7 @@ function drawRoundedRect(
 
 const SIMPLE_UI_FONT =
   "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Arabic', 'Noto Naskh Arabic', Tahoma, Arial, sans-serif";
+const NASKH_UI_FONT = `'Noto Naskh Arabic', ${SIMPLE_UI_FONT}`;
 const NASTALIQ_UI_FONT = `'Noto Nastaliq Urdu', ${SIMPLE_UI_FONT}`;
 const SYSTEM_NUM_FONT =
   "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
@@ -63,21 +64,31 @@ function isNastaliqEnabled(): boolean {
   return document.documentElement.dataset.urduFont !== 'simple';
 }
 
-function getCanvasUiFont(): string {
+function getCanvasUiFont(lang?: Language): string {
+  if (lang === 'ps') return NASKH_UI_FONT;
   return isNastaliqEnabled() ? NASTALIQ_UI_FONT : SIMPLE_UI_FONT;
 }
 
 /**
- * Ensures locally bundled Noto Nastaliq Urdu font weights 400 & 700 are loaded
- * before drawing any receipt/statement canvas or triggering browser PDF print.
+ * Ensures locally bundled Urdu (Noto Nastaliq Urdu) or Pashto (Noto Naskh Arabic)
+ * font weights 400 & 700 are loaded before drawing any receipt/statement canvas
+ * or triggering browser PDF print.
  */
-export async function ensureUrduFontsLoaded(): Promise<void> {
+export async function ensureUrduFontsLoaded(lang?: Language): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
-  if (!isNastaliqEnabled()) {
-    await document.fonts.ready;
-    return;
-  }
   try {
+    if (lang === 'ps') {
+      await Promise.allSettled([
+        document.fonts.load('400 20px "Noto Naskh Arabic"', 'قسط کھاتہ ټ ډ ړ ږ ښ ځ څ ڼ ۍ ې'),
+        document.fonts.load('700 24px "Noto Naskh Arabic"', 'قسط کھاتہ ټ ډ ړ ږ ښ ځ څ ڼ ۍ ې'),
+      ]);
+      await document.fonts.ready;
+      return;
+    }
+    if (!isNastaliqEnabled()) {
+      await document.fonts.ready;
+      return;
+    }
     await Promise.allSettled([
       document.fonts.load('400 20px "Noto Nastaliq Urdu"', 'قسط کھاتہ'),
       document.fonts.load('700 24px "Noto Nastaliq Urdu"', 'قسط کھاتہ'),
@@ -95,13 +106,13 @@ export async function ensureUrduFontsLoaded(): Promise<void> {
 export async function generateBillReceiptImage(
   params: BillSummaryParams & { lang: Language; paperSize?: ReceiptPaperSize }
 ): Promise<{ blob: Blob; dataUrl: string }> {
-  await ensureUrduFontsLoaded();
+  await ensureUrduFontsLoaded(params.lang);
   if (params.paperSize === '80mm' || params.paperSize === '58mm') {
     const thermalCanvas = renderThermalReceiptCanvas(params, params.paperSize);
     const blob = await canvasToBlob(thermalCanvas);
     return { blob, dataUrl: thermalCanvas.toDataURL('image/png') };
   }
-  const SYSTEM_UI_FONT = getCanvasUiFont();
+  const SYSTEM_UI_FONT = getCanvasUiFont(params.lang);
   const t = getTranslations(params.lang);
   const tr = t.canvasReceipt;
   const isRtl = getLanguageDir(params.lang) === 'rtl';
@@ -480,8 +491,8 @@ export async function generateLedgerStatementImage(params: {
   entriesAsc: ComputedLedgerEntry[];
   totalBalance: number;
 }): Promise<{ blob: Blob; dataUrl: string }> {
-  await ensureUrduFontsLoaded();
-  const SYSTEM_UI_FONT = getCanvasUiFont();
+  await ensureUrduFontsLoaded(params.lang);
+  const SYSTEM_UI_FONT = getCanvasUiFont(params.lang);
   const t = getTranslations(params.lang);
   const tl = t.canvasLedger;
   const isRtl = getLanguageDir(params.lang) === 'rtl';
@@ -714,8 +725,8 @@ export async function generateCustomerListImage(params: {
   totalReceivable: number;
   rows: Array<{ name: string; phone: string; nextDueDate?: string; balance: number }>;
 }): Promise<{ blob: Blob; dataUrl: string }> {
-  await ensureUrduFontsLoaded();
-  const SYSTEM_UI_FONT = getCanvasUiFont();
+  await ensureUrduFontsLoaded(params.lang);
+  const SYSTEM_UI_FONT = getCanvasUiFont(params.lang);
   const t = getTranslations(params.lang);
   const tc = t.customers;
   const isRtl = getLanguageDir(params.lang) === 'rtl';
@@ -812,8 +823,8 @@ export async function generateSupplierStatementImage(params: {
   entriesAsc: ComputedSupplierEntry[];
   totalBalance: number;
 }): Promise<{ blob: Blob; dataUrl: string }> {
-  await ensureUrduFontsLoaded();
-  const SYSTEM_UI_FONT = getCanvasUiFont();
+  await ensureUrduFontsLoaded(params.lang);
+  const SYSTEM_UI_FONT = getCanvasUiFont(params.lang);
   const t = getTranslations(params.lang);
   const ts = t.suppliers;
   const isRtl = getLanguageDir(params.lang) === 'rtl';
@@ -1006,8 +1017,8 @@ export async function generateSupplierListImage(params: {
   totalPayable: number;
   rows: Array<{ name: string; phone: string; purchased: number; payable: number }>;
 }): Promise<{ blob: Blob; dataUrl: string }> {
-  await ensureUrduFontsLoaded();
-  const SYSTEM_UI_FONT = getCanvasUiFont();
+  await ensureUrduFontsLoaded(params.lang);
+  const SYSTEM_UI_FONT = getCanvasUiFont(params.lang);
   const t = getTranslations(params.lang);
   const ts = t.suppliers;
   const isRtl = getLanguageDir(params.lang) === 'rtl';
@@ -1107,8 +1118,8 @@ export async function generateScheduleImage(params: {
   monthlyInstallment: number;
   rows: InstallmentScheduleRow[];
 }): Promise<{ blob: Blob; dataUrl: string }> {
-  await ensureUrduFontsLoaded();
-  const SYSTEM_UI_FONT = getCanvasUiFont();
+  await ensureUrduFontsLoaded(params.lang);
+  const SYSTEM_UI_FONT = getCanvasUiFont(params.lang);
   const t = getTranslations(params.lang);
   const tc = t.calculator;
   const isRtl = getLanguageDir(params.lang) === 'rtl';
@@ -1236,8 +1247,8 @@ export async function generateMonthlySummaryImage(params: {
   selectedMonth: string;
   summary: FinancialSummary;
 }): Promise<{ blob: Blob; dataUrl: string }> {
-  await ensureUrduFontsLoaded();
-  const SYSTEM_UI_FONT = getCanvasUiFont();
+  await ensureUrduFontsLoaded(params.lang);
+  const SYSTEM_UI_FONT = getCanvasUiFont(params.lang);
   const t = getTranslations(params.lang);
   const tr = t.reports;
   const isRtl = getLanguageDir(params.lang) === 'rtl';

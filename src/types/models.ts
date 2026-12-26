@@ -1,4 +1,4 @@
-export type Language = 'ur' | 'roman' | 'en';
+export type Language = 'ur' | 'roman' | 'en' | 'ps';
 
 export type UrduFontStyle = 'nastaliq' | 'simple';
 

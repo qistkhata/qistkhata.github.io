@@ -28,7 +28,7 @@ import type {
   WalletAccount,
 } from '../types/models';
 import {
-  appendCalcKey,
+  applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
@@ -140,6 +140,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastSessionKeyRef = useRef<string | null>(null);
+  const replaceNextRef = useRef(true);
   const fieldRefs = useRef<Record<ActiveField, HTMLDivElement | null>>({
     amount: null,
     cost: null,
@@ -159,6 +160,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     lastSessionKeyRef.current = sessionKey;
     const todayStr = getTodayISO();
     setActiveField('amount');
+    replaceNextRef.current = true;
     setKeypadOpen(true);
     setAmountRaw('');
     setCostRaw('');
@@ -215,6 +217,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
   const focusNumericField = useCallback(
     (field: ActiveField) => {
+      replaceNextRef.current = true;
       setActiveField(field);
       if (isCompactDevice) {
         showKeypad();
@@ -307,11 +310,13 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
       if (key === '=') {
         evaluateFieldInPlace(activeField);
+        replaceNextRef.current = true;
         return;
       }
 
       if (key === 'ENTER') {
         evaluateFieldInPlace(activeField);
+        replaceNextRef.current = true;
         setActiveField((prev) => {
           const idx = fieldOrder.indexOf(prev);
           if (idx >= 0 && idx < fieldOrder.length - 1) {
@@ -323,16 +328,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       }
 
       const setter = getSetter(activeField);
-      if (key === 'AC') {
-        setter('');
-        return;
-      }
-      if (key === 'BACKSPACE') {
-        setter((prev) => prev.slice(0, -1));
-        return;
-      }
-
-      setter((prev) => appendCalcKey(prev, key));
+      const replaceNow = replaceNextRef.current;
+      replaceNextRef.current = false;
+      setter((prev) => applyCalcKeyWithReplace(prev, key, replaceNow).value);
     },
     [activeField, error, evaluateFieldInPlace, fieldOrder]
   );
@@ -351,6 +349,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
     if (finalAmount <= 0) {
       setError(tg.errAmountRequired);
+      replaceNextRef.current = true;
       setActiveField('amount');
       return;
     }
@@ -499,6 +498,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     // Installments mode
     if (finalAdvance > finalAmount) {
       setError(tg.errAdvanceTooHigh);
+      replaceNextRef.current = true;
       setActiveField('advance');
       return;
     }
@@ -507,6 +507,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     const remaining = Math.max(0, finalAmount - finalAdvance);
     if (remaining > 0 && finalMonthly <= 0) {
       setError(tg.errMonthlyRequired);
+      replaceNextRef.current = true;
       setActiveField('monthly');
       return;
     }
@@ -657,6 +658,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               onClearField={() => {
                 setAmountRaw('');
                 focusNumericField('amount');
+                replaceNextRef.current = false;
               }}
               clearAriaLabel={tg.clearAmountAria}
             />
@@ -784,6 +786,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                 setMode('cash');
                 setError('');
                 if (activeField === 'advance' || activeField === 'monthly') {
+                  replaceNextRef.current = true;
                   setActiveField('amount');
                 }
               }}
@@ -801,6 +804,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                 setMode('udhaar');
                 setError('');
                 if (activeField === 'advance' || activeField === 'monthly') {
+                  replaceNextRef.current = true;
                   setActiveField('amount');
                 }
               }}
@@ -849,6 +853,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                 setMoreDetailsOpen((prev) => {
                   const next = !prev;
                   if (!next && activeField === 'cost') {
+                    replaceNextRef.current = true;
                     setActiveField('amount');
                   }
                   return next;
@@ -889,6 +894,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                   onClearField={() => {
                     setCostRaw('');
                     focusNumericField('cost');
+                    replaceNextRef.current = false;
                   }}
                   clearAriaLabel={tg.clearAmountAria}
                   subText={
@@ -1007,6 +1013,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                     onClearField={() => {
                       setAdvanceRaw('');
                       focusNumericField('advance');
+                      replaceNextRef.current = false;
                     }}
                     clearAriaLabel={tg.clearAmountAria}
                   />
@@ -1028,6 +1035,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                     onClearField={() => {
                       setMonthlyRaw('');
                       focusNumericField('monthly');
+                      replaceNextRef.current = false;
                     }}
                     clearAriaLabel={tg.clearAmountAria}
                   />
@@ -1048,7 +1056,10 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               )}
 
               {/* Live Summary */}
-              {amount > 0 && (
+              {amount > 0 &&
+                (plan.remaining === 0 ||
+                  plan.months > 0 ||
+                  (currentBalance > 0 && plan.remaining > 0)) && (
                 <div className="rounded-xl bg-white border border-[#DDE5E1] px-3 py-2 space-y-1">
                   {plan.remaining === 0 ? (
                     <p className="text-xs font-bold text-[#0B6B4F]">
@@ -1197,7 +1208,10 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={activeRawValue}
               onKeyPress={handleKeypadPress}
-              onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
+              onRecallMemory={(valStr) => {
+                replaceNextRef.current = true;
+                getSetter(activeField)(valStr);
+              }}
               enableKeyboard={
                 !itemsSheetOpen &&
                 !mismatchModalOpen &&
@@ -1233,7 +1247,10 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               showDesktopToggle={false}
               activeRawValue={activeRawValue}
               onKeyPress={handleKeypadPress}
-              onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
+              onRecallMemory={(valStr) => {
+                replaceNextRef.current = true;
+                getSetter(activeField)(valStr);
+              }}
               enableKeyboard={
                 !itemsSheetOpen &&
                 !mismatchModalOpen &&
@@ -1272,6 +1289,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
             const sum = normalizeDecimal(nextItems.reduce((acc, it) => acc + it.total, 0));
             if (sum > 0) {
               setAmountRaw(String(sum));
+              replaceNextRef.current = true;
               setActiveField('amount');
             }
           }
@@ -1288,6 +1306,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         itemsTotal={itemsTotal}
         onUseItemsTotal={() => {
           setAmountRaw(String(itemsTotal));
+          replaceNextRef.current = true;
           setActiveField('amount');
           setMismatchModalOpen(false);
         }}

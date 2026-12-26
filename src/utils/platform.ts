@@ -8,7 +8,23 @@ export interface PlatformInfo {
   isAndroid: boolean;
   isSafari: boolean;
   isIOSNonSafari: boolean;
+  isInAppBrowser: boolean;
+  inAppBrowserName: 'whatsapp' | 'facebook' | 'instagram' | 'messenger' | 'generic' | null;
   isStandalone: boolean;
+}
+
+export function detectInAppBrowser(
+  ua: string
+): PlatformInfo['inAppBrowserName'] {
+  if (!ua) return null;
+  if (/WhatsApp/i.test(ua)) return 'whatsapp';
+  if (/Messenger/i.test(ua)) return 'messenger';
+  if (/Instagram/i.test(ua)) return 'instagram';
+  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'facebook';
+  if (/\bwv\b|BytedanceWebview|musical_ly|Line\/|Snapchat|MicroMessenger/i.test(ua)) {
+    return 'generic';
+  }
+  return null;
 }
 
 export function detectPlatform(): PlatformInfo {
@@ -18,6 +34,8 @@ export function detectPlatform(): PlatformInfo {
       isAndroid: false,
       isSafari: false,
       isIOSNonSafari: false,
+      isInAppBrowser: false,
+      inAppBrowserName: null,
       isStandalone: false,
     };
   }
@@ -32,11 +50,17 @@ export function detectPlatform(): PlatformInfo {
   const isIOS = isIPhoneIPodIPad || isIPadOSDesktopUA;
 
   const isAndroid = /Android/i.test(ua);
+  const inAppBrowserName = detectInAppBrowser(ua);
+  const isInAppBrowser = inAppBrowserName !== null;
 
-  // Safari on iOS does not contain CriOS (Chrome), FxiOS (Firefox), EdgiOS (Edge), or OPiOS
+  // Safari on iOS does not contain CriOS (Chrome), FxiOS (Firefox), EdgiOS (Edge), OPiOS, or in-app WebViews
   const isThirdPartyIOSBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua);
-  const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|Android/i.test(ua) && !isThirdPartyIOSBrowser;
-  const isIOSNonSafari = isIOS && isThirdPartyIOSBrowser;
+  const isSafari =
+    /Safari/i.test(ua) &&
+    !/Chrome|Chromium|Android/i.test(ua) &&
+    !isThirdPartyIOSBrowser &&
+    !isInAppBrowser;
+  const isIOSNonSafari = isIOS && (isThirdPartyIOSBrowser || isInAppBrowser);
 
   const standaloneMedia =
     typeof window.matchMedia === 'function' &&
@@ -50,6 +74,8 @@ export function detectPlatform(): PlatformInfo {
     isAndroid,
     isSafari,
     isIOSNonSafari,
+    isInAppBrowser,
+    inAppBrowserName,
     isStandalone: Boolean(standaloneMedia || iosStandalone),
   };
 }

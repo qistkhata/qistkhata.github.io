@@ -25,7 +25,7 @@ import {
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { Business, Customer, Language, LedgerEntry } from '../types/models';
 import {
-  appendCalcKey,
+  applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
   formatPlainNumberWithCommas,
@@ -117,6 +117,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const activeDisplayWrapRef = useRef<HTMLDivElement | null>(null);
+  const replaceNextRef = useRef(true);
   const rowRefs = useRef<Record<ActiveField, HTMLDivElement | null>>({
     cost: null,
     profit: null,
@@ -132,6 +133,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
 
   const selectField = useCallback(
     (field: ActiveField) => {
+      replaceNextRef.current = true;
       setActiveField(field);
       if (isCompactDevice) {
         showKeypad();
@@ -306,11 +308,13 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
 
       if (key === '=') {
         evaluateFieldInPlace(activeField);
+        replaceNextRef.current = true;
         return;
       }
 
       if (key === 'ENTER') {
         evaluateFieldInPlace(activeField);
+        replaceNextRef.current = true;
         setActiveField((prev) => {
           const idx = FIELD_ORDER.indexOf(prev);
           if (idx >= 0 && idx < FIELD_ORDER.length - 1) {
@@ -322,18 +326,9 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       }
 
       const setter = getSetter(activeField);
-
-      if (key === 'AC') {
-        setter('');
-        return;
-      }
-
-      if (key === 'BACKSPACE') {
-        setter((prev) => prev.slice(0, -1));
-        return;
-      }
-
-      setter((prev) => appendCalcKey(prev, key));
+      const replaceNow = replaceNextRef.current;
+      replaceNextRef.current = false;
+      setter((prev) => applyCalcKeyWithReplace(prev, key, replaceNow).value);
     },
     [activeField, evaluateFieldInPlace]
   );
@@ -345,6 +340,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
     setRow4Raw('');
     setItemNote('');
     setProfitMode('rs');
+    replaceNextRef.current = true;
     setActiveField('cost');
   };
 
@@ -868,10 +864,14 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             role="button"
             tabIndex={0}
             onClick={() => {
+              replaceNextRef.current = true;
               if (isCompactDevice) showKeypad();
             }}
             onKeyDown={(e) => {
-              if ((e.key === 'Enter' || e.key === ' ') && isCompactDevice) showKeypad();
+              if ((e.key === 'Enter' || e.key === ' ') && isCompactDevice) {
+                replaceNextRef.current = true;
+                showKeypad();
+              }
             }}
             dir="ltr"
             className="rounded-2xl bg-white border-2 border-[var(--theme-primary)] ring-2 ring-[var(--theme-primary)]/15 px-3.5 py-2 shadow-2xs cursor-pointer"
@@ -894,6 +894,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
+                    replaceNextRef.current = false;
                     getSetter(activeField)('');
                   }}
                   aria-label={t.gaveSheet.clearAmountAria}
@@ -1188,7 +1189,10 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             hidden={!desktopKeypadOpen}
             activeRawValue={activeRawValue}
             onKeyPress={handleDigiKeypadPress}
-            onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
+            onRecallMemory={(valStr) => {
+              replaceNextRef.current = true;
+              getSetter(activeField)(valStr);
+            }}
             enableKeyboard={!customerPickerOpen && !noteModalOpen}
             backspaceAriaLabel={t.pin.backspaceLabel}
             enterAriaLabel={tc.keyNext}
@@ -1219,7 +1223,10 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             showDesktopToggle={false}
             activeRawValue={activeRawValue}
             onKeyPress={handleDigiKeypadPress}
-            onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
+            onRecallMemory={(valStr) => {
+              replaceNextRef.current = true;
+              getSetter(activeField)(valStr);
+            }}
             enableKeyboard={!customerPickerOpen && !noteModalOpen}
             backspaceAriaLabel={t.pin.backspaceLabel}
             enterAriaLabel={tc.keyNext}

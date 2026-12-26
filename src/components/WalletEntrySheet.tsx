@@ -24,7 +24,7 @@ import type {
   WalletEntryKind,
 } from '../types/models';
 import {
-  appendCalcKey,
+  applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
@@ -100,6 +100,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
   const amountFieldRef = useRef<HTMLDivElement | null>(null);
   const dateInputRef = useRef<HTMLInputElement | null>(null);
   const lastSessionKeyRef = useRef<string | null>(null);
+  const replaceNextRef = useRef(true);
 
   useVisualViewportFit(open, sheetRef);
 
@@ -134,6 +135,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
     setNewCatName('');
     setNoteFocused(false);
     setDateFocused(false);
+    replaceNextRef.current = true;
     setKeypadOpen(true);
 
     if (editingEntry) {
@@ -194,17 +196,12 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       if (key === 'M+' || key === 'M-') return;
       if (key === '=' || key === 'ENTER') {
         evaluateInPlace();
+        replaceNextRef.current = true;
         return;
       }
-      if (key === 'AC') {
-        setAmountRaw('');
-        return;
-      }
-      if (key === 'BACKSPACE') {
-        setAmountRaw((prev) => prev.slice(0, -1));
-        return;
-      }
-      setAmountRaw((prev) => appendCalcKey(prev, key));
+      const replaceNow = replaceNextRef.current;
+      replaceNextRef.current = false;
+      setAmountRaw((prev) => applyCalcKeyWithReplace(prev, key, replaceNow).value);
     },
     [error, evaluateInPlace]
   );
@@ -393,10 +390,12 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
               onFocusField={() => {
                 setNoteFocused(false);
                 setDateFocused(false);
+                replaceNextRef.current = true;
                 if (isCompactDevice) showKeypad();
               }}
               onClearField={() => {
                 setAmountRaw('');
+                replaceNextRef.current = false;
                 if (isCompactDevice) showKeypad();
               }}
               clearAriaLabel={t.close}
@@ -684,7 +683,10 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
-              onRecallMemory={(valStr) => setAmountRaw(valStr)}
+              onRecallMemory={(valStr) => {
+                replaceNextRef.current = true;
+                setAmountRaw(valStr);
+              }}
               enableKeyboard={!noteFocused && !dateFocused && !addingCatOpen && !confirmDeleteOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
@@ -713,7 +715,10 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
               showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
-              onRecallMemory={(valStr) => setAmountRaw(valStr)}
+              onRecallMemory={(valStr) => {
+                replaceNextRef.current = true;
+                setAmountRaw(valStr);
+              }}
               enableKeyboard={!noteFocused && !dateFocused && !addingCatOpen && !confirmDeleteOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
