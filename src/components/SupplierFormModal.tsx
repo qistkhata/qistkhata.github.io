@@ -75,7 +75,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
     handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
   };
 
-  useBackHandler(open && !discardOpen, BACK_PRIORITY.DIALOG, requestClose);
+  useBackHandler(open, BACK_PRIORITY.DIALOG, requestClose);
 
   if (!open) return null;
 

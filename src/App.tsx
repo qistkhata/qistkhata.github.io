@@ -109,6 +109,7 @@ import type {
 import {
   BACK_PRIORITY,
   installBackNavigation,
+  isInternalHistoryState,
   replaceHistoryUrlSafe,
   useBackHandler,
 } from './utils/backNavigation';
@@ -431,7 +432,9 @@ export default function App() {
   // Hash-based routing for GitHub Pages (no server rewrites required)
   useEffect(() => {
     if (loading) return;
-    const applyFromHash = () => {
+    const applyFromHash = (event?: HashChangeEvent) => {
+      // Ignore hashchange events triggered while our internal per-layer history stack is active
+      if (event && isInternalHistoryState(window.history.state)) return;
       const parsed = parseHashRoute(window.location.hash);
       if (!parsed) return;
       setActiveTab(parsed.tab);
@@ -477,9 +480,9 @@ export default function App() {
     });
   }, [loading, showToast]);
 
-  // Step 4: Any non-Home tab returns directly to Home on Back.
+  // Step 4: Any non-Home tab returns directly to Home on Back (stays registered under ledger/sheets).
   useBackHandler(
-    !loading && !isPinLocked && !ledgerCustomerId && !ledgerSupplierId && activeTab !== 'dashboard',
+    !loading && !isPinLocked && activeTab !== 'dashboard',
     BACK_PRIORITY.TAB,
     () => {
       setLedgerCustomerId(null);
@@ -506,7 +509,7 @@ export default function App() {
 
   // Step 2: Drive modals in App.tsx (prunePrompt already uses ConfirmModal).
   useBackHandler(
-    !loading && !isPinLocked && Boolean(driveBackupsList) && !encryptedRestorePrompt,
+    !loading && !isPinLocked && Boolean(driveBackupsList),
     BACK_PRIORITY.DIALOG,
     () => {
       if (!backupBusy) {

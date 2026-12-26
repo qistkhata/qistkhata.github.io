@@ -43,6 +43,7 @@ import {
   getTodayISO,
   normalizeDecimal,
 } from '../utils/formatters';
+import { getValidDateBounds, isValidAppDateISO } from '../utils/localDate';
 import { AddItemsSheet } from './AddItemsSheet';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
@@ -194,25 +195,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     requestClose();
   };
 
-  useBackHandler(
-    open &&
-      isCompactDevice &&
-      keypadOpen &&
-      !itemsSheetOpen &&
-      !mismatchModalOpen &&
-      !discardOpen,
-    BACK_PRIORITY.KEYPAD,
-    hideKeypad
-  );
+  useBackHandler(open, BACK_PRIORITY.SHEET, requestClose);
 
   useBackHandler(
-    open &&
-      (!isCompactDevice || !keypadOpen) &&
-      !itemsSheetOpen &&
-      !mismatchModalOpen &&
-      !discardOpen,
-    BACK_PRIORITY.SHEET,
-    requestClose
+    open && isCompactDevice && keypadOpen,
+    BACK_PRIORITY.KEYPAD,
+    hideKeypad
   );
 
   const evalAmount = (raw: string): number => {
@@ -259,6 +247,14 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     const finalAmount = evalAmount(amountRaw);
     if (finalAmount <= 0) {
       setError(ts.errAmountRequired);
+      return;
+    }
+
+    const effectiveDate = date || getTodayISO();
+    const dateBounds = getValidDateBounds();
+    if (!isValidAppDateISO(effectiveDate)) {
+      setError(t.backNav.invalidDateRange(dateBounds.minYear, dateBounds.maxYear));
+      setShowDatePicker(true);
       return;
     }
 
@@ -309,11 +305,11 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       dir={dir}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 bg-black/40 flex justify-center"
+      className="fixed inset-0 z-50 bg-black/40 flex justify-center lg:items-center lg:p-6"
     >
       <div
         ref={sheetRef}
-        className="relative w-full lg:max-w-lg h-[100dvh] flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl"
+        className="relative w-full lg:max-w-4xl h-[100dvh] lg:h-auto lg:max-h-[90dvh] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl"
       >
         {/* Solid Deep Red (#B91C1C) for Purchase / Deep Green (#15803D) for Payment Paid */}
         <header
@@ -336,6 +332,8 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
           </div>
         </header>
 
+        {/* Body: vertical stack on phone/tablet, side-by-side form + keypad on desktop (1024px+) */}
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
         {/* Scrollable Input Cards Area */}
         <div
           ref={scrollRef}
@@ -532,8 +530,11 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               <input
                 type="date"
                 dir="ltr"
+                min={getValidDateBounds().min}
+                max={getValidDateBounds().max}
                 value={date}
                 onChange={(e) => {
+                  setError('');
                   if (e.target.value) setDate(e.target.value);
                 }}
                 className="w-full min-h-[42px] rounded-lg border border-[#CBD5E1] px-3 text-base font-num"
@@ -605,8 +606,8 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
 
         {/* DESKTOP LAYOUT: Sticky SAVE Button directly above always-visible Keypad */}
         {!isCompactDevice && (
-          <>
-            <div className="shrink-0 bg-white border-t border-[#DDE5E1] px-3 py-2">
+          <div className="shrink-0 flex flex-col lg:w-[380px] lg:border-s lg:border-[#DDE5E1] lg:bg-white lg:justify-end">
+            <div className="shrink-0 bg-white border-t border-[#DDE5E1] lg:border-t-0 px-3 py-2 lg:p-3">
               <button
                 type="button"
                 disabled={saving}
@@ -639,8 +640,9 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
-          </>
+          </div>
         )}
+        </div>
 
         {/* PHONE / TABLET HIDEABLE KEYPAD PANEL */}
         {isCompactDevice && effectiveKeypadOpen && (

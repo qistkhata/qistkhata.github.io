@@ -180,11 +180,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
     () => setNoteModalOpen(false)
   );
 
-  useBackHandler(
-    isCompactDevice && keypadOpen && !customerPickerOpen && !noteModalOpen,
-    BACK_PRIORITY.KEYPAD,
-    hideKeypad
-  );
+  useBackHandler(isCompactDevice && keypadOpen, BACK_PRIORITY.KEYPAD, hideKeypad);
 
   const selectedCustomer = useMemo(
     () => customers.find((c) => c.id === selectedCustomerId) || null,
@@ -694,7 +690,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
   );
 
   return (
-    <div className="calc-compact relative flex flex-col h-[calc(100dvh-55px-env(safe-area-inset-top,0px))] lg:h-[calc(100dvh-96px)] w-full max-w-full lg:max-w-md lg:mx-auto lg:rounded-2xl lg:border lg:border-[#DDE5E1] lg:shadow-sm bg-[#F7F9F8] overflow-hidden select-none">
+    <div className="calc-compact relative flex flex-col h-[calc(100dvh-55px-env(safe-area-inset-top,0px))] lg:h-[calc(100dvh-96px)] w-full max-w-full lg:max-w-4xl lg:mx-auto lg:rounded-2xl lg:border lg:border-[#DDE5E1] lg:shadow-sm bg-[#F7F9F8] overflow-hidden select-none">
       {/* TOP BAR (shrink-0): Compact Customer Bar with Back & Note button */}
       <div className="shrink-0 bg-white border-b border-[#DDE5E1] px-2.5 py-1 flex items-center justify-between gap-1.5 min-w-0 min-h-[38px]">
         <div className="flex items-center gap-1 min-w-0 flex-1">
@@ -764,6 +760,8 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
         </div>
       </div>
 
+      {/* Body: vertical stack on phone/tablet, side-by-side display + keypad on desktop (1024px+) */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
       {/* FLEXIBLE SCROLLABLE DISPLAY ZONE: Result Header + Active Field Big Display + 4 Tap-Target Rows */}
       <div
         ref={scrollRef}
@@ -1178,8 +1176,8 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
 
       {/* DESKTOP LAYOUT: Action bar with compact Hide/Show toggle above keypad (keyboard stays active when hidden) */}
       {!isCompactDevice && (
-        <>
-          <div className="shrink-0 bg-white border-t border-[#DDE5E1] px-2 py-1.5 space-y-1">
+        <div className="shrink-0 flex flex-col lg:w-[380px] lg:border-s lg:border-[#DDE5E1] lg:bg-white lg:justify-end">
+          <div className="shrink-0 bg-white border-t border-[#DDE5E1] lg:border-t-0 px-2 py-1.5 lg:p-3 space-y-1.5">
             {actionButtonsBar}
             <button
               type="button"
@@ -1216,8 +1214,9 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
             backspaceAriaLabel={t.pin.backspaceLabel}
             enterAriaLabel={tc.keyNext}
           />
-        </>
+        </div>
       )}
+      </div>
 
       {/* PHONE / TABLET HIDEABLE KEYPAD PANEL */}
       {isCompactDevice && effectiveKeypadOpen && (

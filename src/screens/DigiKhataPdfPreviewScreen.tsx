@@ -578,15 +578,11 @@ export const DigiKhataPdfPreviewScreen: React.FC<DigiKhataPdfPreviewScreenProps>
     }
   );
 
-  useBackHandler(
-    open && !pendingConfirm,
-    BACK_PRIORITY.SHEET,
-    () => {
-      if (savingIdx === null) {
-        onClose();
-      }
+  useBackHandler(open, BACK_PRIORITY.SHEET, () => {
+    if (savingIdx === null) {
+      onClose();
     }
-  );
+  });
 
   if (!open) return null;
 

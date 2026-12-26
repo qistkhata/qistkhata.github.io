@@ -29,7 +29,12 @@ import {
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
 import { formatDate, formatNumber, generateId } from '../utils/formatters';
-import { getLocalTodayISO, normalizeLocalDateISO } from '../utils/localDate';
+import {
+  getLocalTodayISO,
+  getValidDateBounds,
+  isValidAppDateISO,
+  normalizeLocalDateISO,
+} from '../utils/localDate';
 import {
   getWalletAccountDisplayName,
   getWalletCategoryDisplayName,
@@ -241,16 +246,12 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
     requestClose();
   };
 
-  useBackHandler(
-    open && isCompactDevice && keypadOpen && !confirmDeleteOpen && !discardOpen,
-    BACK_PRIORITY.KEYPAD,
-    hideKeypad
-  );
+  useBackHandler(open, BACK_PRIORITY.SHEET, requestClose);
 
   useBackHandler(
-    open && (!isCompactDevice || !keypadOpen) && !confirmDeleteOpen && !discardOpen,
-    BACK_PRIORITY.SHEET,
-    requestClose
+    open && isCompactDevice && keypadOpen,
+    BACK_PRIORITY.KEYPAD,
+    hideKeypad
   );
 
   if (!open) return null;
@@ -327,6 +328,12 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       return;
     }
 
+    const dateBounds = getValidDateBounds();
+    if (!isValidAppDateISO(date)) {
+      setError(t.backNav.invalidDateRange(dateBounds.minYear, dateBounds.maxYear));
+      return;
+    }
+
     const nowISO = new Date().toISOString();
     const entry: WalletEntry = {
       id: editingEntry?.id || generateId('we'),
@@ -371,17 +378,22 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       : 84
     : 16;
 
+  const dateBounds = getValidDateBounds();
+
   return (
     <div
-      ref={sheetRef}
       dir={dir}
-      className="fixed inset-0 z-50 flex flex-col bg-[#F7F9F8] text-[#0F1F1A] h-[100dvh] overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col bg-[#F7F9F8] text-[#0F1F1A] h-[100dvh] overflow-hidden lg:bg-black/40 lg:items-center lg:justify-center lg:p-6"
     >
+      <div
+        ref={sheetRef}
+        className="flex-1 min-h-0 flex flex-col w-full h-full lg:flex-none lg:h-auto lg:max-h-[90dvh] lg:max-w-4xl lg:rounded-2xl lg:bg-[#F7F9F8] lg:overflow-hidden lg:shadow-2xl"
+      >
       {/* Dynamic Colored Header */}
       <header
         className={`shrink-0 ${headerBg} text-white pt-safe shadow-xs`}
       >
-        <div className="max-w-2xl mx-auto min-h-[56px] px-2.5 sm:px-4 flex items-center gap-2">
+        <div className="max-w-2xl lg:max-w-none mx-auto min-h-[56px] px-2.5 sm:px-4 flex items-center gap-2">
           <button
             type="button"
             onClick={handleHeaderBack}
@@ -412,7 +424,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       </header>
 
       {/* Main Content + Keypad Container */}
-      <div className="relative flex-1 min-h-0 flex flex-col max-w-2xl w-full mx-auto">
+      <div className="relative flex-1 min-h-0 flex flex-col lg:flex-row max-w-2xl lg:max-w-none w-full mx-auto">
         <div
           ref={scrollRef}
           style={{ paddingBottom: `${scrollBottomPadding}px` }}
@@ -627,6 +639,8 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
                   ref={dateInputRef}
                   type="date"
                   dir="ltr"
+                  min={dateBounds.min}
+                  max={dateBounds.max}
                   value={date}
                   onFocus={() => {
                     setDateFocused(true);
@@ -634,6 +648,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
                   }}
                   onBlur={() => setDateFocused(false)}
                   onChange={(e) => {
+                    setError('');
                     if (e.target.value) setDate(e.target.value);
                   }}
                   className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-[#F7F9F8] px-2 text-xs sm:text-sm font-bold font-num text-[#0F1F1A]"
@@ -692,8 +707,8 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
 
         {/* DESKTOP: Always-visible Save bar + Calculator Keypad */}
         {!isCompactDevice && (
-          <>
-            <div className="shrink-0 bg-white border-t border-[#DDE5E1] px-3 py-2 flex items-center gap-2">
+          <div className="shrink-0 flex flex-col lg:w-[380px] lg:border-s lg:border-[#DDE5E1] lg:bg-white lg:justify-end">
+            <div className="shrink-0 bg-white border-t border-[#DDE5E1] lg:border-t-0 px-3 py-2 lg:p-3 flex items-center gap-2">
               <button
                 type="button"
                 disabled={saving}
@@ -729,7 +744,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
               enableKeyboard={!noteFocused && !dateFocused && !addingCatOpen && !confirmDeleteOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
-          </>
+          </div>
         )}
 
         {/* PHONE / TABLET HIDEABLE KEYPAD PANEL */}
@@ -775,6 +790,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
             <span>{t.calculator.showKeypadBtn}</span>
           </button>
         )}
+      </div>
       </div>
 
       {/* Delete Entry Confirmation */}

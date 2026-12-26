@@ -183,9 +183,6 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
       } else if (e.key === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Tab') {
         e.preventDefault();
         onKeyPress('ENTER');
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        onKeyPress('AC');
       } else {
         const numpadKey = mapCodeFallback(e.code);
         if (numpadKey !== null) {
@@ -220,27 +217,29 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
       : 'bg-[#15803D] border-[#15803D] active:bg-[#166534]';
 
   return (
-    <div dir="ltr" className="shrink-0 select-none">
+    <div dir="ltr" className="shrink-0 select-none w-full">
       {useDesktopToggle && (
         <div className="hidden md:block bg-white border-t border-[#DDE5E1] px-2 py-1">
-          <button
-            type="button"
-            onClick={() => setDesktopOpen((prev) => !prev)}
-            aria-expanded={desktopOpen}
-            className="w-full min-h-[28px] px-2 rounded-lg border border-[#DDE5E1] bg-[#F7F9F8] hover:bg-[var(--theme-primary-soft)] text-[11px] font-bold text-[#334155] flex items-center justify-center gap-1.5 transition"
-          >
-            {desktopOpen ? (
-              <>
-                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                <span>{hideKeypadLabel}</span>
-              </>
-            ) : (
-              <>
-                <Calculator className="w-3.5 h-3.5 shrink-0 text-[var(--theme-primary)]" />
-                <span>{showKeypadLabel}</span>
-              </>
-            )}
-          </button>
+          <div className="w-full lg:max-w-[420px] lg:mx-auto">
+            <button
+              type="button"
+              onClick={() => setDesktopOpen((prev) => !prev)}
+              aria-expanded={desktopOpen}
+              className="w-full min-h-[28px] px-2 rounded-lg border border-[#DDE5E1] bg-[#F7F9F8] hover:bg-[var(--theme-primary-soft)] text-[11px] font-bold text-[#334155] flex items-center justify-center gap-1.5 transition"
+            >
+              {desktopOpen ? (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  <span>{hideKeypadLabel}</span>
+                </>
+              ) : (
+                <>
+                  <Calculator className="w-3.5 h-3.5 shrink-0 text-[var(--theme-primary)]" />
+                  <span>{showKeypadLabel}</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
 
@@ -249,6 +248,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
           desktopCompact ? 'md:px-2 md:py-1' : ''
         } ${useDesktopToggle && !desktopOpen ? 'md:hidden' : ''}`}
       >
+      <div className="w-full lg:max-w-[420px] lg:mx-auto">
       {/* Optional tiny memory recall indicator when M != 0 */}
       {memory !== 0 && (
         <div className="mb-1 flex items-center justify-between px-1.5 py-0.5 rounded-md bg-white/90 border border-[#CBD5E1] text-[11px] font-bold font-num text-[#334155]">
@@ -412,6 +412,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         >
           .
         </button>
+      </div>
       </div>
       </div>
     </div>

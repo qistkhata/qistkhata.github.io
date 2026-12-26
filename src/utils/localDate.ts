@@ -57,6 +57,49 @@ export function parseLocalDateParts(isoDate: string): [number, number, number] |
   return [y, m, d];
 }
 
+export const MIN_VALID_DATE_YEAR = 2000;
+
+export function getMaxValidDateYear(now: Date = new Date()): number {
+  return now.getFullYear() + 5;
+}
+
+export function getValidDateBounds(now: Date = new Date()): {
+  min: string;
+  max: string;
+  minYear: number;
+  maxYear: number;
+} {
+  const maxYear = getMaxValidDateYear(now);
+  return {
+    min: `${MIN_VALID_DATE_YEAR}-01-01`,
+    max: `${maxYear}-12-31`,
+    minYear: MIN_VALID_DATE_YEAR,
+    maxYear,
+  };
+}
+
+/**
+ * Validates that a YYYY-MM-DD string is a real calendar date with year
+ * between 2000 and (current year + 5), inclusive.
+ */
+export function isValidAppDateISO(isoDate: string, now: Date = new Date()): boolean {
+  const trimmed = (isoDate || '').trim();
+  const match = YYYY_MM_DD_RE.exec(trimmed);
+  if (!match) return false;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const maxYear = getMaxValidDateYear(now);
+  if (y < MIN_VALID_DATE_YEAR || y > maxYear) return false;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
 /**
  * Adds whole calendar months to a local YYYY-MM-DD string, clamping day-of-month safely.
  */

@@ -51,6 +51,7 @@ import {
   toAsciiDigits,
   useLocalTodayISO,
 } from '../utils/formatters';
+import { getValidDateBounds, isValidAppDateISO } from '../utils/localDate';
 import { supportsPrint } from '../utils/platform';
 import {
   ensureUrduFontsLoaded,
@@ -121,6 +122,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
   const [planMonthlyStr, setPlanMonthlyStr] = useState('');
   const [planDueDate, setPlanDueDate] = useState('');
+  const [planError, setPlanError] = useState('');
   const [savingPlan, setSavingPlan] = useState(false);
 
   const editReplaceNextRef = useRef(true);
@@ -235,11 +237,19 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       (planId ? summary.activePlans.find((p) => p.id === planId) : undefined) ||
       (summary.activePlans.length > 0 ? summary.activePlans[0] : undefined);
     populatePlanFields(targetPlan);
+    setPlanError('');
     setPlanModalOpen(true);
   };
 
   const handleSavePlan = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPlanError('');
+    const trimmedDue = planDueDate.trim();
+    const dateBounds = getValidDateBounds();
+    if (trimmedDue && !isValidAppDateISO(trimmedDue)) {
+      setPlanError(t.backNav.invalidDateRange(dateBounds.minYear, dateBounds.maxYear));
+      return;
+    }
     setSavingPlan(true);
     try {
       const monthlyVal = editingPlan?.isUdhaar
@@ -248,7 +258,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       await onUpdateCustomerPlan(
         customer,
         monthlyVal && monthlyVal > 0 ? monthlyVal : undefined,
-        planDueDate.trim() || undefined,
+        trimmedDue || undefined,
         editingPlan?.id
       );
       setPlanModalOpen(false);
@@ -421,17 +431,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
     );
   };
 
-  useBackHandler(
-    planModalOpen && !discardTarget,
-    BACK_PRIORITY.DIALOG,
-    requestClosePlan
-  );
+  useBackHandler(planModalOpen, BACK_PRIORITY.DIALOG, requestClosePlan);
 
-  useBackHandler(
-    Boolean(editingEntry) && !discardTarget,
-    BACK_PRIORITY.DIALOG,
-    requestCloseEdit
-  );
+  useBackHandler(Boolean(editingEntry), BACK_PRIORITY.DIALOG, requestCloseEdit);
 
   const handleSaveEditedEntry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -443,6 +445,12 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         : 0;
     if (amount <= 0) {
       setEditError(tl.editEntryErrAmount);
+      return;
+    }
+    const effectiveDate = editDate || editingEntry.date;
+    const dateBounds = getValidDateBounds();
+    if (!isValidAppDateISO(effectiveDate)) {
+      setEditError(t.backNav.invalidDateRange(dateBounds.minYear, dateBounds.maxYear));
       return;
     }
     const { balanceBefore: _bb, runningBalance: _rb, ...baseEntry } = editingEntry;
@@ -963,7 +971,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       )}
 
       {/* Fixed Bottom Action Bar: Red "I GAVE" and Green "I GOT" — Fully opaque at bottom: 0 */}
-      <div className="no-print fixed bottom-0 left-0 right-0 lg:start-64 z-40 fixed-bottom-bar bg-white border-t border-[#DDE5E1] px-page-safe pt-3 shadow-[0_-2px_10px_rgba(15,31,26,0.06)]">
+      <div className="no-print fixed bottom-0 inset-x-0 lg:start-64 lg:end-0 z-40 fixed-bottom-bar bg-white border-t border-[#DDE5E1] px-page-safe pt-3 shadow-[0_-2px_10px_rgba(15,31,26,0.06)]">
         <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2.5 sm:gap-3">
           <button
             type="button"
@@ -1217,11 +1225,21 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                   <input
                     type="date"
                     dir="ltr"
+                    min={getValidDateBounds().min}
+                    max={getValidDateBounds().max}
                     value={planDueDate}
-                    onChange={(e) => setPlanDueDate(e.target.value)}
+                    onChange={(e) => {
+                      setPlanError('');
+                      setPlanDueDate(e.target.value);
+                    }}
                     className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num focus:outline-none focus:border-[var(--theme-primary)]"
                   />
                 </div>
+                {planError && (
+                  <p className="text-xs font-bold text-[#B91C1C]" role="alert">
+                    {planError}
+                  </p>
+                )}
               </div>
 
               <div className="shrink-0 bg-white border-t border-[#EBF0EE] px-4 py-2 flex items-center gap-2.5">
@@ -1325,8 +1343,11 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                     <input
                       type="date"
                       dir="ltr"
+                      min={getValidDateBounds().min}
+                      max={getValidDateBounds().max}
                       value={editDate}
                       onChange={(e) => {
+                        setEditError('');
                         if (e.target.value) setEditDate(e.target.value);
                       }}
                       className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num focus:outline-none focus:border-[var(--theme-primary)]"

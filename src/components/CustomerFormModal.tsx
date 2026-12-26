@@ -148,7 +148,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
   };
 
-  useBackHandler(open && !discardOpen, BACK_PRIORITY.DIALOG, requestClose);
+  useBackHandler(open, BACK_PRIORITY.DIALOG, requestClose);
 
   // Fit modal backdrop to visualViewport and keep focused input visible when OS keyboard opens
   useEffect(() => {

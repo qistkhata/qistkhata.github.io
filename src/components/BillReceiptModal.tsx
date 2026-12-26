@@ -118,20 +118,6 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
   useBackHandler(Boolean(bill), BACK_PRIORITY.DIALOG, onClose);
 
   useEffect(() => {
-    if (!bill) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    // Capture phase so Escape closes the receipt modal without triggering background Calculator AC.
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [bill, onClose]);
-
-  useEffect(() => {
     if (!bill) {
       setImageData(null);
       return;

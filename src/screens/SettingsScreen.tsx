@@ -176,10 +176,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const [plansScreenOpen, setPlansScreenOpen] = useState(false);
 
-  useBackHandler(
-    digiKhataPasteOpen && !pendingDigiKhataImport,
-    BACK_PRIORITY.DIALOG,
-    () => setDigiKhataPasteOpen(false)
+  useBackHandler(digiKhataPasteOpen, BACK_PRIORITY.DIALOG, () =>
+    setDigiKhataPasteOpen(false)
   );
 
   useBackHandler(

@@ -6,10 +6,14 @@ import {
   CheckCircle2,
   Save,
 } from 'lucide-react';
-import { getLanguageDir } from '../i18n/translations';
+import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { Customer, Language, LedgerEntry } from '../types/models';
 import { computeCustomerLedger, formatPKR } from '../utils/formatters';
-import { useLocalTodayISO } from '../utils/localDate';
+import {
+  getValidDateBounds,
+  isValidAppDateISO,
+  useLocalTodayISO,
+} from '../utils/localDate';
 import {
   resolveNativeReplaceChange,
   resolveNativeReplaceKeyDown,
@@ -176,7 +180,7 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
     );
   };
 
-  useBackHandler(open && !discardOpen, BACK_PRIORITY.SHEET, requestClose);
+  useBackHandler(open, BACK_PRIORITY.SHEET, requestClose);
 
   if (!open) return null;
 
@@ -184,10 +188,20 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
   const dir = getLanguageDir(lang);
   const BackIcon = dir === 'rtl' ? ArrowRight : ArrowLeft;
 
+  const t = getTranslations(lang);
+  const dateBounds = getValidDateBounds();
+
   const handleSaveRow = async (customer: Customer, monthlyStr: string, dateStr: string) => {
     const monthly = Math.round(Number(monthlyStr));
     if (!Number.isFinite(monthly) || monthly <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
       setErrorIds((prev) => ({ ...prev, [customer.id]: ui.invalidHint }));
+      return;
+    }
+    if (!isValidAppDateISO(dateStr)) {
+      setErrorIds((prev) => ({
+        ...prev,
+        [customer.id]: t.backNav.invalidDateRange(dateBounds.minYear, dateBounds.maxYear),
+      }));
       return;
     }
 
@@ -352,12 +366,20 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
                       <input
                         type="date"
                         dir="ltr"
+                        min={dateBounds.min}
+                        max={dateBounds.max}
                         value={dateVal}
                         onChange={(e) => {
                           const v = e.target.value;
                           setDateInputs((prev) => ({ ...prev, [customer.id]: v }));
                           setSavedIds((prev) => ({ ...prev, [customer.id]: false }));
                           setDirtyMap((prev) => ({ ...prev, [customer.id]: true }));
+                          setErrorIds((prev) => {
+                            if (!(customer.id in prev)) return prev;
+                            const next = { ...prev };
+                            delete next[customer.id];
+                            return next;
+                          });
                         }}
                         className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-sm font-num text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
                       />

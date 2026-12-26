@@ -155,16 +155,12 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     requestClose();
   };
 
-  useBackHandler(
-    open && activeTarget !== null && !discardOpen,
-    BACK_PRIORITY.NESTED_KEYPAD,
-    () => setActiveTarget(null)
-  );
+  useBackHandler(open, BACK_PRIORITY.NESTED_SHEET, requestClose);
 
   useBackHandler(
-    open && activeTarget === null && !discardOpen,
-    BACK_PRIORITY.NESTED_SHEET,
-    requestClose
+    open && activeTarget !== null,
+    BACK_PRIORITY.NESTED_KEYPAD,
+    () => setActiveTarget(null)
   );
 
   // Keep sheet fitted to visualViewport when the mobile on-screen keyboard opens
@@ -397,7 +393,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           : 'shrink-0 bg-white border-t border-[#E2E8F0] px-3.5 py-2.5 pb-safe'
       }
     >
-      <div className={isFieldFocused ? 'space-y-2' : 'max-w-lg mx-auto space-y-2'}>
+      <div className={isFieldFocused ? 'space-y-2' : 'max-w-lg lg:max-w-3xl mx-auto space-y-2'}>
         <div className="flex items-center justify-between text-xs sm:text-sm">
           <span className="font-bold text-[#4A5D56]">{ti.grandTotalLabel}</span>
           <span
@@ -464,7 +460,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
 
       {/* Scrollable Items List */}
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        <div className="max-w-lg mx-auto px-3.5 py-3 space-y-3 pb-6">
+        <div className="max-w-lg lg:max-w-3xl mx-auto px-3.5 py-3 space-y-3 pb-6">
           {computedRows.map((row, idx) => (
             <div
               key={row.id}

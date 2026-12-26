@@ -283,16 +283,10 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
     );
   };
 
-  useBackHandler(
-    accountModal.open && !discardAccountOpen,
-    BACK_PRIORITY.DIALOG,
-    requestCloseAccountModal
-  );
+  useBackHandler(accountModal.open, BACK_PRIORITY.DIALOG, requestCloseAccountModal);
 
-  useBackHandler(
-    categoriesModalOpen && !deletingCategory,
-    BACK_PRIORITY.DIALOG,
-    () => setCategoriesModalOpen(false)
+  useBackHandler(categoriesModalOpen, BACK_PRIORITY.DIALOG, () =>
+    setCategoriesModalOpen(false)
   );
 
   const handleSubmitAccount = async (e: React.FormEvent) => {

@@ -66,6 +66,7 @@ export interface TranslationStrings {
     discardMessage: string;
     discardConfirmBtn: string;
     keepEditingBtn: string;
+    invalidDateRange: (minYear: number, maxYear: number) => string;
   };
 
   months: [
@@ -1264,6 +1265,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       discardMessage: 'آپ نے کچھ معلومات لکھی ہیں جو محفوظ نہیں ہوئیں۔ محفوظ کیے بغیر واپس جائیں؟',
       discardConfirmBtn: 'ختم کریں',
       keepEditingBtn: 'منسوخ',
+      invalidDateRange: (minYear, maxYear) =>
+        `براہِ کرم ${minYear} سے ${maxYear} کے درمیان درست تاریخ منتخب کریں۔`,
     },
 
     months: [
@@ -1747,7 +1750,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       qtyLabel: 'تعداد',
       unitPriceLabel: 'فی قیمت',
       lineTotalLabel: 'کل',
-      addAnotherBtn: '+ ایک اور آئٹم شامل کریں',
+      addAnotherBtn: 'ایک اور آئٹم شامل کریں',
       useTotalBtn: (total) => `کل رقم بطور بل استعمال کریں (${total})`,
       saveItemsBtn: 'محفوظ کریں',
       grandTotalLabel: 'آئٹمز کا کل',
@@ -2695,6 +2698,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       discardMessage: 'Aap ne kuch maloomat likhi hain jo save nahi hui. Save kiye baghair wapas jayein?',
       discardConfirmBtn: 'Khatam Karein',
       keepEditingBtn: 'Cancel',
+      invalidDateRange: (minYear, maxYear) =>
+        `Barah-e-karam ${minYear} se ${maxYear} ke darmiyan sahi tareekh darj karein.`,
     },
 
     months: [
@@ -3176,7 +3181,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       qtyLabel: 'Tadaad',
       unitPriceLabel: 'Fi qeemat',
       lineTotalLabel: 'Kul',
-      addAnotherBtn: '+ Ek aur item shamil karein',
+      addAnotherBtn: 'Ek aur item shamil karein',
       useTotalBtn: (total) => `Kul raqam istemal karein (${total})`,
       saveItemsBtn: 'Save',
       grandTotalLabel: 'Items ka kul',
@@ -4125,6 +4130,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       discardMessage: 'You have unsaved changes. Go back without saving?',
       discardConfirmBtn: 'Discard',
       keepEditingBtn: 'Cancel',
+      invalidDateRange: (minYear, maxYear) =>
+        `Please enter a valid date with year between ${minYear} and ${maxYear}.`,
     },
 
     months: [
@@ -4613,7 +4620,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       qtyLabel: 'Qty',
       unitPriceLabel: 'Price / unit',
       lineTotalLabel: 'Total',
-      addAnotherBtn: '+ Add another item',
+      addAnotherBtn: 'Add another item',
       useTotalBtn: (total) => `Use total as amount (${total})`,
       saveItemsBtn: 'Done',
       grandTotalLabel: 'Items total',
@@ -5561,6 +5568,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       discardMessage: 'تاسو ناخوندي شوي بدلونونه لرئ. له خوندي کولو پرته شاته لاړ شئ؟',
       discardConfirmBtn: 'پرېږدئ',
       keepEditingBtn: 'لغوه کول',
+      invalidDateRange: (minYear, maxYear) =>
+        `مهرباني وکړئ د ${minYear} او ${maxYear} ترمنځ سمه نېټه ولیکئ.`,
     },
 
     months: [
@@ -6049,7 +6058,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       qtyLabel: 'شمېر / اندازه',
       unitPriceLabel: 'د یوې بیه',
       lineTotalLabel: 'مجموعه',
-      addAnotherBtn: '+ بل توکی زیات کړئ',
+      addAnotherBtn: 'بل توکی زیات کړئ',
       useTotalBtn: (total) => `دا مجموعه وکاروئ (${total})`,
       saveItemsBtn: 'سمه ده',
       grandTotalLabel: 'د توکو مجموعه',

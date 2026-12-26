@@ -51,6 +51,7 @@ import {
   toAsciiDigits,
   useLocalTodayISO,
 } from '../utils/formatters';
+import { getValidDateBounds, isValidAppDateISO } from '../utils/localDate';
 import {
   ensureUrduFontsLoaded,
   generateSupplierStatementImage,
@@ -208,11 +209,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
     );
   };
 
-  useBackHandler(
-    Boolean(editingEntry) && !discardEditOpen,
-    BACK_PRIORITY.DIALOG,
-    requestCloseEdit
-  );
+  useBackHandler(Boolean(editingEntry), BACK_PRIORITY.DIALOG, requestCloseEdit);
 
   const handleEditKeypadPress = (key: DigiKeypadKey) => {
     if (editError) setEditError('');
@@ -242,6 +239,13 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
         : 0;
     if (nextAmount <= 0) {
       setEditError(ts.errAmountRequired);
+      return;
+    }
+
+    const effectiveDate = editDate || editingEntry.date;
+    const dateBounds = getValidDateBounds();
+    if (!isValidAppDateISO(effectiveDate)) {
+      setEditError(t.backNav.invalidDateRange(dateBounds.minYear, dateBounds.maxYear));
       return;
     }
 
@@ -618,8 +622,13 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
                   <input
                     type="date"
                     dir="ltr"
+                    min={getValidDateBounds().min}
+                    max={getValidDateBounds().max}
                     value={editDate}
-                    onChange={(e) => setEditDate(e.target.value)}
+                    onChange={(e) => {
+                      setEditError('');
+                      setEditDate(e.target.value);
+                    }}
                     className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-base font-num"
                   />
                 </div>
