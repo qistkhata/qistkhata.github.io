@@ -37,9 +37,11 @@ import {
   buildWhatsAppUrl,
   computeSupplierLedger,
   formatDate,
+  formatExactPKR,
   formatItemLine,
   formatItemsSummary,
   formatPKR,
+  normalizeDecimal,
   toAsciiDigits,
   useLocalTodayISO,
 } from '../utils/formatters';
@@ -172,7 +174,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
 
   const openEditEntryModal = (entry: SupplierEntry) => {
     setEditingEntry(entry);
-    setEditAmountStr(String(Math.round(entry.amount)));
+    setEditAmountStr(String(normalizeDecimal(entry.amount)));
     setEditNote(entry.note || '');
     setEditDate(entry.date);
     setEditError('');
@@ -186,7 +188,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
         if (!prev) return prev;
         const res = evaluateCalcExpression(prev);
         if (!res.valid || res.value === null) return prev;
-        return formatEvaluatedFieldValue(res.value, 'money');
+        return formatEvaluatedFieldValue(res.value, 'decimal');
       });
       return;
     }
@@ -206,7 +208,9 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
     if (!editingEntry) return;
     const evalRes = evaluateCalcExpression(editAmountStr);
     const nextAmount =
-      evalRes.valid && evalRes.value !== null ? Math.max(0, Math.round(evalRes.value)) : 0;
+      evalRes.valid && evalRes.value !== null
+        ? normalizeDecimal(Math.max(0, evalRes.value))
+        : 0;
     if (nextAmount <= 0) {
       setEditError(ts.errAmountRequired);
       return;
@@ -475,7 +479,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
                       dir="ltr"
                     >
                       {isPur ? '+' : '-'}
-                      {formatPKR(entry.amount)}
+                      {formatExactPKR(entry.amount)}
                     </span>
 
                     <button
@@ -552,6 +556,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
                 label={ts.amountLabel}
                 rawValue={editAmountStr}
                 active={true}
+                decimal
                 placeholder="0"
                 onFocusField={() => {}}
                 onClearField={() => setEditAmountStr('')}

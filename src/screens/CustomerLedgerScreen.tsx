@@ -35,11 +35,13 @@ import {
   calculateBalancePlan,
   computeCustomerLedger,
   formatDate,
+  formatExactPKR,
   formatItemLine,
   formatItemsSummary,
   formatPKR,
   getCustomerWhatsAppPhone,
   isImportedLedgerEntry,
+  normalizeDecimal,
   toAsciiDigits,
   useLocalTodayISO,
 } from '../utils/formatters';
@@ -375,7 +377,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
   const openEditEntry = (entry: ComputedLedgerEntry) => {
     setEditingEntry(entry);
-    setEditAmountStr(String(Math.round(entry.amount)));
+    setEditAmountStr(String(normalizeDecimal(entry.amount)));
     setEditNote(entry.note || '');
     setEditDate(entry.date);
     setEditError('');
@@ -384,7 +386,11 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   const handleSaveEditedEntry = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingEntry) return;
-    const amount = evalRupees(editAmountStr);
+    const evalRes = evaluateCalcExpression(editAmountStr);
+    const amount =
+      evalRes.valid && evalRes.value !== null
+        ? normalizeDecimal(Math.max(0, evalRes.value))
+        : 0;
     if (amount <= 0) {
       setEditError(tl.editEntryErrAmount);
       return;
@@ -874,7 +880,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                       dir="ltr"
                     >
                       {isGaveInst ? '+' : isGot ? '-' : ''}
-                      {formatPKR(entry.amount)}
+                      {formatExactPKR(entry.amount)}
                     </p>
                     <span className="inline-flex items-center gap-1 text-[11px] text-[#0B6B4F] font-semibold">
                       <Receipt className="w-3 h-3" />
@@ -1005,23 +1011,25 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr className="border-b border-[#CBD5E1] bg-[#F7F9F8]">
-              <th className="py-2 px-2 text-start">{tl.colDate}</th>
-              <th className="py-2 px-2 text-start">{tl.colDetail}</th>
-              <th className="py-2 px-2 text-end">{tl.colGave}</th>
-              <th className="py-2 px-2 text-end">{tl.colGot}</th>
-              <th className="py-2 px-2 text-end">{tl.colBalance}</th>
+              <th className="py-2 px-2 text-start">{t.canvasLedger.colDate}</th>
+              <th className="py-2 px-2 text-start">{t.canvasLedger.colDetail}</th>
+              <th className="py-2 px-2 text-end">{t.canvasLedger.colGave}</th>
+              <th className="py-2 px-2 text-end">{t.canvasLedger.colGot}</th>
+              <th className="py-2 px-2 text-end">{t.canvasLedger.colBalance}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EBF0EE]">
             {summary.entriesAsc.map((e) => {
               const typeLabel =
                 e.type === 'gave_cash'
-                  ? tl.entryGaveCash
+                  ? t.canvasLedger.entryPurchaseCash
                   : e.type === 'gave_installment'
-                    ? tl.entryGaveInstallment
+                    ? e.isUdhaar
+                      ? t.canvasLedger.entryPurchaseUdhaar
+                      : t.canvasLedger.entryPurchaseInstallment
                     : e.isAdvance
                       ? tl.entryAdvance
-                      : tl.entryGot;
+                      : t.canvasLedger.entryPayment;
               return (
                 <tr key={e.id}>
                   <td className="py-2 px-2 whitespace-nowrap">{formatDate(e.date, lang)}</td>
@@ -1046,10 +1054,10 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                     )}
                   </td>
                   <td className="py-2 px-2 text-end font-num" dir="ltr">
-                    {e.type !== 'got' ? formatPKR(e.amount) : '—'}
+                    {e.type !== 'got' ? formatExactPKR(e.amount) : '—'}
                   </td>
                   <td className="py-2 px-2 text-end font-num" dir="ltr">
-                    {e.type === 'got' ? formatPKR(e.amount) : '—'}
+                    {e.type === 'got' ? formatExactPKR(e.amount) : '—'}
                   </td>
                   <td className="py-2 px-2 text-end font-bold font-num" dir="ltr">
                     {formatPKR(Math.max(0, e.runningBalance))}
@@ -1224,6 +1232,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                   label={tl.editEntryAmountLabel}
                   rawValue={editAmountStr}
                   active={true}
+                  decimal
                   placeholder="0"
                   onFocusField={() => {}}
                   onClearField={() => setEditAmountStr('')}

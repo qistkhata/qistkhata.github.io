@@ -16,6 +16,8 @@ import {
   buildWhatsAppUrl,
   calculateBalancePlan,
   formatDate,
+  formatDecimalNumber,
+  formatExactPKR,
   formatNumber,
   formatPKR,
   getTodayISO,
@@ -516,10 +518,10 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
                             </p>
                             <div className="flex items-center justify-between font-num text-[#334155]" dir="ltr">
                               <span>
-                                {formatNumber(it.qty)} × {formatPKR(it.unitPrice)}
+                                {formatDecimalNumber(it.qty)} × {formatExactPKR(it.unitPrice)}
                               </span>
                               <span className="font-bold text-[#0F1F1A]">
-                                {formatPKR(it.total)}
+                                {formatExactPKR(it.total)}
                               </span>
                             </div>
                           </div>
@@ -544,13 +546,13 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
                                 className="py-1.5 px-1 text-center font-num text-[#4A5D56] whitespace-nowrap"
                                 dir="ltr"
                               >
-                                {formatNumber(it.qty)} × {formatPKR(it.unitPrice)}
+                                {formatDecimalNumber(it.qty)} × {formatExactPKR(it.unitPrice)}
                               </td>
                               <td
                                 className="py-1.5 ps-1.5 text-end font-num font-bold text-[#0F1F1A] whitespace-nowrap"
                                 dir="ltr"
                               >
-                                {formatPKR(it.total)}
+                                {formatExactPKR(it.total)}
                               </td>
                             </tr>
                           ))}
@@ -595,7 +597,7 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
                         }`}
                         dir="ltr"
                       >
-                        {formatPKR(bill.thisSale)}
+                        {formatExactPKR(bill.thisSale)}
                       </span>
                     </div>
                   )}
@@ -1001,9 +1003,9 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
                     </p>
                     <div className="flex justify-between font-num" dir="ltr">
                       <span>
-                        {formatNumber(it.qty)} × {formatPKR(it.unitPrice)}
+                        {formatDecimalNumber(it.qty)} × {formatExactPKR(it.unitPrice)}
                       </span>
-                      <strong>{formatPKR(it.total)}</strong>
+                      <strong>{formatExactPKR(it.total)}</strong>
                     </div>
                   </div>
                 ))}
@@ -1024,10 +1026,10 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
                         <bdi className="bidi-plain">{(it.name || '').trim() || 'Item'}</bdi>
                       </td>
                       <td className="py-1 px-1 text-center font-num whitespace-nowrap" dir="ltr">
-                        {formatNumber(it.qty)} × {formatPKR(it.unitPrice)}
+                        {formatDecimalNumber(it.qty)} × {formatExactPKR(it.unitPrice)}
                       </td>
                       <td className="py-1 ps-1.5 text-end font-num font-bold whitespace-nowrap" dir="ltr">
-                        {formatPKR(it.total)}
+                        {formatExactPKR(it.total)}
                       </td>
                     </tr>
                   ))}
@@ -1065,7 +1067,7 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
             <div className="flex justify-between gap-2">
               <span>{trb.thisSale}</span>
               <span className="font-num font-bold" dir="ltr">
-                {formatPKR(bill.thisSale)}
+                {formatExactPKR(bill.thisSale)}
               </span>
             </div>
           )}

@@ -16,6 +16,7 @@ import {
   scrollElementIntoVisibleArea,
   useHideableKeypad,
 } from '../hooks/useHideableKeypad';
+import { useVisualViewportFit } from '../hooks/useVisualViewportFit';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import { DEFAULT_WALLET_ACCOUNT_ID } from '../db/indexedDb';
 import type {
@@ -36,16 +37,20 @@ import {
   addMonthsISO,
   calculateGaveInstallmentPlan,
   formatDate,
+  formatDecimalNumber,
+  formatExactPKR,
   formatNumber,
   formatPKR,
   formatReceiptNo,
   generateId,
   getTodayISO,
+  normalizeDecimal,
 } from '../utils/formatters';
 import { addDaysLocalISO } from '../utils/localDate';
 import { AddItemsSheet } from './AddItemsSheet';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
+import { ItemsTotalMismatchModal } from './ItemsTotalMismatchModal';
 import { WalletAccountSelectRow } from './WalletAccountSelectRow';
 
 interface IGaveSheetProps {
@@ -117,6 +122,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   const [selectedWalletAccountId, setSelectedWalletAccountId] = useState<string | null>(
     defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID
   );
+  const [mismatchModalOpen, setMismatchModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -131,7 +137,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     hideKeypad,
   } = useHideableKeypad(true);
 
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const lastSessionKeyRef = useRef<string | null>(null);
   const fieldRefs = useRef<Record<ActiveField, HTMLDivElement | null>>({
     amount: null,
     cost: null,
@@ -139,8 +147,16 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     monthly: null,
   });
 
+  useVisualViewportFit(open, sheetRef);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      lastSessionKeyRef.current = null;
+      return;
+    }
+    const sessionKey = `${customer.id}`;
+    if (lastSessionKeyRef.current === sessionKey) return;
+    lastSessionKeyRef.current = sessionKey;
     const todayStr = getTodayISO();
     setActiveField('amount');
     setKeypadOpen(true);
@@ -168,6 +184,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     setSelectedWalletAccountId(
       walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
     );
+    setMismatchModalOpen(false);
     setError('');
   }, [open, customer, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
@@ -219,11 +236,23 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     return res.valid && res.value !== null ? Math.max(0, Math.round(res.value)) : 0;
   };
 
-  const amount = evalToRupees(amountRaw);
+  const evalToAmount = (raw: string): number => {
+    const res = evaluateCalcExpression(raw);
+    return res.valid && res.value !== null ? normalizeDecimal(Math.max(0, res.value)) : 0;
+  };
+
+  const amount = evalToAmount(amountRaw);
   const costPrice = evalToRupees(costRaw);
   const advance = evalToRupees(advanceRaw);
   const monthly = evalToRupees(monthlyRaw);
-  const estimatedMarkup = costPrice > 0 && amount > 0 ? amount - costPrice : undefined;
+  const itemsTotal = useMemo(
+    () => normalizeDecimal(items.reduce((s, it) => s + it.total, 0)),
+    [items]
+  );
+  const hasItemsMismatch =
+    items.length > 0 && itemsTotal > 0 && Math.abs(amount - itemsTotal) > 0.001;
+  const estimatedMarkup =
+    costPrice > 0 && amount > 0 ? normalizeDecimal(amount - costPrice) : undefined;
 
   const plan = useMemo(
     () => calculateGaveInstallmentPlan(amount, advance, monthly),
@@ -267,7 +296,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       if (!prev) return prev;
       const res = evaluateCalcExpression(prev);
       if (!res.valid || res.value === null) return prev;
-      return formatEvaluatedFieldValue(res.value, 'money');
+      return formatEvaluatedFieldValue(res.value, field === 'amount' ? 'decimal' : 'money');
     });
   }, []);
 
@@ -285,8 +314,10 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         evaluateFieldInPlace(activeField);
         setActiveField((prev) => {
           const idx = fieldOrder.indexOf(prev);
-          if (idx === -1) return 'amount';
-          return fieldOrder[(idx + 1) % fieldOrder.length];
+          if (idx >= 0 && idx < fieldOrder.length - 1) {
+            return fieldOrder[idx + 1];
+          }
+          return prev;
         });
         return;
       }
@@ -310,10 +341,10 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
   const newTotalDue = currentBalance + plan.remaining;
 
-  const handleSave = async () => {
+  const handleSave = async (bypassMismatchWarning = false) => {
     setError('');
     // Evaluate all fields cleanly before saving
-    const finalAmount = evalToRupees(amountRaw);
+    const finalAmount = evalToAmount(amountRaw);
     const finalCost = evalToRupees(costRaw);
     const finalAdvance = evalToRupees(advanceRaw);
     const finalMonthly = evalToRupees(monthlyRaw);
@@ -324,10 +355,21 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       return;
     }
 
+    if (
+      !bypassMismatchWarning &&
+      items.length > 0 &&
+      itemsTotal > 0 &&
+      Math.abs(finalAmount - itemsTotal) > 0.001
+    ) {
+      setMismatchModalOpen(true);
+      return;
+    }
+
     const nowMs = Date.now();
     const nowISO = new Date(nowMs).toISOString();
     const effectiveSaleDate = saleDate || getTodayISO();
-    const finalMarkup = finalCost > 0 && finalAmount > 0 ? finalAmount - finalCost : undefined;
+    const finalMarkup =
+      finalCost > 0 && finalAmount > 0 ? normalizeDecimal(finalAmount - finalCost) : undefined;
     const savedItems = items.length > 0 ? items : undefined;
 
     if (mode === 'cash') {
@@ -564,7 +606,10 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       aria-modal="true"
       className="fixed inset-0 z-50 bg-black/40 flex justify-center"
     >
-      <div className="relative w-full lg:max-w-lg h-[100dvh] flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl">
+      <div
+        ref={sheetRef}
+        className="relative w-full lg:max-w-lg h-[100dvh] flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl"
+      >
         {/* Solid Deep Red DigiKhata Header (#B91C1C) */}
         <header className="shrink-0 pt-safe bg-[#B91C1C] text-white shadow-sm">
           <div className="min-h-[54px] px-2.5 sm:px-4 flex items-center gap-2">
@@ -578,7 +623,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
             </button>
             <h2 className="flex-1 min-w-0 text-sm sm:text-base font-bold leading-snug truncate">
               <bdi className="bidi-plain">
-                {tg.headerLiveTitle(formatNumber(amount), customer.name)}
+                {tg.headerLiveTitle(formatDecimalNumber(amount), customer.name)}
               </bdi>
             </h2>
           </div>
@@ -603,9 +648,10 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
             <CalcAmountBox
               variant="primary"
               accent="red"
+              decimal
               label={tg.amountLabel}
               rawValue={amountRaw}
-              active={activeField === 'amount'}
+              active={activeField === 'amount' && !noteFocused && !showDatePicker && !showSaleDatePicker && !showUdhaarDatePicker}
               placeholder="0"
               onFocusField={() => focusNumericField('amount')}
               onClearField={() => {
@@ -639,13 +685,28 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                 <span className="text-xs font-bold font-num text-[#B91C1C]">
                   {t.itemsSheet.rowSummary(
                     items.length,
-                    formatPKR(items.reduce((s, it) => s + it.total, 0))
+                    formatExactPKR(itemsTotal)
                   )}
                 </span>
               )}
               <ChevronNextIcon className="w-4 h-4 text-[#64748B]" />
             </div>
           </button>
+
+          {hasItemsMismatch && (
+            <div
+              role="status"
+              className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#B45309] flex items-start gap-2 leading-snug"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
+              <span>
+                {t.itemsSheet.mismatchInline(
+                  formatExactPKR(amount),
+                  formatExactPKR(itemsTotal)
+                )}
+              </span>
+            </div>
+          )}
 
           {/* 2b. Note Row (direct normal text keyboard) */}
           <div className="flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 min-h-[44px] focus-within:border-[#B91C1C] transition">
@@ -837,7 +898,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                           estimatedMarkup >= 0 ? 'text-[#0B6B4F]' : 'text-[#B91C1C]'
                         }`}
                       >
-                        {tg.profitPreview(formatPKR(estimatedMarkup))}
+                        {tg.profitPreview(formatExactPKR(estimatedMarkup))}
                       </p>
                     ) : null
                   }
@@ -1094,7 +1155,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               <button
                 type="button"
                 disabled={saving}
-                onClick={handleSave}
+                onClick={() => handleSave(false)}
                 className="w-full min-h-[48px] rounded-full bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.99] text-white font-bold text-base shadow-sm transition disabled:opacity-60"
               >
                 {saving
@@ -1116,7 +1177,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               <button
                 type="button"
                 disabled={saving}
-                onClick={handleSave}
+                onClick={() => handleSave(false)}
                 className="w-full min-h-[46px] rounded-full bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.99] text-white font-bold text-base shadow-sm transition disabled:opacity-60"
               >
                 {saving
@@ -1139,6 +1200,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
               enableKeyboard={
                 !itemsSheetOpen &&
+                !mismatchModalOpen &&
                 !noteFocused &&
                 !showDatePicker &&
                 !showSaleDatePicker &&
@@ -1174,6 +1236,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               onRecallMemory={(valStr) => getSetter(activeField)(valStr)}
               enableKeyboard={
                 !itemsSheetOpen &&
+                !mismatchModalOpen &&
                 !noteFocused &&
                 !showDatePicker &&
                 !showSaleDatePicker &&
@@ -1206,15 +1269,33 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         onSave={(nextItems, applyTotalAsAmount) => {
           setItems(nextItems);
           if (applyTotalAsAmount) {
-            const sum = nextItems.reduce((acc, it) => acc + it.total, 0);
+            const sum = normalizeDecimal(nextItems.reduce((acc, it) => acc + it.total, 0));
             if (sum > 0) {
-              setAmountRaw(String(Math.round(sum)));
+              setAmountRaw(String(sum));
               setActiveField('amount');
             }
           }
           setItemsSheetOpen(false);
         }}
         onClose={() => setItemsSheetOpen(false)}
+      />
+
+      <ItemsTotalMismatchModal
+        open={mismatchModalOpen}
+        lang={lang}
+        accent="red"
+        enteredAmount={amount}
+        itemsTotal={itemsTotal}
+        onUseItemsTotal={() => {
+          setAmountRaw(String(itemsTotal));
+          setActiveField('amount');
+          setMismatchModalOpen(false);
+        }}
+        onSaveAnyway={() => {
+          setMismatchModalOpen(false);
+          void handleSave(true);
+        }}
+        onCancel={() => setMismatchModalOpen(false)}
       />
     </div>
   );

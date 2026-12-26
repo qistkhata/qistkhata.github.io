@@ -504,6 +504,11 @@ export interface TranslationStrings {
     grandTotalLabel: string;
     removeItemAria: string;
     errEmptyItems: string;
+    mismatchTitle: string;
+    mismatchInline: (entered: string, itemsTotal: string) => string;
+    mismatchBody: (entered: string, itemsTotal: string) => string;
+    useItemsTotalBtn: (itemsTotal: string) => string;
+    saveAnywayBtn: string;
   };
 
   entryDetails: {
@@ -985,6 +990,10 @@ export interface TranslationStrings {
     colGave: string;
     colGot: string;
     colBalance: string;
+    entryPurchaseCash: string;
+    entryPurchaseInstallment: string;
+    entryPurchaseUdhaar: string;
+    entryPayment: string;
     totalDueNow: string;
     noEntries: string;
     moreEntriesNote: (count: number) => string;
@@ -1697,6 +1706,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       grandTotalLabel: 'آئٹمز کا کل',
       removeItemAria: 'آئٹم ہٹائیں',
       errEmptyItems: 'کم از کم ایک آئٹم کا نام، تعداد اور قیمت درج کریں۔',
+      mismatchTitle: 'رقم آئٹمز کے کل سے مختلف ہے',
+      mismatchInline: (entered, itemsTotal) =>
+        `توجہ: درج شدہ رقم (${entered}) آئٹمز کے کل (${itemsTotal}) سے مختلف ہے۔`,
+      mismatchBody: (entered, itemsTotal) =>
+        `آپ نے رقم ${entered} درج کی ہے جبکہ آئٹمز کا کل ${itemsTotal} ہے۔ کیا آپ اسے ایسے ہی محفوظ کرنا چاہتے ہیں؟`,
+      useItemsTotalBtn: (itemsTotal) => `آئٹمز کا کل استعمال کریں (${itemsTotal})`,
+      saveAnywayBtn: 'ایسے ہی محفوظ کریں',
     },
 
     entryDetails: {
@@ -2350,9 +2366,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         due ? `ماہانہ قسط: ${amt}  ·  اگلی تاریخ: ${due}` : `ماہانہ قسط: ${amt}`,
       colDate: 'تاریخ',
       colDetail: 'تفصیل',
-      colGave: 'دیا',
-      colGot: 'ملا',
+      colGave: 'خریداری',
+      colGot: 'ادائیگی',
       colBalance: 'بقایا',
+      entryPurchaseCash: 'نقد خریداری (بقایا میں شامل نہیں)',
+      entryPurchaseInstallment: 'خریداری (اقساط)',
+      entryPurchaseUdhaar: 'خریداری (ادھار)',
+      entryPayment: 'ادائیگی',
       totalDueNow: 'کل بقایا',
       noEntries: 'ابھی کوئی اندراج نہیں۔',
       moreEntriesNote: (count) => `مزید ${count} پرانے اندراجات PDF رپورٹ میں دیکھیں`,
@@ -3089,6 +3109,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       grandTotalLabel: 'Items ka kul',
       removeItemAria: 'Item hatayein',
       errEmptyItems: 'Kam az kam ek item ka naam, tadaad aur qeemat darj karein.',
+      mismatchTitle: 'Raqam items ke kul se mukhtalif hai',
+      mismatchInline: (entered, itemsTotal) =>
+        `Dhyan dein: Darj shuda raqam (${entered}) items ke kul (${itemsTotal}) se mukhtalif hai.`,
+      mismatchBody: (entered, itemsTotal) =>
+        `Aap ne raqam ${entered} darj ki hai jabke items ka kul ${itemsTotal} hai. Kya aap aise hi save karna chahte hain?`,
+      useItemsTotalBtn: (itemsTotal) => `Items ka kul istemal karein (${itemsTotal})`,
+      saveAnywayBtn: 'Aise hi save karein',
     },
 
     entryDetails: {
@@ -3743,9 +3770,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         due ? `Mahana Qist: ${amt}  ·  Agli Tarikh: ${due}` : `Mahana Qist: ${amt}`,
       colDate: 'Tarikh',
       colDetail: 'Tafseel',
-      colGave: 'Diya',
-      colGot: 'Mila',
+      colGave: 'Kharidari',
+      colGot: 'Adaigi',
       colBalance: 'Baqaya',
+      entryPurchaseCash: 'Cash Kharidari (Baqaya nahi badla)',
+      entryPurchaseInstallment: 'Kharidari (Iqsat)',
+      entryPurchaseUdhaar: 'Kharidari (Udhaar)',
+      entryPayment: 'Adaigi',
       totalDueNow: 'Kul Baqaya',
       noEntries: 'Abhi koi entry nahi.',
       moreEntriesNote: (count) => `Mazeed ${count} purani entries PDF Report mein dekhein`,
@@ -4489,6 +4520,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       grandTotalLabel: 'Items total',
       removeItemAria: 'Remove item',
       errEmptyItems: 'Enter at least one item with quantity and price.',
+      mismatchTitle: 'Amount differs from items total',
+      mismatchInline: (entered, itemsTotal) =>
+        `Note: Entered amount (${entered}) differs from items total (${itemsTotal}).`,
+      mismatchBody: (entered, itemsTotal) =>
+        `You entered ${entered}, but the items total is ${itemsTotal}. Do you want to save it anyway?`,
+      useItemsTotalBtn: (itemsTotal) => `Use items total (${itemsTotal})`,
+      saveAnywayBtn: 'Save anyway',
     },
 
     entryDetails: {
@@ -5143,9 +5181,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         due ? `Monthly: ${amt}  ·  Next Due: ${due}` : `Monthly: ${amt}`,
       colDate: 'Date',
       colDetail: 'Detail',
-      colGave: 'Gave',
-      colGot: 'Got',
+      colGave: 'Purchase',
+      colGot: 'Payment',
       colBalance: 'Balance',
+      entryPurchaseCash: 'Cash Purchase (Balance unchanged)',
+      entryPurchaseInstallment: 'Purchase (Installments)',
+      entryPurchaseUdhaar: 'Purchase (Credit)',
+      entryPayment: 'Payment',
       totalDueNow: 'Total balance',
       noEntries: 'No entries yet.',
       moreEntriesNote: (count) => `See ${count} earlier entries in PDF Report`,

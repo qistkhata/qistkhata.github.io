@@ -177,6 +177,36 @@ function normalizePaymentMethod(raw: unknown): PaymentMethod | undefined {
   return undefined;
 }
 
+function parseDecimalAmount(val: unknown): number {
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val)) return 0;
+    return Math.abs(val) < 1e-12 ? 0 : Number(val.toPrecision(12));
+  }
+  if (typeof val === 'string') {
+    const ascii = toAsciiDigits(val).replace(/[,_\s]/g, '');
+    const isNeg = ascii.startsWith('-') || /^\(.*\)$/.test(ascii);
+    const cleaned = ascii.replace(/[^0-9.]/g, '');
+    if (!cleaned) return 0;
+    const parsed = Number(cleaned);
+    if (!Number.isFinite(parsed)) return 0;
+    const signed = isNeg ? -parsed : parsed;
+    return Math.abs(signed) < 1e-12 ? 0 : Number(signed.toPrecision(12));
+  }
+  return 0;
+}
+
+function pickFirstDecimalNumber(
+  obj: Record<string, unknown>,
+  keys: string[]
+): number | undefined {
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== '') {
+      return parseDecimalAmount(obj[k]);
+    }
+  }
+  return undefined;
+}
+
 function normalizeItems(raw: unknown): EntryItem[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0) return undefined;
   const items: EntryItem[] = [];
@@ -184,11 +214,15 @@ function normalizeItems(raw: unknown): EntryItem[] | undefined {
     const rec = asRecord(raw[i]);
     if (!rec) continue;
     const name = pickFirstString(rec, ['name', 'item', 'title', 'description']) || '';
-    const qty = Math.max(1, parseAmount(rec.qty ?? rec.quantity ?? 1) || 1);
-    const totalRaw = pickFirstNumber(rec, ['total', 'amount', 'price']);
-    const unitRaw = pickFirstNumber(rec, ['unitPrice', 'rate', 'unit_price']);
-    const total = totalRaw !== undefined ? Math.max(0, totalRaw) : Math.max(0, (unitRaw || 0) * qty);
-    const unitPrice = unitRaw !== undefined ? Math.max(0, unitRaw) : Math.round(total / qty);
+    const qtyRaw = parseDecimalAmount(rec.qty ?? rec.quantity ?? 1);
+    const qty = qtyRaw > 0 ? qtyRaw : 1;
+    const totalRaw = pickFirstDecimalNumber(rec, ['total', 'amount', 'price']);
+    const unitRaw = pickFirstDecimalNumber(rec, ['unitPrice', 'rate', 'unit_price']);
+    const totalVal =
+      totalRaw !== undefined ? Math.max(0, totalRaw) : Math.max(0, (unitRaw || 0) * qty);
+    const total = Math.abs(totalVal) < 1e-12 ? 0 : Number(totalVal.toPrecision(12));
+    const unitVal = unitRaw !== undefined ? Math.max(0, unitRaw) : total / qty;
+    const unitPrice = Math.abs(unitVal) < 1e-12 ? 0 : Number(unitVal.toPrecision(12));
     if (!name && total <= 0) continue;
     items.push({
       id: pickFirstString(rec, ['id']) || `it_dk_${stableHashHex(`${i}:${name}:${total}`)}`,

@@ -13,6 +13,7 @@ import {
   scrollElementIntoVisibleArea,
   useHideableKeypad,
 } from '../hooks/useHideableKeypad';
+import { useVisualViewportFit } from '../hooks/useVisualViewportFit';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type {
   Language,
@@ -94,9 +95,13 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const amountFieldRef = useRef<HTMLDivElement | null>(null);
   const dateInputRef = useRef<HTMLInputElement | null>(null);
+  const lastSessionKeyRef = useRef<string | null>(null);
+
+  useVisualViewportFit(open, sheetRef);
 
   const {
     isCompactDevice,
@@ -115,7 +120,13 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
   }, [categories, effectiveKind]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      lastSessionKeyRef.current = null;
+      return;
+    }
+    const sessionKey = `${editingEntry?.id || 'new'}:${kind}`;
+    if (lastSessionKeyRef.current === sessionKey) return;
+    lastSessionKeyRef.current = sessionKey;
     setError('');
     setSaving(false);
     setConfirmDeleteOpen(false);
@@ -326,6 +337,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
 
   return (
     <div
+      ref={sheetRef}
       dir={dir}
       className="fixed inset-0 z-50 flex flex-col bg-[#F7F9F8] text-[#0F1F1A] h-[100dvh] overflow-hidden"
     >

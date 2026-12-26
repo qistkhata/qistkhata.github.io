@@ -8,7 +8,7 @@ import {
   formatEvaluatedFieldValue,
   hasCalcOperator,
 } from '../utils/calcExpression';
-import { formatPKR, generateId } from '../utils/formatters';
+import { formatExactPKR, generateId, normalizeDecimal } from '../utils/formatters';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
 
@@ -55,6 +55,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fieldElRefs = useRef<Record<string, HTMLElement | null>>({});
   const nameBlurTimerRef = useRef<number | null>(null);
+  const wasOpenRef = useRef(false);
 
   const [rows, setRows] = useState<DraftItemRow[]>([]);
   const [activeTarget, setActiveTarget] = useState<{
@@ -93,7 +94,9 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   };
 
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
     setError('');
     setIsNameFocused(false);
     if (nameBlurTimerRef.current !== null) {
@@ -101,12 +104,16 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       nameBlurTimerRef.current = null;
     }
     if (initialItems && initialItems.length > 0) {
-      const seeded = initialItems.map((it) => ({
-        id: it.id || generateId('itm'),
-        name: it.name || '',
-        qtyRaw: String(Math.max(1, Math.round(it.qty || 1))),
-        priceRaw: it.unitPrice > 0 ? String(Math.round(it.unitPrice)) : '',
-      }));
+      const seeded = initialItems.map((it) => {
+        const cleanQty = normalizeDecimal(it.qty);
+        const cleanPrice = normalizeDecimal(it.unitPrice);
+        return {
+          id: it.id || generateId('itm'),
+          name: it.name || '',
+          qtyRaw: cleanQty > 0 ? String(cleanQty) : '1',
+          priceRaw: cleanPrice > 0 ? String(cleanPrice) : '',
+        };
+      });
       setRows(seeded);
       setActiveTarget(null);
     } else {
@@ -180,16 +187,16 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     };
   }, [open, activeTarget]);
 
-  const evalToInt = (raw: string): number => {
+  const evalToDecimal = (raw: string): number => {
     const res = evaluateCalcExpression(raw);
-    return res.valid && res.value !== null ? Math.max(0, Math.round(res.value)) : 0;
+    return res.valid && res.value !== null ? normalizeDecimal(Math.max(0, res.value)) : 0;
   };
 
   const computedRows = useMemo(() => {
     return rows.map((row) => {
-      const qty = evalToInt(row.qtyRaw);
-      const unitPrice = evalToInt(row.priceRaw);
-      const total = qty * unitPrice;
+      const qty = evalToDecimal(row.qtyRaw);
+      const unitPrice = evalToDecimal(row.priceRaw);
+      const total = normalizeDecimal(qty * unitPrice);
       return {
         ...row,
         qty,
@@ -200,7 +207,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   }, [rows]);
 
   const grandTotal = useMemo(
-    () => computedRows.reduce((sum, r) => sum + r.total, 0),
+    () => normalizeDecimal(computedRows.reduce((sum, r) => sum + r.total, 0)),
     [computedRows]
   );
 
@@ -240,7 +247,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       if (hasCalcOperator(currentRaw)) {
         const res = evaluateCalcExpression(currentRaw);
         if (res.valid && res.value !== null) {
-          const formatted = formatEvaluatedFieldValue(res.value, 'money');
+          const formatted = formatEvaluatedFieldValue(res.value, 'decimal');
           updateRowRaw(activeTarget.rowId, rawKey, () => formatted);
         }
         return;
@@ -299,13 +306,18 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   const buildValidItems = (): EntryItem[] => {
     return computedRows
       .filter((r) => r.name.trim().length > 0 || r.total > 0)
-      .map((r, idx) => ({
-        id: r.id,
-        name: r.name.trim() || `#${idx + 1}`,
-        qty: Math.max(1, r.qty || 1),
-        unitPrice: Math.max(0, r.unitPrice),
-        total: Math.max(0, (r.qty || 1) * r.unitPrice),
-      }));
+      .map((r, idx) => {
+        const qty = r.qty > 0 ? normalizeDecimal(r.qty) : 1;
+        const unitPrice = normalizeDecimal(Math.max(0, r.unitPrice));
+        const total = normalizeDecimal(Math.max(0, qty * unitPrice));
+        return {
+          id: r.id,
+          name: r.name.trim() || `#${idx + 1}`,
+          qty,
+          unitPrice,
+          total,
+        };
+      });
   };
 
   const handleUseTotal = () => {
@@ -338,7 +350,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
               isRed ? 'text-[#B91C1C]' : 'text-[#15803D]'
             }`}
           >
-            {formatPKR(grandTotal)}
+            {formatExactPKR(grandTotal)}
           </span>
         </div>
 
@@ -351,7 +363,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
               : 'bg-[#15803D] hover:bg-[#166534]'
           }`}
         >
-          {ti.useTotalBtn(formatPKR(grandTotal))}
+          {ti.useTotalBtn(formatExactPKR(grandTotal))}
         </button>
       </div>
     </div>
@@ -466,6 +478,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                     variant="compact"
                     accent={accent}
                     prefix=""
+                    decimal
                     label={ti.qtyLabel}
                     rawValue={row.qtyRaw}
                     active={activeTarget?.rowId === row.id && activeTarget.field === 'qty'}
@@ -486,6 +499,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                     variant="compact"
                     accent={accent}
                     prefix="Rs."
+                    decimal
                     label={ti.unitPriceLabel}
                     rawValue={row.priceRaw}
                     active={activeTarget?.rowId === row.id && activeTarget.field === 'price'}
@@ -504,7 +518,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                     isRed ? 'text-[#B91C1C]' : 'text-[#15803D]'
                   }`}
                 >
-                  {formatPKR(row.total)}
+                  {formatExactPKR(row.total)}
                 </span>
               </div>
             </div>

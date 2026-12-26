@@ -45,6 +45,26 @@ export function daysSinceTimestamp(isoTimestamp?: string): number | null {
   return Math.floor(ms / (1000 * 60 * 60 * 24));
 }
 
+export function normalizeDecimal(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  if (Math.abs(n) < 1e-12) return 0;
+  return Number(n.toPrecision(12));
+}
+
+export function formatDecimalNumber(n: number): string {
+  const clean = normalizeDecimal(n || 0);
+  return clean.toLocaleString('en-PK', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 6,
+  });
+}
+
+export function formatExactPKR(amount: number): string {
+  const clean = normalizeDecimal(amount || 0);
+  const sign = clean < 0 ? '-' : '';
+  return `${sign}Rs. ${formatDecimalNumber(Math.abs(clean))}`;
+}
+
 export function formatPKR(amount: number): string {
   const rounded = Math.round(amount || 0);
   const sign = rounded < 0 ? '-' : '';
@@ -156,7 +176,7 @@ export function parseDeviceReceiptSeq(
 
 export function formatItemLine(item: EntryItem): string {
   const name = (item.name || '').trim() || 'Item';
-  return `${name} x ${formatNumber(item.qty)} = ${formatPKR(item.total)}`;
+  return `${name} x ${formatDecimalNumber(item.qty)} = ${formatExactPKR(item.total)}`;
 }
 
 export function formatItemsSummary(
@@ -167,10 +187,11 @@ export function formatItemsSummary(
   const valid = items.filter((it) => (it.name || '').trim().length > 0 || it.total > 0);
   if (valid.length === 0) return null;
   const first = valid[0];
-  const firstName = (first.name || '').trim() || formatPKR(first.total);
+  const firstName = (first.name || '').trim() || formatExactPKR(first.total);
+  const qty = normalizeDecimal(first.qty);
   const firstLabel =
-    first.qty > 1 && (first.name || '').trim().length > 0
-      ? `${firstName} x ${formatNumber(first.qty)}`
+    qty > 0 && qty !== 1 && (first.name || '').trim().length > 0
+      ? `${firstName} x ${formatDecimalNumber(qty)}`
       : firstName;
   if (valid.length === 1) return firstLabel;
   return `${firstLabel} ${moreSuffix(valid.length - 1)}`;

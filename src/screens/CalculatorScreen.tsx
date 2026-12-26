@@ -313,7 +313,10 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
         evaluateFieldInPlace(activeField);
         setActiveField((prev) => {
           const idx = FIELD_ORDER.indexOf(prev);
-          return FIELD_ORDER[(idx + 1) % FIELD_ORDER.length];
+          if (idx >= 0 && idx < FIELD_ORDER.length - 1) {
+            return FIELD_ORDER[idx + 1];
+          }
+          return prev;
         });
         return;
       }

@@ -7,6 +7,7 @@ import {
   type ComputedSupplierEntry,
   formatDate,
   formatDateTime,
+  formatExactPKR,
   formatItemLine,
   formatPKR,
 } from '../utils/formatters';
@@ -157,7 +158,7 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
               isRed ? 'text-[#B91C1C]' : 'text-[#1C5E36]'
             }`}
           >
-            {formatPKR(entry.amount)}
+            {formatExactPKR(entry.amount)}
           </p>
         </div>
 

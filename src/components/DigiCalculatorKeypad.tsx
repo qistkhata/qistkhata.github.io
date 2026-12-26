@@ -101,44 +101,97 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
 
   useEffect(() => {
     if (!enableKeyboard) return;
+    const mapCodeFallback = (code: string): DigiKeypadKey | null => {
+      switch (code) {
+        case 'Numpad0':
+          return '0';
+        case 'Numpad1':
+          return '1';
+        case 'Numpad2':
+          return '2';
+        case 'Numpad3':
+          return '3';
+        case 'Numpad4':
+          return '4';
+        case 'Numpad5':
+          return '5';
+        case 'Numpad6':
+          return '6';
+        case 'Numpad7':
+          return '7';
+        case 'Numpad8':
+          return '8';
+        case 'Numpad9':
+          return '9';
+        case 'NumpadDecimal':
+          return '.';
+        case 'NumpadAdd':
+          return '+';
+        case 'NumpadSubtract':
+          return '-';
+        case 'NumpadMultiply':
+          return '×';
+        case 'NumpadDivide':
+          return '÷';
+        case 'NumpadEnter':
+          return 'ENTER';
+        default:
+          return null;
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+
       const target = e.target as HTMLElement | null;
       if (target) {
         const tag = target.tagName;
+        if (target.isContentEditable) return;
         if (tag === 'TEXTAREA' || tag === 'SELECT') return;
         if (tag === 'INPUT') {
           const inp = target as HTMLInputElement;
-          // Only bypass physical keyboard shortcuts when user is typing in a real editable text/date input
+          // Bypass physical keyboard shortcuts when typing in a real editable text/date input
           if (!inp.readOnly && inp.inputMode !== 'none') {
             return;
           }
         }
+        // Let real focused buttons/links handle Enter naturally
+        if ((e.key === 'Enter' || e.code === 'NumpadEnter') && (tag === 'BUTTON' || tag === 'A')) {
+          return;
+        }
       }
 
+      const op = normalizeOperatorChar(e.key);
       if (e.key >= '0' && e.key <= '9') {
         e.preventDefault();
         onKeyPress(e.key as DigiKeypadKey);
-      } else if (e.key === '.') {
+      } else if (e.key === '.' || (e.code === 'NumpadDecimal' && e.key === ',')) {
         e.preventDefault();
         onKeyPress('.');
       } else if (e.key === '%') {
         e.preventDefault();
         onKeyPress('%');
-      } else if (normalizeOperatorChar(e.key) !== null) {
+      } else if (op !== null) {
         e.preventDefault();
-        onKeyPress(normalizeOperatorChar(e.key)! as DigiKeypadKey);
+        onKeyPress(op as DigiKeypadKey);
       } else if (e.key === '=') {
         e.preventDefault();
         onKeyPress('=');
       } else if (e.key === 'Backspace') {
         e.preventDefault();
         onKeyPress('BACKSPACE');
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
+      } else if (e.key === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Tab') {
         e.preventDefault();
         onKeyPress('ENTER');
       } else if (e.key === 'Escape') {
         e.preventDefault();
         onKeyPress('AC');
+      } else {
+        const numpadKey = mapCodeFallback(e.code);
+        if (numpadKey !== null) {
+          e.preventDefault();
+          onKeyPress(numpadKey);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);

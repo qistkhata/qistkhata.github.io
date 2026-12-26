@@ -226,12 +226,17 @@ export function formatPlainNumberWithCommas(raw: string): string {
  * Formats an evaluated result for replacing the active field value.
  * - Money & months modes: round to nearest integer (nearest rupee / whole month), clamped >= 0.
  * - Percent mode: up to 2 decimal places, clamped >= 0.
+ * - Decimal mode: preserves exact typed decimal precision (stripping tiny float noise), clamped >= 0.
  */
 export function formatEvaluatedFieldValue(
   value: number,
-  mode: 'money' | 'percent' | 'months'
+  mode: 'money' | 'percent' | 'months' | 'decimal'
 ): string {
   const safe = Math.max(0, value);
+  if (mode === 'decimal') {
+    const cleaned = Math.abs(safe) < 1e-12 ? 0 : Number(safe.toPrecision(12));
+    return String(cleaned);
+  }
   if (mode === 'percent') {
     const rounded = Math.round(safe * 100) / 100;
     return String(rounded);

@@ -6,7 +6,7 @@ import {
   hasCalcOperator,
   tokenizeForDisplay,
 } from '../utils/calcExpression';
-import { formatNumber } from '../utils/formatters';
+import { formatDecimalNumber, formatNumber } from '../utils/formatters';
 
 interface CalcAmountBoxProps {
   /** Primary large box at top of DigiKhata screen, or compact secondary field */
@@ -17,6 +17,8 @@ interface CalcAmountBoxProps {
   label?: string;
   rawValue: string;
   active: boolean;
+  /** When true, preserve decimal digits in live expression results (for Qty / unit price / decimal amounts) */
+  decimal?: boolean;
   placeholder?: string;
   onFocusField: () => void;
   onClearField: () => void;
@@ -62,6 +64,7 @@ export const CalcAmountBox: React.FC<CalcAmountBoxProps> = ({
   label,
   rawValue,
   active,
+  decimal = false,
   placeholder = '0',
   onFocusField,
   onClearField,
@@ -74,18 +77,24 @@ export const CalcAmountBox: React.FC<CalcAmountBoxProps> = ({
 
   const activeBorder =
     accent === 'red'
-      ? 'border-[#B91C1C] ring-2 ring-[#B91C1C]/15 bg-white'
-      : 'border-[#15803D] ring-2 ring-[#15803D]/15 bg-white';
+      ? 'border-[#B91C1C] ring-4 ring-[#B91C1C]/20 bg-[#FEF2F2]/40'
+      : 'border-[#15803D] ring-4 ring-[#15803D]/20 bg-[#ECFDF5]/40';
+  const activeDotColor = accent === 'red' ? 'bg-[#B91C1C]' : 'bg-[#15803D]';
   const inactiveBorder = 'border-[#CBD5E1] bg-white hover:border-[#94A3B8]';
   const amountColor =
     accent === 'red' ? 'text-[#B91C1C]' : 'text-[#15803D]';
+
+  const formatLiveEval = (val: number): string =>
+    decimal
+      ? formatDecimalNumber(Math.max(0, val))
+      : formatNumber(Math.max(0, Math.round(val)));
 
   if (variant === 'primary') {
     const mainNumberText = !rawValue
       ? placeholder
       : isExpr
         ? hasLiveResult
-          ? formatNumber(Math.max(0, Math.round(evalRes.value!)))
+          ? formatLiveEval(evalRes.value!)
           : formatPlainNumberWithCommas(rawValue)
         : formatPlainNumberWithCommas(rawValue);
 
@@ -120,7 +129,13 @@ export const CalcAmountBox: React.FC<CalcAmountBoxProps> = ({
 
           {/* Top bar: small field label + optional clear button */}
           <div className="flex items-center justify-between gap-2 min-h-[24px]">
-            <span className="text-xs font-bold text-[#64748B] truncate">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#64748B] truncate">
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full shrink-0 ${activeDotColor}`}
+                />
+              )}
               <bdi className="bidi-plain">{label || ''}</bdi>
             </span>
 
@@ -181,8 +196,14 @@ export const CalcAmountBox: React.FC<CalcAmountBoxProps> = ({
   return (
     <div className="min-w-0">
       {label && (
-        <p className="text-[11px] font-bold text-[#4A5D56] mb-1 truncate leading-tight">
-          {label}
+        <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#4A5D56] mb-1 truncate leading-tight">
+          {active && (
+            <span
+              aria-hidden="true"
+              className={`w-2 h-2 rounded-full shrink-0 ${activeDotColor}`}
+            />
+          )}
+          <span className="truncate">{label}</span>
         </p>
       )}
       <div
@@ -230,7 +251,7 @@ export const CalcAmountBox: React.FC<CalcAmountBoxProps> = ({
               </div>
               {hasLiveResult && (
                 <div className="text-[11px] font-bold font-num text-[var(--theme-primary)] leading-tight">
-                  = {formatNumber(Math.max(0, Math.round(evalRes.value!)))}
+                  = {formatLiveEval(evalRes.value!)}
                 </div>
               )}
             </div>

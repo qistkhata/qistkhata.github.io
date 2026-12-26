@@ -4,6 +4,8 @@ import {
   type BillSummaryParams,
   calculateBalancePlan,
   formatDate,
+  formatDecimalNumber,
+  formatExactPKR,
   formatNumber,
   formatPKR,
   getTodayISO,
@@ -689,8 +691,8 @@ export function renderThermalReceiptCanvas(
 
       for (const it of validItems) {
         const itemName = (it.name || '').trim() || 'Item';
-        const qtyRate = `${formatNumber(it.qty)} × ${formatPKR(it.unitPrice)}`;
-        const lineTotal = formatPKR(it.total);
+        const qtyRate = `${formatDecimalNumber(it.qty)} × ${formatExactPKR(it.unitPrice)}`;
+        const lineTotal = formatExactPKR(it.total);
 
         const ny = y;
         commands.push((ctx) => {
@@ -742,7 +744,7 @@ export function renderThermalReceiptCanvas(
     pushKeyValueRow(tr.previousBalance, formatPKR(params.previousBalance), { isNum: true });
   }
   if (params.thisSale !== undefined) {
-    pushKeyValueRow(tr.thisSale, formatPKR(params.thisSale), { isNum: true, bold: true });
+    pushKeyValueRow(tr.thisSale, formatExactPKR(params.thisSale), { isNum: true, bold: true });
   }
   if (params.paymentReceived !== undefined && params.paymentReceived > 0) {
     pushKeyValueRow(tr.paymentReceived, formatPKR(params.paymentReceived), {

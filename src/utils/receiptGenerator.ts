@@ -8,6 +8,8 @@ import {
   type InstallmentScheduleRow,
   calculateBalancePlan,
   formatDate,
+  formatDecimalNumber,
+  formatExactPKR,
   formatItemLine,
   formatMonthLabel,
   formatNumber,
@@ -145,7 +147,7 @@ export async function generateBillReceiptImage(
   if (params.thisSale !== undefined) {
     rows.push({
       label: tr.thisSale,
-      value: formatPKR(params.thisSale),
+      value: formatExactPKR(params.thisSale),
       isNumericLtr: true,
       valueColor: '#B91C1C',
     });
@@ -402,7 +404,7 @@ export async function generateBillReceiptImage(
       ctx.fillStyle = '#4A5D56';
       ctx.font = `500 16px ${SYSTEM_NUM_FONT}`;
       ctx.fillText(
-        `${formatNumber(it.qty)} × ${formatPKR(it.unitPrice)}`,
+        `${formatDecimalNumber(it.qty)} × ${formatExactPKR(it.unitPrice)}`,
         colQtyX,
         itemY,
         165
@@ -411,7 +413,7 @@ export async function generateBillReceiptImage(
       ctx.textAlign = endAlign;
       ctx.fillStyle = '#0F1F1A';
       ctx.font = `700 18px ${SYSTEM_NUM_FONT}`;
-      ctx.fillText(formatPKR(it.total), colTotalX, itemY, 150);
+      ctx.fillText(formatExactPKR(it.total), colTotalX, itemY, 150);
 
       itemY += itemLineStep;
     }
@@ -602,12 +604,14 @@ export async function generateLedgerStatementImage(params: {
       const detailLabel =
         e.note ||
         (e.type === 'gave_cash'
-          ? t.ledger.entryGaveCash
+          ? tl.entryPurchaseCash
           : e.type === 'gave_installment'
-            ? t.ledger.entryGaveInstallment
+            ? e.isUdhaar
+              ? tl.entryPurchaseUdhaar
+              : tl.entryPurchaseInstallment
             : e.isAdvance
               ? t.ledger.entryAdvance
-              : t.ledger.entryGot);
+              : tl.entryPayment);
       const shortDetail =
         detailLabel.length > 26 ? `${detailLabel.slice(0, 25)}…` : detailLabel;
 

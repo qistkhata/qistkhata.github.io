@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Calculator,
@@ -15,6 +16,7 @@ import {
   scrollElementIntoVisibleArea,
   useHideableKeypad,
 } from '../hooks/useHideableKeypad';
+import { useVisualViewportFit } from '../hooks/useVisualViewportFit';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import { DEFAULT_WALLET_ACCOUNT_ID } from '../db/indexedDb';
 import type {
@@ -34,14 +36,17 @@ import {
 } from '../utils/calcExpression';
 import {
   formatDate,
-  formatNumber,
+  formatDecimalNumber,
+  formatExactPKR,
   formatPKR,
   generateId,
   getTodayISO,
+  normalizeDecimal,
 } from '../utils/formatters';
 import { AddItemsSheet } from './AddItemsSheet';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
+import { ItemsTotalMismatchModal } from './ItemsTotalMismatchModal';
 import { WalletAccountSelectRow } from './WalletAccountSelectRow';
 
 interface SupplierEntrySheetProps {
@@ -93,6 +98,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   const [selectedWalletAccountId, setSelectedWalletAccountId] = useState<string | null>(
     defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID
   );
+  const [mismatchModalOpen, setMismatchModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -107,11 +113,21 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     hideKeypad,
   } = useHideableKeypad(true);
 
+  const sheetRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const amountFieldRef = useRef<HTMLDivElement | null>(null);
+  const lastSessionKeyRef = useRef<string | null>(null);
+
+  useVisualViewportFit(open, sheetRef);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      lastSessionKeyRef.current = null;
+      return;
+    }
+    const sessionKey = `${supplier.id}:${type}`;
+    if (lastSessionKeyRef.current === sessionKey) return;
+    lastSessionKeyRef.current = sessionKey;
     setAmountRaw('');
     setKeypadOpen(true);
     setItems([]);
@@ -124,6 +140,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     setSelectedWalletAccountId(
       walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
     );
+    setMismatchModalOpen(false);
     setError('');
   }, [open, type, supplier, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
@@ -161,7 +178,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
 
   const evalAmount = (raw: string): number => {
     const res = evaluateCalcExpression(raw);
-    return res.valid && res.value !== null ? Math.max(0, Math.round(res.value)) : 0;
+    return res.valid && res.value !== null ? normalizeDecimal(Math.max(0, res.value)) : 0;
   };
 
   const evaluateInPlace = useCallback(() => {
@@ -169,7 +186,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       if (!prev) return prev;
       const res = evaluateCalcExpression(prev);
       if (!res.valid || res.value === null) return prev;
-      return formatEvaluatedFieldValue(res.value, 'money');
+      return formatEvaluatedFieldValue(res.value, 'decimal');
     });
   }, []);
 
@@ -199,11 +216,25 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   const amount = evalAmount(amountRaw);
   const nextPayable = isPurchase ? currentPayable + amount : currentPayable - amount;
 
-  const handleSave = async () => {
+  const itemsTotal = normalizeDecimal(items.reduce((s, it) => s + it.total, 0));
+  const hasItemsMismatch =
+    items.length > 0 && itemsTotal > 0 && Math.abs(amount - itemsTotal) > 0.001;
+
+  const handleSave = async (bypassMismatchWarning = false) => {
     setError('');
     const finalAmount = evalAmount(amountRaw);
     if (finalAmount <= 0) {
       setError(ts.errAmountRequired);
+      return;
+    }
+
+    if (
+      !bypassMismatchWarning &&
+      items.length > 0 &&
+      itemsTotal > 0 &&
+      Math.abs(finalAmount - itemsTotal) > 0.001
+    ) {
+      setMismatchModalOpen(true);
       return;
     }
 
@@ -236,8 +267,8 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   };
 
   const headerTitle = isPurchase
-    ? ts.purchaseHeaderLiveTitle(formatNumber(amount), supplier.name)
-    : ts.paymentHeaderLiveTitle(formatNumber(amount), supplier.name);
+    ? ts.purchaseHeaderLiveTitle(formatDecimalNumber(amount), supplier.name)
+    : ts.paymentHeaderLiveTitle(formatDecimalNumber(amount), supplier.name);
 
   return (
     <div
@@ -246,7 +277,10 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       aria-modal="true"
       className="fixed inset-0 z-50 bg-black/40 flex justify-center"
     >
-      <div className="relative w-full lg:max-w-lg h-[100dvh] flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl">
+      <div
+        ref={sheetRef}
+        className="relative w-full lg:max-w-lg h-[100dvh] flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl"
+      >
         {/* Solid Deep Red (#B91C1C) for Purchase / Deep Green (#15803D) for Payment Paid */}
         <header
           className={`shrink-0 pt-safe text-white shadow-sm ${
@@ -283,9 +317,10 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
             <CalcAmountBox
               variant="primary"
               accent={accent}
+              decimal
               label={ts.amountLabel}
               rawValue={amountRaw}
-              active={true}
+              active={!noteFocused && !showDatePicker}
               placeholder="0"
               onFocusField={() => {
                 if (isCompactDevice) showKeypad();
@@ -345,13 +380,28 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
                 >
                   {t.itemsSheet.rowSummary(
                     items.length,
-                    formatPKR(items.reduce((s, it) => s + it.total, 0))
+                    formatExactPKR(itemsTotal)
                   )}
                 </span>
               )}
               <ChevronNextIcon className="w-4 h-4 text-[#64748B]" />
             </div>
           </button>
+
+          {hasItemsMismatch && (
+            <div
+              role="status"
+              className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#B45309] flex items-start gap-2 leading-snug"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
+              <span>
+                {t.itemsSheet.mismatchInline(
+                  formatExactPKR(amount),
+                  formatExactPKR(itemsTotal)
+                )}
+              </span>
+            </div>
+          )}
 
           {/* 2b. Note Row (direct normal text keyboard) */}
           <div
@@ -497,7 +547,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               <button
                 type="button"
                 disabled={saving}
-                onClick={handleSave}
+                onClick={() => handleSave(false)}
                 className={`w-full min-h-[48px] rounded-full text-white font-bold text-base shadow-sm active:scale-[0.99] transition disabled:opacity-60 ${
                   isPurchase
                     ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
@@ -521,7 +571,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               <button
                 type="button"
                 disabled={saving}
-                onClick={handleSave}
+                onClick={() => handleSave(false)}
                 className={`w-full min-h-[46px] rounded-full text-white font-bold text-base shadow-sm active:scale-[0.99] transition disabled:opacity-60 ${
                   isPurchase
                     ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
@@ -544,7 +594,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => setAmountRaw(valStr)}
-              enableKeyboard={!itemsSheetOpen && !noteFocused && !showDatePicker}
+              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </>
@@ -573,7 +623,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
               onRecallMemory={(valStr) => setAmountRaw(valStr)}
-              enableKeyboard={!itemsSheetOpen && !noteFocused && !showDatePicker}
+              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </div>
@@ -605,14 +655,31 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
         onSave={(nextItems, applyTotalAsAmount) => {
           setItems(nextItems);
           if (applyTotalAsAmount) {
-            const sum = nextItems.reduce((acc, it) => acc + it.total, 0);
+            const sum = normalizeDecimal(nextItems.reduce((acc, it) => acc + it.total, 0));
             if (sum > 0) {
-              setAmountRaw(String(Math.round(sum)));
+              setAmountRaw(String(sum));
             }
           }
           setItemsSheetOpen(false);
         }}
         onClose={() => setItemsSheetOpen(false)}
+      />
+
+      <ItemsTotalMismatchModal
+        open={mismatchModalOpen}
+        lang={lang}
+        accent={accent}
+        enteredAmount={amount}
+        itemsTotal={itemsTotal}
+        onUseItemsTotal={() => {
+          setAmountRaw(String(itemsTotal));
+          setMismatchModalOpen(false);
+        }}
+        onSaveAnyway={() => {
+          setMismatchModalOpen(false);
+          void handleSave(true);
+        }}
+        onCancel={() => setMismatchModalOpen(false)}
       />
     </div>
   );
