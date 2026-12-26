@@ -11,6 +11,7 @@ import {
   formatItemLine,
   formatPKR,
 } from '../utils/formatters';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 
 interface CustomerEntryDetailsProps {
   mode: 'customer';
@@ -52,6 +53,7 @@ function formatEntryDateAndTime(
 
 export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
   const { entry, lang, onClose } = props;
+  useBackHandler(Boolean(entry), BACK_PRIORITY.DIALOG, onClose);
   if (!entry) return null;
 
   const t = getTranslations(lang);

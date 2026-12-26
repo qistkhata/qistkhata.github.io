@@ -37,6 +37,12 @@ import {
 import { CalcAmountBox } from './CalcAmountBox';
 import { ConfirmModal } from './ConfirmModal';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from './DiscardChangesModal';
 
 interface WalletEntrySheetProps {
   open: boolean;
@@ -104,6 +110,9 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
 
   useVisualViewportFit(open, sheetRef);
 
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const initialSnapshotRef = useRef('');
+
   const {
     isCompactDevice,
     keypadOpen,
@@ -131,6 +140,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
     setError('');
     setSaving(false);
     setConfirmDeleteOpen(false);
+    setDiscardOpen(false);
     setAddingCatOpen(false);
     setNewCatName('');
     setNoteFocused(false);
@@ -139,26 +149,35 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
     setKeypadOpen(true);
 
     if (editingEntry) {
-      setAmountRaw(editingEntry.amount > 0 ? String(Math.round(editingEntry.amount)) : '');
-      setAccountId(editingEntry.accountId || defaultAccountId || accounts[0]?.id || '');
-      setToAccountId(
+      const initAmt = editingEntry.amount > 0 ? String(Math.round(editingEntry.amount)) : '';
+      const initAcc = editingEntry.accountId || defaultAccountId || accounts[0]?.id || '';
+      const initToAcc =
         editingEntry.toAccountId ||
-          accounts.find((a) => a.id !== editingEntry.accountId)?.id ||
-          ''
-      );
-      setCategoryId(editingEntry.categoryId || '');
-      setDate(normalizeLocalDateISO(editingEntry.date));
-      setNote(editingEntry.note || '');
+        accounts.find((a) => a.id !== editingEntry.accountId)?.id ||
+        '';
+      const initCat = editingEntry.categoryId || '';
+      const initDate = normalizeLocalDateISO(editingEntry.date);
+      const initNote = editingEntry.note || '';
+      setAmountRaw(initAmt);
+      setAccountId(initAcc);
+      setToAccountId(initToAcc);
+      setCategoryId(initCat);
+      setDate(initDate);
+      setNote(initNote);
+      initialSnapshotRef.current = JSON.stringify([initAmt, initAcc, initToAcc, initCat, initDate, initNote]);
     } else {
-      setAmountRaw('');
       const initialAcc = defaultAccountId || accounts[0]?.id || '';
-      setAccountId(initialAcc);
       const otherAcc = accounts.find((a) => a.id !== initialAcc)?.id || '';
-      setToAccountId(otherAcc);
       const firstCat = categories.find((c) => c.kind === kind && !c.isSystem);
-      setCategoryId(firstCat?.id || '');
-      setDate(getLocalTodayISO());
+      const initCat = firstCat?.id || '';
+      const initDate = getLocalTodayISO();
+      setAmountRaw('');
+      setAccountId(initialAcc);
+      setToAccountId(otherAcc);
+      setCategoryId(initCat);
+      setDate(initDate);
       setNote('');
+      initialSnapshotRef.current = JSON.stringify(['', initialAcc, otherAcc, initCat, initDate, '']);
     }
   }, [open, editingEntry, kind, defaultAccountId, accounts, categories, setKeypadOpen]);
 
@@ -206,6 +225,34 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
     [error, evaluateInPlace]
   );
 
+  const currentSnapshot = JSON.stringify([amountRaw, accountId, toAccountId, categoryId, date, note]);
+  const isDirty = open && currentSnapshot !== initialSnapshotRef.current;
+
+  const requestClose = () => {
+    if (saving) return;
+    handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
+  };
+
+  const handleHeaderBack = () => {
+    if (isCompactDevice && keypadOpen) {
+      hideKeypad();
+      return;
+    }
+    requestClose();
+  };
+
+  useBackHandler(
+    open && isCompactDevice && keypadOpen && !confirmDeleteOpen && !discardOpen,
+    BACK_PRIORITY.KEYPAD,
+    hideKeypad
+  );
+
+  useBackHandler(
+    open && (!isCompactDevice || !keypadOpen) && !confirmDeleteOpen && !discardOpen,
+    BACK_PRIORITY.SHEET,
+    requestClose
+  );
+
   if (!open) return null;
 
   const currentAmount = evalAmount(amountRaw);
@@ -236,14 +283,6 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       : effectiveKind === 'out'
         ? tw.entryTitleOut(amountFormatted)
         : tw.entryTitleTransfer(amountFormatted);
-
-  const handleHeaderBack = () => {
-    if (isCompactDevice && keypadOpen) {
-      hideKeypad();
-      return;
-    }
-    onClose();
-  };
 
   const handleQuickAddCatSubmit = async () => {
     if (effectiveKind === 'transfer') return;
@@ -749,6 +788,16 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
         busy={saving}
         onConfirm={() => void handleConfirmDelete()}
         onCancel={() => setConfirmDeleteOpen(false)}
+      />
+
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onClose();
+        }}
       />
     </div>
   );

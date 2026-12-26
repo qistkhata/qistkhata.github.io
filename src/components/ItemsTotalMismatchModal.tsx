@@ -3,6 +3,7 @@ import { AlertTriangle, X } from 'lucide-react';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { Language } from '../types/models';
 import { formatExactPKR } from '../utils/formatters';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 
 interface ItemsTotalMismatchModalProps {
   open: boolean;
@@ -25,6 +26,8 @@ export const ItemsTotalMismatchModal: React.FC<ItemsTotalMismatchModalProps> = (
   onSaveAnyway,
   onCancel,
 }) => {
+  useBackHandler(open, BACK_PRIORITY.CONFIRM_DIALOG, onCancel);
+
   if (!open) return null;
   const t = getTranslations(lang);
   const ti = t.itemsSheet;

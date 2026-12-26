@@ -7,6 +7,12 @@ import {
   formatPKR,
   generateId,
 } from '../utils/formatters';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from './DiscardChangesModal';
 
 interface BusinessSwitcherModalProps {
   open: boolean;
@@ -33,6 +39,8 @@ export const BusinessSwitcherModal: React.FC<BusinessSwitcherModalProps> = ({
 }) => {
   const t = getTranslations(lang);
   const tb = t.business;
+
+  useBackHandler(open, BACK_PRIORITY.DIALOG, onClose);
 
   if (!open) return null;
 
@@ -158,13 +166,29 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setDiscardOpen(false);
+      return;
+    }
     setName(editingBusiness?.name || '');
     setPhone(editingBusiness?.phone || '');
     setError('');
+    setDiscardOpen(false);
   }, [open, editingBusiness]);
+
+  const initialName = editingBusiness?.name || '';
+  const initialPhone = editingBusiness?.phone || '';
+  const isDirty = name !== initialName || phone !== initialPhone;
+
+  const requestClose = () => {
+    if (saving) return;
+    handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
+  };
+
+  useBackHandler(open && !discardOpen, BACK_PRIORITY.DIALOG, requestClose);
 
   if (!open) return null;
 
@@ -213,7 +237,7 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label={t.close}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
           >
@@ -269,7 +293,7 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="min-h-[48px] px-5 rounded-xl border border-[#CBD5E1] text-sm font-semibold text-[#334155]"
             >
               {t.cancel}
@@ -277,6 +301,15 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
           </div>
         </form>
       </div>
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onClose();
+        }}
+      />
     </div>
   );
 };

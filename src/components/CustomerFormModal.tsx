@@ -4,6 +4,12 @@ import { getTranslations } from '../i18n/translations';
 import type { Customer, Language } from '../types/models';
 import { generateId, normalizeSearchText, toAsciiDigits } from '../utils/formatters';
 import { pickDeviceContact, supportsContactPicker } from '../utils/platform';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from './DiscardChangesModal';
 
 interface CustomerFormModalProps {
   open: boolean;
@@ -64,6 +70,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const [error, setError] = useState('');
   const [duplicateMatch, setDuplicateMatch] = useState<Customer | null>(null);
   const [saving, setSaving] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
 
   const scrollFieldIntoView = (el: HTMLElement | null) => {
     if (!el) return;
@@ -91,7 +98,10 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setDiscardOpen(false);
+      return;
+    }
     if (editingCustomer) {
       setForm({
         name: editingCustomer.name,
@@ -109,7 +119,36 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     }
     setError('');
     setDuplicateMatch(null);
+    setDiscardOpen(false);
   }, [open, editingCustomer, initialName]);
+
+  const baseForm = editingCustomer
+    ? {
+        name: editingCustomer.name,
+        phone: editingCustomer.phone,
+        address: editingCustomer.address,
+        cnic: editingCustomer.cnic,
+        guarantorName: editingCustomer.guarantorName,
+        guarantorPhone: editingCustomer.guarantorPhone,
+      }
+    : {
+        ...EMPTY_FORM,
+        name: (initialName || '').trim(),
+      };
+  const isDirty =
+    form.name !== baseForm.name ||
+    form.phone !== baseForm.phone ||
+    form.address !== baseForm.address ||
+    form.cnic !== baseForm.cnic ||
+    form.guarantorName !== baseForm.guarantorName ||
+    form.guarantorPhone !== baseForm.guarantorPhone;
+
+  const requestClose = () => {
+    if (saving) return;
+    handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
+  };
+
+  useBackHandler(open && !discardOpen, BACK_PRIORITY.DIALOG, requestClose);
 
   // Fit modal backdrop to visualViewport and keep focused input visible when OS keyboard opens
   useEffect(() => {
@@ -260,7 +299,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label={t.close}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3] shrink-0"
           >
@@ -447,7 +486,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="min-h-[48px] px-5 rounded-xl border border-[#CBD5E1] bg-white text-sm font-semibold text-[#334155]"
             >
               {t.cancel}
@@ -455,6 +494,15 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           </div>
         </form>
       </div>
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onClose();
+        }}
+      />
     </div>
   );
 };

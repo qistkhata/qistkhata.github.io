@@ -107,6 +107,12 @@ import type {
   WalletEntry,
 } from './types/models';
 import {
+  BACK_PRIORITY,
+  installBackNavigation,
+  replaceHistoryUrlSafe,
+  useBackHandler,
+} from './utils/backNavigation';
+import {
   type ParsedCsvBackup,
   downloadCsvFile,
   exportSnapshotToCsv,
@@ -442,13 +448,94 @@ export default function App() {
     if (isOAuthCallbackHash(window.location.hash)) return;
     const nextHash = buildHashRoute(activeTab, ledgerCustomerId, ledgerSupplierId);
     if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
+      replaceHistoryUrlSafe(nextHash);
     }
   }, [loading, activeTab, ledgerCustomerId, ledgerSupplierId]);
 
   const showToast = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
   }, []);
+
+  const isPinLocked = Boolean(
+    !unlocked &&
+      snapshot.settings.pinEnabled &&
+      snapshot.settings.pinHash &&
+      snapshot.settings.pinSalt
+  );
+
+  // Install Android / browser Back button sentinel guard once loaded and not in Google OAuth redirect.
+  useEffect(() => {
+    if (loading) return;
+    if (isOAuthCallbackHash(window.location.hash)) return;
+    return installBackNavigation({
+      isBlocked: () => isOAuthCallbackHash(window.location.hash),
+      isOAuthHash: isOAuthCallbackHash,
+      exitWindowMs: 2500,
+      onExitPrompt: () => {
+        showToast(getTranslations(latestLangRef.current).backNav.pressAgainToExit);
+      },
+    });
+  }, [loading, showToast]);
+
+  // Step 4: Any non-Home tab returns directly to Home on Back.
+  useBackHandler(
+    !loading && !isPinLocked && !ledgerCustomerId && !ledgerSupplierId && activeTab !== 'dashboard',
+    BACK_PRIORITY.TAB,
+    () => {
+      setLedgerCustomerId(null);
+      setLedgerSupplierId(null);
+      setPreviousTab('dashboard');
+      setCalculatorCustomerId(null);
+      setActiveTab('dashboard');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    }
+  );
+
+  // Step 3: Customer / Supplier ledger screens return to their list on Back.
+  useBackHandler(
+    !loading && !isPinLocked && Boolean(ledgerCustomerId),
+    BACK_PRIORITY.LEDGER,
+    () => setLedgerCustomerId(null)
+  );
+
+  useBackHandler(
+    !loading && !isPinLocked && Boolean(ledgerSupplierId),
+    BACK_PRIORITY.LEDGER,
+    () => setLedgerSupplierId(null)
+  );
+
+  // Step 2: Drive modals in App.tsx (prunePrompt already uses ConfirmModal).
+  useBackHandler(
+    !loading && !isPinLocked && Boolean(driveBackupsList) && !encryptedRestorePrompt,
+    BACK_PRIORITY.DIALOG,
+    () => {
+      if (!backupBusy) {
+        setDriveBackupsList(null);
+        setSelectedBackupToRestore(null);
+      }
+    }
+  );
+
+  useBackHandler(
+    !loading && !isPinLocked && Boolean(encryptedRestorePrompt),
+    BACK_PRIORITY.DRIVE_PASSWORD_DIALOG,
+    () => {
+      const prompt = encryptedRestorePromptRef.current;
+      if (prompt?.mode === 'sync') {
+        syncPasswordBlockedRef.current = true;
+        autoSyncRef.current?.pauseError();
+      }
+      setEncryptedRestorePrompt(null);
+      setDecryptPassword('');
+      setDecryptError('');
+    }
+  );
+
+  useBackHandler(
+    !loading && !isPinLocked && Boolean(driveFallbackModal),
+    BACK_PRIORITY.DIALOG,
+    () => setDriveFallbackModal(null)
+  );
 
   useEffect(() => {
     if (!toast) return;
@@ -1991,7 +2078,7 @@ export default function App() {
               nextReceiptSeq={snapshot.settings.nextReceiptSeq}
               deviceId={snapshot.settings.deviceId}
               initialCustomerId={calculatorCustomerId}
-              onBack={() => handleSelectTab(previousTab)}
+              onBack={() => handleSelectTab('dashboard')}
               onSaveEntries={handleSaveLedgerEntries}
               onShowToast={showToast}
             />

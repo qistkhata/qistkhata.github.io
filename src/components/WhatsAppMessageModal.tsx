@@ -11,6 +11,7 @@ import {
   buildWhatsAppReminderMessage,
   buildWhatsAppUrl,
 } from '../utils/formatters';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 
 interface WhatsAppMessageModalProps {
   reminder: WhatsAppReminderParams | null;
@@ -32,6 +33,8 @@ export const WhatsAppMessageModal: React.FC<WhatsAppMessageModalProps> = ({
     setMessageLang(appLang);
     setMessageText(buildWhatsAppReminderMessage(reminder, appLang));
   }, [reminder, appLang]);
+
+  useBackHandler(Boolean(reminder), BACK_PRIORITY.DIALOG, onClose);
 
   if (!reminder) return null;
 

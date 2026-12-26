@@ -3,6 +3,12 @@ import { X } from 'lucide-react';
 import { getTranslations } from '../i18n/translations';
 import type { Language, Supplier } from '../types/models';
 import { generateId } from '../utils/formatters';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from './DiscardChangesModal';
 
 interface SupplierFormModalProps {
   open: boolean;
@@ -32,9 +38,13 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setDiscardOpen(false);
+      return;
+    }
     if (editingSupplier) {
       setName(editingSupplier.name);
       setPhone(editingSupplier.phone || '');
@@ -47,7 +57,25 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
       setNotes('');
     }
     setError('');
+    setDiscardOpen(false);
   }, [open, editingSupplier, initialName]);
+
+  const baseName = editingSupplier ? editingSupplier.name : (initialName || '').trim();
+  const basePhone = editingSupplier ? editingSupplier.phone || '' : '';
+  const baseAddress = editingSupplier ? editingSupplier.address || '' : '';
+  const baseNotes = editingSupplier ? editingSupplier.notes || '' : '';
+  const isDirty =
+    name !== baseName ||
+    phone !== basePhone ||
+    address !== baseAddress ||
+    notes !== baseNotes;
+
+  const requestClose = () => {
+    if (saving) return;
+    handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
+  };
+
+  useBackHandler(open && !discardOpen, BACK_PRIORITY.DIALOG, requestClose);
 
   if (!open) return null;
 
@@ -97,7 +125,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label={t.close}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
           >
@@ -183,7 +211,7 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="min-h-[50px] px-4 rounded-xl border border-[#CBD5E1] text-sm font-semibold text-[#334155]"
             >
               {t.cancel}
@@ -191,6 +219,15 @@ export const SupplierFormModal: React.FC<SupplierFormModalProps> = ({
           </div>
         </form>
       </div>
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onClose();
+        }}
+      />
     </div>
   );
 };

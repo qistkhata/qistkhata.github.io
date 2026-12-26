@@ -11,6 +11,12 @@ import {
 import { formatExactPKR, generateId, normalizeDecimal } from '../utils/formatters';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from './DiscardChangesModal';
 
 interface DraftItemRow {
   id: string;
@@ -65,6 +71,8 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   } | null>(null);
   const [isNameFocused, setIsNameFocused] = useState(false);
   const [error, setError] = useState('');
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const initialSnapshotRef = useRef('');
 
   const isFieldFocused = isNameFocused || activeTarget !== null;
 
@@ -116,15 +124,48 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
         };
       });
       setRows(seeded);
+      initialSnapshotRef.current = JSON.stringify(
+        seeded.map((r) => [r.name, r.qtyRaw, r.priceRaw])
+      );
       setActiveTarget(null);
+      setDiscardOpen(false);
       replaceNextRef.current = true;
     } else {
       const first = makeEmptyRow();
       setRows([first]);
+      initialSnapshotRef.current = JSON.stringify([[first.name, first.qtyRaw, first.priceRaw]]);
       setActiveTarget(null);
+      setDiscardOpen(false);
       replaceNextRef.current = true;
     }
   }, [open, initialItems]);
+
+  const currentSnapshot = JSON.stringify(rows.map((r) => [r.name, r.qtyRaw, r.priceRaw]));
+  const isDirty = open && currentSnapshot !== initialSnapshotRef.current;
+
+  const requestClose = () => {
+    handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
+  };
+
+  const handleHeaderBack = () => {
+    if (activeTarget !== null) {
+      setActiveTarget(null);
+      return;
+    }
+    requestClose();
+  };
+
+  useBackHandler(
+    open && activeTarget !== null && !discardOpen,
+    BACK_PRIORITY.NESTED_KEYPAD,
+    () => setActiveTarget(null)
+  );
+
+  useBackHandler(
+    open && activeTarget === null && !discardOpen,
+    BACK_PRIORITY.NESTED_SHEET,
+    requestClose
+  );
 
   // Keep sheet fitted to visualViewport when the mobile on-screen keyboard opens
   useEffect(() => {
@@ -401,7 +442,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleHeaderBack}
               aria-label={t.back}
               className="w-10 h-10 rounded-full hover:bg-white/15 active:bg-white/25 flex items-center justify-center shrink-0 transition"
             >
@@ -588,10 +629,20 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
             replaceNextRef.current = true;
             updateRowRaw(activeTarget.rowId, rawKey, () => valStr);
           }}
-          enableKeyboard={open && activeTarget !== null}
+          enableKeyboard={open && activeTarget !== null && !discardOpen}
           backspaceAriaLabel={t.pin.backspaceLabel}
         />
       )}
+
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onClose();
+        }}
+      />
     </div>
   );
 };

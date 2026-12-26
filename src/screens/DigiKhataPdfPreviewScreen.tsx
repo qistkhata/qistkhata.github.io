@@ -31,6 +31,7 @@ import {
   normalizeForCustomerMatch,
   parseDigiKhataStatementPdf,
 } from '../utils/digiKhataPdfParser';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 
 export interface ExistingCustomerOption {
   id: string;
@@ -566,6 +567,26 @@ export const DigiKhataPdfPreviewScreen: React.FC<DigiKhataPdfPreviewScreenProps>
     setCardStatus({});
     setPendingConfirm(null);
   }, [activeBusinessId]);
+
+  useBackHandler(
+    open && Boolean(pendingConfirm),
+    BACK_PRIORITY.CONFIRM_DIALOG,
+    () => {
+      if (savingIdx === null) {
+        setPendingConfirm(null);
+      }
+    }
+  );
+
+  useBackHandler(
+    open && !pendingConfirm,
+    BACK_PRIORITY.SHEET,
+    () => {
+      if (savingIdx === null) {
+        onClose();
+      }
+    }
+  );
 
   if (!open) return null;
 

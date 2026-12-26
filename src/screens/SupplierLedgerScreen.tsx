@@ -31,6 +31,12 @@ import {
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
 import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from '../components/DiscardChangesModal';
+import {
   type ComputedSupplierEntry,
   buildSmsUrl,
   buildWhatsAppSupplierSummaryMessage,
@@ -101,7 +107,9 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
   const [editDate, setEditDate] = useState('');
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [discardEditOpen, setDiscardEditOpen] = useState(false);
   const editReplaceNextRef = useRef(true);
+  const editInitialRef = useRef('');
 
   const latestEntry = summary.entriesDesc[0];
   const lastEntryLine = latestEntry
@@ -175,12 +183,36 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
 
   const openEditEntryModal = (entry: SupplierEntry) => {
     editReplaceNextRef.current = true;
+    const initAmt = String(normalizeDecimal(entry.amount));
+    const initNote = entry.note || '';
+    const initDate = entry.date;
     setEditingEntry(entry);
-    setEditAmountStr(String(normalizeDecimal(entry.amount)));
-    setEditNote(entry.note || '');
-    setEditDate(entry.date);
+    setEditAmountStr(initAmt);
+    setEditNote(initNote);
+    setEditDate(initDate);
     setEditError('');
+    setDiscardEditOpen(false);
+    editInitialRef.current = JSON.stringify([initAmt, initNote, initDate]);
   };
+
+  const isEditDirty =
+    Boolean(editingEntry) &&
+    JSON.stringify([editAmountStr, editNote, editDate]) !== editInitialRef.current;
+
+  const requestCloseEdit = () => {
+    if (savingEdit) return;
+    handleBackOrCloseWithDirty(
+      isEditDirty,
+      () => setDiscardEditOpen(true),
+      () => setEditingEntry(null)
+    );
+  };
+
+  useBackHandler(
+    Boolean(editingEntry) && !discardEditOpen,
+    BACK_PRIORITY.DIALOG,
+    requestCloseEdit
+  );
 
   const handleEditKeypadPress = (key: DigiKeypadKey) => {
     if (editError) setEditError('');
@@ -538,7 +570,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
               <h3 className="text-base font-bold text-[#0F1F1A]">{ts.editEntryTitle}</h3>
               <button
                 type="button"
-                onClick={() => setEditingEntry(null)}
+                onClick={requestCloseEdit}
                 aria-label={t.close}
                 className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#4A5D56]"
               >
@@ -614,7 +646,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setEditingEntry(null)}
+                onClick={requestCloseEdit}
                 className="min-h-[44px] px-4 rounded-full border border-[#CBD5E1] text-xs font-semibold text-[#334155]"
               >
                 {t.cancel}
@@ -783,6 +815,15 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
           </span>
         </div>
       </div>
+      <DiscardChangesModal
+        lang={lang}
+        open={discardEditOpen}
+        onCancel={() => setDiscardEditOpen(false)}
+        onDiscard={() => {
+          setDiscardEditOpen(false);
+          setEditingEntry(null);
+        }}
+      />
     </div>
   );
 };

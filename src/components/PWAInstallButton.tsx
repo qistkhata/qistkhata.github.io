@@ -11,6 +11,7 @@ import {
 import { usePWAInstall } from '../hooks/usePWA';
 import { getTranslations } from '../i18n/translations';
 import type { Language } from '../types/models';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 
 /** Authentic lightweight iOS Share icon (square with upward arrow) */
 const IOSShareIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
@@ -212,6 +213,8 @@ export const PWAInstallGuideModal: React.FC<PWAInstallGuideModalProps> = ({
 }) => {
   const t = getTranslations(lang);
   const { isIOS, isIOSNonSafari, isInAppBrowser, isInstallable, install } = usePWAInstall();
+
+  useBackHandler(open, BACK_PRIORITY.DIALOG, onClose);
 
   if (!open) return null;
 

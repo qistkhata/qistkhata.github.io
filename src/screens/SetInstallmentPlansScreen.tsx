@@ -14,6 +14,12 @@ import {
   resolveNativeReplaceChange,
   resolveNativeReplaceKeyDown,
 } from '../utils/nativeNumericReplace';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from '../components/DiscardChangesModal';
 
 interface SetInstallmentPlansScreenProps {
   lang: Language;
@@ -141,7 +147,9 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
   const [dateInputs, setDateInputs] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
+  const [dirtyMap, setDirtyMap] = useState<Record<string, boolean>>({});
   const [errorIds, setErrorIds] = useState<Record<string, string>>({});
+  const [discardOpen, setDiscardOpen] = useState(false);
   const armedMonthlyIdRef = useRef<string | null>(null);
 
   const owingRows = useMemo(() => {
@@ -153,6 +161,22 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
       .filter((row) => row.summary.receivable > 0)
       .sort((a, b) => a.customer.name.localeCompare(b.customer.name));
   }, [customers, ledgerEntries, today]);
+
+  const hasDirtyRows = open && Object.values(dirtyMap).some(Boolean);
+
+  const requestClose = () => {
+    if (savingId) return;
+    handleBackOrCloseWithDirty(
+      hasDirtyRows,
+      () => setDiscardOpen(true),
+      () => {
+        setDirtyMap({});
+        onClose();
+      }
+    );
+  };
+
+  useBackHandler(open && !discardOpen, BACK_PRIORITY.SHEET, requestClose);
 
   if (!open) return null;
 
@@ -177,6 +201,7 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
     try {
       await onSavePlan(customer, monthly, dateStr);
       setSavedIds((prev) => ({ ...prev, [customer.id]: true }));
+      setDirtyMap((prev) => ({ ...prev, [customer.id]: false }));
     } finally {
       setSavingId(null);
     }
@@ -190,7 +215,7 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
       <header className="bg-white border-b border-[#DDE5E1] px-4 py-3 flex items-center gap-3 shrink-0 shadow-2xs">
         <button
           type="button"
-          onClick={onClose}
+          onClick={requestClose}
           aria-label={ui.closeAria}
           className="min-h-[42px] min-w-[42px] rounded-xl border border-[#DDE5E1] bg-white hover:bg-[#F7F9F8] flex items-center justify-center text-[#0F1F1A] shrink-0"
         >
@@ -298,6 +323,7 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
                             const nextVal = res.nextValue;
                             setMonthlyInputs((prev) => ({ ...prev, [customer.id]: nextVal }));
                             setSavedIds((prev) => ({ ...prev, [customer.id]: false }));
+                            setDirtyMap((prev) => ({ ...prev, [customer.id]: true }));
                           }
                         }}
                         onChange={(e) => {
@@ -312,6 +338,7 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
                           armedMonthlyIdRef.current = res.nextArmed ? customer.id : null;
                           setMonthlyInputs((prev) => ({ ...prev, [customer.id]: res.nextValue }));
                           setSavedIds((prev) => ({ ...prev, [customer.id]: false }));
+                          setDirtyMap((prev) => ({ ...prev, [customer.id]: true }));
                         }}
                         className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-sm font-num font-bold text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
                         placeholder="0"
@@ -330,6 +357,7 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
                           const v = e.target.value;
                           setDateInputs((prev) => ({ ...prev, [customer.id]: v }));
                           setSavedIds((prev) => ({ ...prev, [customer.id]: false }));
+                          setDirtyMap((prev) => ({ ...prev, [customer.id]: true }));
                         }}
                         className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-sm font-num text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
                       />
@@ -372,6 +400,19 @@ export const SetInstallmentPlansScreen: React.FC<SetInstallmentPlansScreenProps>
           )}
         </div>
       </div>
+
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          setDirtyMap({});
+          setMonthlyInputs({});
+          setDateInputs({});
+          onClose();
+        }}
+      />
     </div>
   );
 };

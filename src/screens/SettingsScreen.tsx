@@ -46,6 +46,7 @@ import type {
   UrduFontStyle,
 } from '../types/models';
 import { hashPin } from '../utils/crypto';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 import {
   type ParsedCsvBackup,
   canShareCsvOnTouchDevice,
@@ -174,6 +175,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [importingDigiKhata, setImportingDigiKhata] = useState(false);
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const [plansScreenOpen, setPlansScreenOpen] = useState(false);
+
+  useBackHandler(
+    digiKhataPasteOpen && !pendingDigiKhataImport,
+    BACK_PRIORITY.DIALOG,
+    () => setDigiKhataPasteOpen(false)
+  );
+
+  useBackHandler(
+    Boolean(pendingDigiKhataImport),
+    BACK_PRIORITY.CONFIRM_DIALOG,
+    () => {
+      if (!importingDigiKhata) {
+        setPendingDigiKhataImport(null);
+      }
+    }
+  );
 
   const activeBizCustomers = useMemo(() => {
     const bizId = activeBusiness?.id;

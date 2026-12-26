@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { Language } from '../types/models';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 
 interface PrivacyModalProps {
   open: boolean;
@@ -10,6 +11,8 @@ interface PrivacyModalProps {
 }
 
 export const PrivacyModal: React.FC<PrivacyModalProps> = ({ open, lang, onClose }) => {
+  useBackHandler(open, BACK_PRIORITY.DIALOG, onClose);
+
   if (!open) return null;
 
   const t = getTranslations(lang);

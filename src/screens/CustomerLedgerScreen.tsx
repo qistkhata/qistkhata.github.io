@@ -26,6 +26,12 @@ import {
   formatEvaluatedFieldValue,
 } from '../utils/calcExpression';
 import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from '../components/DiscardChangesModal';
+import {
   type ActiveInstallmentPlan,
   type BillSummaryParams,
   type ComputedLedgerEntry,
@@ -119,6 +125,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
   const editReplaceNextRef = useRef(true);
   const planReplaceNextRef = useRef(true);
+  const editInitialRef = useRef('');
+  const planInitialRef = useRef('');
+  const [discardTarget, setDiscardTarget] = useState<'edit' | 'plan' | null>(null);
 
   const summary = useMemo(
     () => computeCustomerLedger(customer, ledgerEntries, today),
@@ -203,21 +212,21 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   const populatePlanFields = (plan: ActiveInstallmentPlan | undefined) => {
     planReplaceNextRef.current = true;
     if (plan) {
+      const m = !plan.isUdhaar && plan.monthlyAmount > 0 ? String(Math.round(plan.monthlyAmount)) : '';
+      const d = plan.nextDueDate || '';
       setSelectedPlanId(plan.id);
-      setPlanMonthlyStr(
-        !plan.isUdhaar && plan.monthlyAmount > 0
-          ? String(Math.round(plan.monthlyAmount))
-          : ''
-      );
-      setPlanDueDate(plan.nextDueDate || '');
+      setPlanMonthlyStr(m);
+      setPlanDueDate(d);
+      planInitialRef.current = JSON.stringify([m, d]);
     } else {
+      const m = customer.monthlyInstallment && customer.monthlyInstallment > 0
+        ? String(Math.round(customer.monthlyInstallment))
+        : '';
+      const d = summary.computedNextDueDate || customer.nextDueDate || '';
       setSelectedPlanId(undefined);
-      setPlanMonthlyStr(
-        customer.monthlyInstallment && customer.monthlyInstallment > 0
-          ? String(Math.round(customer.monthlyInstallment))
-          : ''
-      );
-      setPlanDueDate(summary.computedNextDueDate || customer.nextDueDate || '');
+      setPlanMonthlyStr(m);
+      setPlanDueDate(d);
+      planInitialRef.current = JSON.stringify([m, d]);
     }
   };
 
@@ -377,12 +386,52 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
   const openEditEntry = (entry: ComputedLedgerEntry) => {
     editReplaceNextRef.current = true;
+    const initAmt = String(normalizeDecimal(entry.amount));
+    const initNote = entry.note || '';
+    const initDate = entry.date;
     setEditingEntry(entry);
-    setEditAmountStr(String(normalizeDecimal(entry.amount)));
-    setEditNote(entry.note || '');
-    setEditDate(entry.date);
+    setEditAmountStr(initAmt);
+    setEditNote(initNote);
+    setEditDate(initDate);
     setEditError('');
+    editInitialRef.current = JSON.stringify([initAmt, initNote, initDate]);
   };
+
+  const isPlanDirty =
+    planModalOpen && JSON.stringify([planMonthlyStr, planDueDate]) !== planInitialRef.current;
+  const isEditDirty =
+    Boolean(editingEntry) &&
+    JSON.stringify([editAmountStr, editNote, editDate]) !== editInitialRef.current;
+
+  const requestClosePlan = () => {
+    if (savingPlan) return;
+    handleBackOrCloseWithDirty(
+      isPlanDirty,
+      () => setDiscardTarget('plan'),
+      () => setPlanModalOpen(false)
+    );
+  };
+
+  const requestCloseEdit = () => {
+    if (savingEdit) return;
+    handleBackOrCloseWithDirty(
+      isEditDirty,
+      () => setDiscardTarget('edit'),
+      () => setEditingEntry(null)
+    );
+  };
+
+  useBackHandler(
+    planModalOpen && !discardTarget,
+    BACK_PRIORITY.DIALOG,
+    requestClosePlan
+  );
+
+  useBackHandler(
+    Boolean(editingEntry) && !discardTarget,
+    BACK_PRIORITY.DIALOG,
+    requestCloseEdit
+  );
 
   const handleSaveEditedEntry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1092,7 +1141,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
               <h3 className="text-base font-bold text-[#0F1F1A]">{tl.planModalTitle}</h3>
               <button
                 type="button"
-                onClick={() => setPlanModalOpen(false)}
+                onClick={requestClosePlan}
                 aria-label={t.close}
                 className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
               >
@@ -1185,7 +1234,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPlanModalOpen(false)}
+                  onClick={requestClosePlan}
                   className="min-h-[44px] px-4 rounded-full border border-[#CBD5E1] text-xs font-semibold text-[#334155]"
                 >
                   {t.cancel}
@@ -1227,7 +1276,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
               <h3 className="text-base font-bold text-[#0F1F1A]">{tl.editEntryTitle}</h3>
               <button
                 type="button"
-                onClick={() => setEditingEntry(null)}
+                onClick={requestCloseEdit}
                 aria-label={t.close}
                 className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
               >
@@ -1306,7 +1355,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setEditingEntry(null)}
+                  onClick={requestCloseEdit}
                   className="min-h-[44px] px-4 rounded-full border border-[#CBD5E1] text-xs font-semibold text-[#334155]"
                 >
                   {t.cancel}
@@ -1378,6 +1427,18 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         busy={deletingCust}
         onConfirm={handleConfirmDeleteCustomer}
         onCancel={() => setConfirmDeleteCust(false)}
+      />
+
+      <DiscardChangesModal
+        lang={lang}
+        open={discardTarget !== null}
+        onCancel={() => setDiscardTarget(null)}
+        onDiscard={() => {
+          const target = discardTarget;
+          setDiscardTarget(null);
+          if (target === 'plan') setPlanModalOpen(false);
+          if (target === 'edit') setEditingEntry(null);
+        }}
       />
     </div>
   );

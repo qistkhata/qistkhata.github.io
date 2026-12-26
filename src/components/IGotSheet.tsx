@@ -51,6 +51,12 @@ import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
 import { ItemsTotalMismatchModal } from './ItemsTotalMismatchModal';
 import { WalletAccountSelectRow } from './WalletAccountSelectRow';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from './DiscardChangesModal';
 
 interface IGotSheetProps {
   open: boolean;
@@ -114,8 +120,10 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
     defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID
   );
   const [mismatchModalOpen, setMismatchModalOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const initialAmountRef = useRef('');
 
   const {
     isCompactDevice,
@@ -148,7 +156,9 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
       customer.monthlyInstallment && customer.monthlyInstallment > 0 && currentBalance > 0
         ? Math.min(currentBalance, customer.monthlyInstallment)
         : 0;
-    setAmountRaw(defaultAmt > 0 ? String(Math.round(defaultAmt)) : '');
+    const initialAmt = defaultAmt > 0 ? String(Math.round(defaultAmt)) : '';
+    initialAmountRef.current = initialAmt;
+    setAmountRaw(initialAmt);
     replaceNextRef.current = true;
     setKeypadOpen(true);
     setItems([]);
@@ -162,6 +172,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
       walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
     );
     setMismatchModalOpen(false);
+    setDiscardOpen(false);
     setError('');
   }, [open, customer, currentBalance, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
@@ -190,13 +201,43 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [open, isCompactDevice, keypadOpen, keypadHeight]);
 
+  const isDirty =
+    open &&
+    (amountRaw !== initialAmountRef.current || note.trim() !== '' || items.length > 0);
+
+  const requestClose = () => {
+    if (saving) return;
+    handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
+  };
+
   const handleHeaderBack = () => {
     if (isCompactDevice && keypadOpen) {
       hideKeypad();
       return;
     }
-    onClose();
+    requestClose();
   };
+
+  useBackHandler(
+    open &&
+      isCompactDevice &&
+      keypadOpen &&
+      !itemsSheetOpen &&
+      !mismatchModalOpen &&
+      !discardOpen,
+    BACK_PRIORITY.KEYPAD,
+    hideKeypad
+  );
+
+  useBackHandler(
+    open &&
+      (!isCompactDevice || !keypadOpen) &&
+      !itemsSheetOpen &&
+      !mismatchModalOpen &&
+      !discardOpen,
+    BACK_PRIORITY.SHEET,
+    requestClose
+  );
 
   const evalAmount = (raw: string): number => {
     const res = evaluateCalcExpression(raw);
@@ -748,6 +789,16 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
           void handleSave(true);
         }}
         onCancel={() => setMismatchModalOpen(false)}
+      />
+
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onClose();
+        }}
       />
     </div>
   );

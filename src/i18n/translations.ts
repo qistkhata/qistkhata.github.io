@@ -60,6 +60,14 @@ export interface TranslationStrings {
   noneDash: string;
   neverBackedUp: string;
 
+  backNav: {
+    pressAgainToExit: string;
+    discardTitle: string;
+    discardMessage: string;
+    discardConfirmBtn: string;
+    keepEditingBtn: string;
+  };
+
   months: [
     string, string, string, string, string, string,
     string, string, string, string, string, string
@@ -1249,6 +1257,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     understood: 'سمجھ گیا',
     noneDash: '—',
     neverBackedUp: 'ابھی تک سنک نہیں ہوا',
+
+    backNav: {
+      pressAgainToExit: 'باہر نکلنے کے لیے دوبارہ بیک دبائیں',
+      discardTitle: 'تبدیلیاں ختم کریں؟',
+      discardMessage: 'آپ نے کچھ معلومات لکھی ہیں جو محفوظ نہیں ہوئیں۔ محفوظ کیے بغیر واپس جائیں؟',
+      discardConfirmBtn: 'ختم کریں',
+      keepEditingBtn: 'منسوخ',
+    },
 
     months: [
       'جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون',
@@ -2673,6 +2689,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     noneDash: '—',
     neverBackedUp: 'Abhi tak sync nahi hua',
 
+    backNav: {
+      pressAgainToExit: 'Bahar nikalne ke liye dobara back dabayein',
+      discardTitle: 'Tabdeeliyan khatam karein?',
+      discardMessage: 'Aap ne kuch maloomat likhi hain jo save nahi hui. Save kiye baghair wapas jayein?',
+      discardConfirmBtn: 'Khatam Karein',
+      keepEditingBtn: 'Cancel',
+    },
+
     months: [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -4094,6 +4118,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     understood: 'Got it',
     noneDash: '—',
     neverBackedUp: 'Never synced',
+
+    backNav: {
+      pressAgainToExit: 'Press back again to exit',
+      discardTitle: 'Discard changes?',
+      discardMessage: 'You have unsaved changes. Go back without saving?',
+      discardConfirmBtn: 'Discard',
+      keepEditingBtn: 'Cancel',
+    },
 
     months: [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -5522,6 +5554,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     understood: 'سمه ده',
     noneDash: '—',
     neverBackedUp: 'هیڅکله نه دی همغږی شوی',
+
+    backNav: {
+      pressAgainToExit: 'د وتلو لپاره بیا شاته تڼۍ کېکاږئ',
+      discardTitle: 'بدلونونه پرېږدئ؟',
+      discardMessage: 'تاسو ناخوندي شوي بدلونونه لرئ. له خوندي کولو پرته شاته لاړ شئ؟',
+      discardConfirmBtn: 'پرېږدئ',
+      keepEditingBtn: 'لغوه کول',
+    },
 
     months: [
       'جنوري', 'فبروري', 'مارچ', 'اپریل', 'مۍ', 'جون',

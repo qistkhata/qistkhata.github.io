@@ -52,6 +52,12 @@ import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
 import { ItemsTotalMismatchModal } from './ItemsTotalMismatchModal';
 import { WalletAccountSelectRow } from './WalletAccountSelectRow';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from './DiscardChangesModal';
 
 interface IGaveSheetProps {
   open: boolean;
@@ -123,8 +129,10 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID
   );
   const [mismatchModalOpen, setMismatchModalOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const initialMonthlyRef = useRef('');
 
   const {
     isCompactDevice,
@@ -176,17 +184,19 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     setUdhaarPromiseDateManual(false);
     setShowUdhaarDatePicker(false);
     setAdvanceRaw('');
-    setMonthlyRaw(
+    const initialMonthly =
       customer.monthlyInstallment && customer.monthlyInstallment > 0
         ? String(Math.round(customer.monthlyInstallment))
-        : ''
-    );
+        : '';
+    initialMonthlyRef.current = initialMonthly;
+    setMonthlyRaw(initialMonthly);
     setFirstDueDate(addMonthsISO(todayStr, 1));
     setShowDatePicker(false);
     setSelectedWalletAccountId(
       walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
     );
     setMismatchModalOpen(false);
+    setDiscardOpen(false);
     setError('');
   }, [open, customer, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
@@ -226,13 +236,48 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     [isCompactDevice, showKeypad]
   );
 
+  const isDirty =
+    open &&
+    (amountRaw.trim() !== '' ||
+      costRaw.trim() !== '' ||
+      advanceRaw.trim() !== '' ||
+      note.trim() !== '' ||
+      items.length > 0 ||
+      monthlyRaw !== initialMonthlyRef.current);
+
+  const requestClose = () => {
+    if (saving) return;
+    handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
+  };
+
   const handleHeaderBack = () => {
     if (isCompactDevice && keypadOpen) {
       hideKeypad();
       return;
     }
-    onClose();
+    requestClose();
   };
+
+  useBackHandler(
+    open &&
+      isCompactDevice &&
+      keypadOpen &&
+      !itemsSheetOpen &&
+      !mismatchModalOpen &&
+      !discardOpen,
+    BACK_PRIORITY.KEYPAD,
+    hideKeypad
+  );
+
+  useBackHandler(
+    open &&
+      (!isCompactDevice || !keypadOpen) &&
+      !itemsSheetOpen &&
+      !mismatchModalOpen &&
+      !discardOpen,
+    BACK_PRIORITY.SHEET,
+    requestClose
+  );
 
   const evalToRupees = (raw: string): number => {
     const res = evaluateCalcExpression(raw);
@@ -1315,6 +1360,16 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
           void handleSave(true);
         }}
         onCancel={() => setMismatchModalOpen(false)}
+      />
+
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onClose();
+        }}
       />
     </div>
   );

@@ -48,6 +48,12 @@ import {
   getWalletAccountDisplayName,
   getWalletCategoryDisplayName,
 } from '../utils/wallet';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from '../components/DiscardChangesModal';
 
 interface WalletScreenProps {
   lang: Language;
@@ -151,7 +157,9 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   const [accOpening, setAccOpening] = useState('');
   const [accError, setAccError] = useState('');
   const [accBusy, setAccBusy] = useState(false);
+  const [discardAccountOpen, setDiscardAccountOpen] = useState(false);
   const armedOpeningRef = useRef(false);
+  const accInitialRef = useRef('');
 
   // Confirm delete account
   const [deletingAccount, setDeletingAccount] = useState<WalletAccount | null>(null);
@@ -240,20 +248,52 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
 
   // Account modal open/save/delete
   const openAddAccount = (forBusinessDefault = false) => {
+    const initType: WalletAccountType = forBusinessDefault ? 'cash' : 'bank';
     setAccName('');
-    setAccType(forBusinessDefault ? 'cash' : 'bank');
+    setAccType(initType);
     setAccOpening('');
     setAccError('');
+    setDiscardAccountOpen(false);
+    accInitialRef.current = JSON.stringify(['', initType, '']);
     setAccountModal({ open: true, editing: null, forBusinessDefault });
   };
 
   const openEditAccount = (acc: WalletAccount) => {
-    setAccName(getWalletAccountDisplayName(acc, lang));
+    const initName = getWalletAccountDisplayName(acc, lang);
+    const initOpening = acc.openingBalance ? String(acc.openingBalance) : '0';
+    setAccName(initName);
     setAccType(acc.type);
-    setAccOpening(acc.openingBalance ? String(acc.openingBalance) : '0');
+    setAccOpening(initOpening);
     setAccError('');
+    setDiscardAccountOpen(false);
+    accInitialRef.current = JSON.stringify([initName, acc.type, initOpening]);
     setAccountModal({ open: true, editing: acc, forBusinessDefault: false });
   };
+
+  const isAccountDirty =
+    accountModal.open &&
+    JSON.stringify([accName, accType, accOpening]) !== accInitialRef.current;
+
+  const requestCloseAccountModal = () => {
+    if (accBusy) return;
+    handleBackOrCloseWithDirty(
+      isAccountDirty,
+      () => setDiscardAccountOpen(true),
+      () => setAccountModal({ open: false, editing: null })
+    );
+  };
+
+  useBackHandler(
+    accountModal.open && !discardAccountOpen,
+    BACK_PRIORITY.DIALOG,
+    requestCloseAccountModal
+  );
+
+  useBackHandler(
+    categoriesModalOpen && !deletingCategory,
+    BACK_PRIORITY.DIALOG,
+    () => setCategoriesModalOpen(false)
+  );
 
   const handleSubmitAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -989,7 +1029,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               </h3>
               <button
                 type="button"
-                onClick={() => setAccountModal({ open: false, editing: null })}
+                onClick={requestCloseAccountModal}
                 aria-label={t.close}
                 className="w-10 h-10 rounded-lg flex items-center justify-center text-[#4A5D56] hover:bg-[#F1F5F3]"
               >
@@ -1107,7 +1147,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setAccountModal({ open: false, editing: null })}
+                onClick={requestCloseAccountModal}
                 className="min-h-[48px] px-4 rounded-xl border border-[#CBD5E1] text-sm font-semibold text-[#334155]"
               >
                 {t.cancel}
@@ -1305,6 +1345,16 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         danger
         onConfirm={() => void handleConfirmDeleteCategory()}
         onCancel={() => setDeletingCategory(null)}
+      />
+
+      <DiscardChangesModal
+        lang={lang}
+        open={discardAccountOpen}
+        onCancel={() => setDiscardAccountOpen(false)}
+        onDiscard={() => {
+          setDiscardAccountOpen(false);
+          setAccountModal({ open: false, editing: null });
+        }}
       />
     </div>
   );

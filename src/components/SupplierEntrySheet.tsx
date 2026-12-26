@@ -48,6 +48,12 @@ import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
 import { ItemsTotalMismatchModal } from './ItemsTotalMismatchModal';
 import { WalletAccountSelectRow } from './WalletAccountSelectRow';
+import {
+  BACK_PRIORITY,
+  handleBackOrCloseWithDirty,
+  useBackHandler,
+} from '../utils/backNavigation';
+import { DiscardChangesModal } from './DiscardChangesModal';
 
 interface SupplierEntrySheetProps {
   open: boolean;
@@ -99,6 +105,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID
   );
   const [mismatchModalOpen, setMismatchModalOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -143,6 +150,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
     );
     setMismatchModalOpen(false);
+    setDiscardOpen(false);
     setError('');
   }, [open, type, supplier, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
@@ -170,13 +178,42 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [open, isCompactDevice, keypadOpen, keypadHeight]);
 
+  const isDirty =
+    open && (amountRaw.trim() !== '' || note.trim() !== '' || items.length > 0);
+
+  const requestClose = () => {
+    if (saving) return;
+    handleBackOrCloseWithDirty(isDirty, () => setDiscardOpen(true), onClose);
+  };
+
   const handleHeaderBack = () => {
     if (isCompactDevice && keypadOpen) {
       hideKeypad();
       return;
     }
-    onClose();
+    requestClose();
   };
+
+  useBackHandler(
+    open &&
+      isCompactDevice &&
+      keypadOpen &&
+      !itemsSheetOpen &&
+      !mismatchModalOpen &&
+      !discardOpen,
+    BACK_PRIORITY.KEYPAD,
+    hideKeypad
+  );
+
+  useBackHandler(
+    open &&
+      (!isCompactDevice || !keypadOpen) &&
+      !itemsSheetOpen &&
+      !mismatchModalOpen &&
+      !discardOpen,
+    BACK_PRIORITY.SHEET,
+    requestClose
+  );
 
   const evalAmount = (raw: string): number => {
     const res = evaluateCalcExpression(raw);
@@ -690,6 +727,16 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
           void handleSave(true);
         }}
         onCancel={() => setMismatchModalOpen(false)}
+      />
+
+      <DiscardChangesModal
+        lang={lang}
+        open={discardOpen}
+        onCancel={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onClose();
+        }}
       />
     </div>
   );

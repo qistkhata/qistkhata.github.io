@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { getTranslations } from '../i18n/translations';
 import type { Language } from '../types/models';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 
 interface ConfirmModalProps {
   lang: Language;
@@ -15,6 +16,7 @@ interface ConfirmModalProps {
   requireConfirmWord?: string;
   confirmWordPrompt?: string;
   confirmWordPlaceholder?: string;
+  backPriority?: number;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -31,6 +33,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   requireConfirmWord,
   confirmWordPrompt,
   confirmWordPlaceholder,
+  backPriority = BACK_PRIORITY.CONFIRM_DIALOG,
   onConfirm,
   onCancel,
 }) => {
@@ -41,6 +44,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       setTypedWord('');
     }
   }, [open]);
+
+  useBackHandler(open, backPriority, () => {
+    if (!busy) {
+      onCancel();
+    }
+  });
 
   if (!open) return null;
   const t = getTranslations(lang);

@@ -32,6 +32,7 @@ import {
   hasCalcOperator,
   tokenizeForDisplay,
 } from '../utils/calcExpression';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 import {
   type BillSummaryParams,
   addMonthsISO,
@@ -166,6 +167,24 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
     }
     onBack();
   };
+
+  useBackHandler(
+    customerPickerOpen,
+    BACK_PRIORITY.DIALOG,
+    () => setCustomerPickerOpen(false)
+  );
+
+  useBackHandler(
+    noteModalOpen,
+    BACK_PRIORITY.DIALOG,
+    () => setNoteModalOpen(false)
+  );
+
+  useBackHandler(
+    isCompactDevice && keypadOpen && !customerPickerOpen && !noteModalOpen,
+    BACK_PRIORITY.KEYPAD,
+    hideKeypad
+  );
 
   const selectedCustomer = useMemo(
     () => customers.find((c) => c.id === selectedCustomerId) || null,

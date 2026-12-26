@@ -44,6 +44,7 @@ import {
   subscribeThermalPrinter,
 } from '../utils/thermalPrinter';
 import { Logo } from './Logo';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 
 interface BillReceiptModalProps {
   bill: BillSummaryParams | null;
@@ -113,6 +114,8 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
       setPrinterConn(conn);
     });
   }, []);
+
+  useBackHandler(Boolean(bill), BACK_PRIORITY.DIALOG, onClose);
 
   useEffect(() => {
     if (!bill) return;
