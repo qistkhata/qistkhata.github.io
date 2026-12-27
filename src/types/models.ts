@@ -10,11 +10,14 @@ export type LedgerEntryType = 'gave_installment' | 'gave_cash' | 'got';
 
 export type SupplierEntryType = 'purchase' | 'payment';
 
+export type ShopType = 'installment' | 'cash_simple';
+
 export interface Business {
   id: string;
   name: string;
   phone: string;
   address?: string;
+  shopType?: ShopType;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

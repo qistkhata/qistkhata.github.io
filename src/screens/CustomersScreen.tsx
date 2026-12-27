@@ -19,6 +19,7 @@ import {
   normalizeSearchText,
   useLocalTodayISO,
 } from '../utils/formatters';
+import { getCustomerDisplayName, isCashCustomerId } from '../utils/cashCustomer';
 import { supportsPrint } from '../utils/platform';
 import {
   ensureUrduFontsLoaded,
@@ -69,11 +70,32 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
   }, [focusSearchTrigger]);
 
   const enriched = useMemo(() => {
-    return customers.map((customer) => ({
-      customer,
-      summary: computeCustomerLedger(customer, ledgerEntries, today),
-    }));
-  }, [customers, ledgerEntries, today]);
+    return customers.map((customer) => {
+      const rawSummary = computeCustomerLedger(customer, ledgerEntries, today);
+      if (isCashCustomerId(customer.id)) {
+        return {
+          customer,
+          isCashCustomer: true,
+          displayName: getCustomerDisplayName(customer, lang),
+          summary: {
+            ...rawSummary,
+            balance: 0,
+            receivable: 0,
+            isOverdue: false,
+            isDueToday: false,
+            overdueAmount: 0,
+            dueTodayAmount: 0,
+          },
+        };
+      }
+      return {
+        customer,
+        isCashCustomer: false,
+        displayName: customer.name,
+        summary: rawSummary,
+      };
+    });
+  }, [customers, ledgerEntries, today, lang]);
 
   const totalReceivable = useMemo(
     () => enriched.reduce((sum, item) => sum + item.summary.receivable, 0),
@@ -83,16 +105,20 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
   const filteredAndSorted = useMemo(() => {
     const normalizedQuery = normalizeSearchText(query);
 
-    const list = enriched.filter(({ customer, summary }) => {
-      if ((filterSort === 'owing' || filterSort === 'highest') && summary.receivable <= 0) {
+    const list = enriched.filter(({ customer, isCashCustomer, displayName, summary }) => {
+      if (
+        (filterSort === 'owing' || filterSort === 'highest') &&
+        (isCashCustomer || summary.receivable <= 0)
+      ) {
         return false;
       }
-      if (filterSort === 'overdue' && !summary.isOverdue) {
+      if (filterSort === 'overdue' && (isCashCustomer || !summary.isOverdue)) {
         return false;
       }
       if (!normalizedQuery) return true;
 
       const haystack = [
+        displayName,
         customer.name,
         customer.phone,
         customer.whatsappPhone,
@@ -139,8 +165,8 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
         shopName: business.name,
         shopPhone: business.phone,
         totalReceivable,
-        rows: filteredAndSorted.map(({ customer, summary }) => ({
-          name: customer.name,
+        rows: filteredAndSorted.map(({ customer, displayName, summary }) => ({
+          name: displayName,
           phone: customer.phone,
           nextDueDate: summary.computedNextDueDate,
           balance: summary.receivable,
@@ -278,10 +304,10 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
         </div>
       ) : (
         <div className="no-print rounded-2xl bg-white border border-[#DDE5E1] divide-y divide-[#EBF0EE] overflow-hidden shadow-2xs">
-          {filteredAndSorted.map(({ customer, summary }) => {
-            const avatar = getAvatarColor(customer.name || customer.id);
-            const initial = getCustomerInitial(customer.name);
-            const hasBalance = summary.receivable > 0;
+          {filteredAndSorted.map(({ customer, isCashCustomer, displayName, summary }) => {
+            const avatar = getAvatarColor(displayName || customer.id);
+            const initial = getCustomerInitial(displayName);
+            const hasBalance = !isCashCustomer && summary.receivable > 0;
             const hasMonthly = Boolean(
               hasBalance &&
                 summary.effectiveMonthlyInstallment &&
@@ -306,9 +332,16 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] sm:text-base font-bold text-[#0F1F1A] truncate leading-snug">
-                      <bdi className="bidi-plain">{customer.name}</bdi>
-                    </p>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="text-[15px] sm:text-base font-bold text-[#0F1F1A] truncate leading-snug">
+                        <bdi className="bidi-plain">{displayName}</bdi>
+                      </p>
+                      {isCashCustomer && (
+                        <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] text-[10px] font-bold">
+                          {t.simpleCash.cashCustomerBadge}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-[#4A5D56] mt-0.5 truncate leading-snug">
                       {summary.lastActivityDate
                         ? formatDate(summary.lastActivityDate, lang)

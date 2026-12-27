@@ -33,7 +33,9 @@ import {
   applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
+  hasCalcOperator,
 } from '../utils/calcExpression';
+import { markEnterActionHandled } from '../utils/keyboardEnter';
 import {
   formatDate,
   formatDecimalNumber,
@@ -107,6 +109,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   );
   const [mismatchModalOpen, setMismatchModalOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -153,6 +156,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     setMismatchModalOpen(false);
     setDiscardOpen(false);
     setError('');
+    if (
+      sheetRef.current &&
+      !sheetRef.current.contains(document.activeElement)
+    ) {
+      sheetRef.current.focus({ preventScroll: true });
+    }
   }, [open, type, supplier, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
   // Lock background page scrolling while full-screen transaction view is open
@@ -243,6 +252,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     items.length > 0 && itemsTotal > 0 && Math.abs(amount - itemsTotal) > 0.001;
 
   const handleSave = async (bypassMismatchWarning = false) => {
+    if (savingRef.current || saving) return;
     setError('');
     const finalAmount = evalAmount(amountRaw);
     if (finalAmount <= 0) {
@@ -284,6 +294,8 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       deletedAt: null,
     };
 
+    savingRef.current = true;
+    markEnterActionHandled();
     setSaving(true);
     try {
       await onSaveEntry(
@@ -292,8 +304,20 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       );
       onClose();
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
+  };
+
+  const handleEnterSubmit = () => {
+    if (savingRef.current || saving) return;
+    if (amountRaw && hasCalcOperator(amountRaw)) {
+      evaluateInPlace();
+      replaceNextRef.current = true;
+      return;
+    }
+    markEnterActionHandled();
+    void handleSave(false);
   };
 
   const headerTitle = isPurchase
@@ -309,7 +333,8 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     >
       <div
         ref={sheetRef}
-        className="relative w-full lg:max-w-4xl h-[100dvh] lg:h-auto lg:max-h-[90dvh] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl"
+        tabIndex={-1}
+        className="relative w-full lg:max-w-4xl h-[100dvh] lg:h-auto lg:max-h-[90dvh] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl outline-none"
       >
         {/* Solid Deep Red (#B91C1C) for Purchase / Deep Green (#15803D) for Payment Paid */}
         <header
@@ -633,11 +658,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
                 replaceNextRef.current = true;
                 setAmountRaw(valStr);
               }}
-              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
+              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker && !discardOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </div>
@@ -666,11 +692,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
                 replaceNextRef.current = true;
                 setAmountRaw(valStr);
               }}
-              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
+              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker && !discardOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </div>
@@ -678,18 +705,27 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
 
         {/* PHONE / TABLET FLOATING "SHOW KEYPAD" BUTTON WHEN HIDDEN */}
         {isCompactDevice && !effectiveKeypadOpen && (
-          <button
-            type="button"
-            onClick={showKeypad}
-            className={`absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap ${
-              isPurchase
-                ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
-                : 'bg-[#15803D] hover:bg-[#166534]'
-            }`}
-          >
-            <Calculator className="w-4 h-4 shrink-0" />
-            <span>{t.calculator.showKeypadBtn}</span>
-          </button>
+          <>
+            <DigiCalculatorKeypad
+              hidden
+              activeRawValue={amountRaw}
+              onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
+              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker && !discardOpen}
+            />
+            <button
+              type="button"
+              onClick={showKeypad}
+              className={`absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap ${
+                isPurchase
+                  ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                  : 'bg-[#15803D] hover:bg-[#166534]'
+              }`}
+            >
+              <Calculator className="w-4 h-4 shrink-0" />
+              <span>{t.calculator.showKeypadBtn}</span>
+            </button>
+          </>
         )}
       </div>
 

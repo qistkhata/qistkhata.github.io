@@ -66,9 +66,11 @@ const CSV_HEADERS = [
   'saved_plan_first_due',
   'saved_plan_set_at',
   'restored_at',
+  'shop_type',
 ] as const;
 
 const RESTORED_AT_COL = 26;
+const SHOP_TYPE_COL = 27;
 
 function escapeCsvCell(value: unknown): string {
   const str = value === undefined || value === null ? '' : String(value);
@@ -121,7 +123,15 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
         '',
         b.createdAt,
         '',
-      ], b.restoredAt)
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        b.restoredAt || '',
+        b.shopType || '',
+      ])
     );
   }
 
@@ -521,11 +531,17 @@ export function parseCsvBackup(
       const restoredAt = (r[RESTORED_AT_COL] || '').trim() || undefined;
 
       if (type === 'BUSINESS') {
+        const rawShopType = (r[SHOP_TYPE_COL] || '').trim();
+        const shopType =
+          rawShopType === 'cash_simple' || rawShopType === 'installment'
+            ? rawShopType
+            : undefined;
         businesses.push({
           id,
           name: r[5] || fallbackShopName || 'قسط کھاتہ',
           phone: r[6] || '',
           address: r[7] || '',
+          ...(shopType ? { shopType } : {}),
           createdAt: r[18] || nowISO,
           updatedAt: r[18] || nowISO,
           deletedAt: null,

@@ -69,6 +69,58 @@ export interface TranslationStrings {
     invalidDateRange: (minYear: number, maxYear: number) => string;
   };
 
+  simpleCash: {
+    shopTypeLabel: string;
+    shopTypeHelp: string;
+    shopTypeActiveBusiness: (name: string) => string;
+    shopTypeInstallment: string;
+    shopTypeInstallmentDesc: string;
+    shopTypeCashSimple: string;
+    shopTypeCashSimpleDesc: string;
+    shopTypeSavedToast: string;
+    newBillBtn: string;
+    title: string;
+    billAmountLabel: string;
+    addItemsBtn: string;
+    editItemsBtn: string;
+    itemsCountBadge: (n: number) => string;
+    receivedAmountLabel: string;
+    receivedFullHint: string;
+    receivedPartialHint: (unpaid: string) => string;
+    receivedUnpaidHint: (unpaid: string) => string;
+    autoFilledHint: string;
+    customerLabel: string;
+    customerOptionalHint: string;
+    customerRequiredHint: string;
+    noCustomerCashLabel: string;
+    chooseCustomerBtn: string;
+    createCustomerBtn: string;
+    changeCustomerBtn: string;
+    clearCustomerBtn: string;
+    optionalCostLabel: string;
+    profitPreview: (profit: string) => string;
+    lossPreview: (loss: string) => string;
+    noteLabel: string;
+    notePlaceholder: string;
+    dateLabel: string;
+    saveBillBtn: string;
+    savingBtn: string;
+    paidFullBadge: string;
+    paidPartialBadge: string;
+    unpaidBadge: string;
+    unpaidLabel: string;
+    cashCustomerName: string;
+    cashCustomerBadge: string;
+    cashCustomerLockedHint: string;
+    errAmountRequired: string;
+    errReceivedNegative: string;
+    errReceivedExceedsBill: string;
+    errCustomerRequiredForCredit: string;
+    pickCustomerTitle: string;
+    searchCustomerPlaceholder: string;
+    noCustomersFound: string;
+  };
+
   months: [
     string, string, string, string, string, string,
     string, string, string, string, string, string
@@ -1267,6 +1319,58 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       keepEditingBtn: 'منسوخ',
       invalidDateRange: (minYear, maxYear) =>
         `براہِ کرم ${minYear} سے ${maxYear} کے درمیان درست تاریخ منتخب کریں۔`,
+    },
+
+    simpleCash: {
+      shopTypeLabel: 'دکان کی قسم',
+      shopTypeHelp: 'یہ انتخاب ہر کاروبار کے لیے الگ محفوظ ہوتا ہے اور تبدیل کرنے سے پرانا ریکارڈ حذف یا تبدیل نہیں ہوتا۔',
+      shopTypeActiveBusiness: (name) => `فعال کاروبار: ${name}`,
+      shopTypeInstallment: 'قسطوں کی دکان',
+      shopTypeInstallmentDesc: 'نقد، ادھار اور ماہانہ قسطوں کے ساتھ مکمل کھاتہ',
+      shopTypeCashSimple: 'سادہ نقد دکان',
+      shopTypeCashSimpleDesc: 'ایک آسان نیا بل بٹن — پورا نقد یا جزوی ادھار',
+      shopTypeSavedToast: 'دکان کی قسم محفوظ ہو گئی',
+      newBillBtn: 'نیا بل',
+      title: 'نیا بل',
+      billAmountLabel: 'بل کی رقم',
+      addItemsBtn: 'اشیاء شامل کریں',
+      editItemsBtn: 'اشیاء میں ترمیم کریں',
+      itemsCountBadge: (n) => `${n} اشیاء`,
+      receivedAmountLabel: 'وصول شدہ رقم',
+      receivedFullHint: 'پوری رقم موصول — نقد فروخت کے طور پر محفوظ ہوگا',
+      receivedPartialHint: (unpaid) => `باقی ${unpaid} گاہک کے کھاتے میں ادھار لکھا جائے گا`,
+      receivedUnpaidHint: (unpaid) => `پورا ${unpaid} گاہک کے کھاتے میں ادھار لکھا جائے گا`,
+      autoFilledHint: 'بل کی پوری رقم خود بھر دی گئی ہے',
+      customerLabel: 'گاہک',
+      customerOptionalHint: 'پوری ادائیگی کے لیے گاہک لازمی نہیں',
+      customerRequiredHint: 'ادھار یا کم ادائیگی کے لیے گاہک منتخب کریں',
+      noCustomerCashLabel: 'نقد گاہک (بغیر نام)',
+      chooseCustomerBtn: 'گاہک چنیں',
+      createCustomerBtn: 'نیا گاہک',
+      changeCustomerBtn: 'تبدیل کریں',
+      clearCustomerBtn: 'ہٹائیں',
+      optionalCostLabel: 'لاگت / خرید قیمت (اختیاری)',
+      profitPreview: (profit) => `منافع: ${profit}`,
+      lossPreview: (loss) => `نقصان: ${loss}`,
+      noteLabel: 'نوٹ (اختیاری)',
+      notePlaceholder: 'مثلاً تفصیل یا بل نمبر',
+      dateLabel: 'تاریخ',
+      saveBillBtn: 'بل محفوظ کریں',
+      savingBtn: 'محفوظ ہو رہا ہے...',
+      paidFullBadge: 'مکمل نقد',
+      paidPartialBadge: 'جزوی ادائیگی',
+      unpaidBadge: 'ادھار',
+      unpaidLabel: 'باقی ادھار',
+      cashCustomerName: 'نقد گاہک',
+      cashCustomerBadge: 'نقد بل',
+      cashCustomerLockedHint: 'یہ مستقل نقد گاہک ہے — اس میں ترمیم یا حذف نہیں کیا جا سکتا اور اس پر کوئی ادھار نہیں ہوتا۔',
+      errAmountRequired: 'براہِ کرم بل کی درست رقم درج کریں۔',
+      errReceivedNegative: 'وصول شدہ رقم صفر سے کم نہیں ہو سکتی۔',
+      errReceivedExceedsBill: 'وصول شدہ رقم بل سے زیادہ نہیں ہو سکتی۔',
+      errCustomerRequiredForCredit: 'ادھار یا کم ادائیگی کے لیے گاہک منتخب کریں یا نیا گاہک بنائیں۔',
+      pickCustomerTitle: 'گاہک منتخب کریں',
+      searchCustomerPlaceholder: 'نام یا فون سے تلاش کریں',
+      noCustomersFound: 'کوئی گاہک نہیں ملا',
     },
 
     months: [
@@ -2702,6 +2806,58 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `Barah-e-karam ${minYear} se ${maxYear} ke darmiyan sahi tareekh darj karein.`,
     },
 
+    simpleCash: {
+      shopTypeLabel: 'Dukan ki qism',
+      shopTypeHelp: 'Yeh pasand har karobar ke liye alag save hoti hai. Badalne se purana record tabdeel ya delete nahi hota.',
+      shopTypeActiveBusiness: (name) => `Active karobar: ${name}`,
+      shopTypeInstallment: 'Qiston ki dukan',
+      shopTypeInstallmentDesc: 'Cash, Udhaar aur mahana qiston ke sath mukammal khata',
+      shopTypeCashSimple: 'Sada cash dukan',
+      shopTypeCashSimpleDesc: 'Ek asaan Naya Bill button — poora cash ya juzwi udhaar',
+      shopTypeSavedToast: 'Dukan ki qism save ho gayi',
+      newBillBtn: 'Naya Bill',
+      title: 'Naya Bill',
+      billAmountLabel: 'Bill ki raqam',
+      addItemsBtn: 'Items shamil karein',
+      editItemsBtn: 'Items badlein',
+      itemsCountBadge: (n) => `${n} items`,
+      receivedAmountLabel: 'Wasool shuda raqam',
+      receivedFullHint: 'Poori raqam mil gayi — cash sale ke taur par save hoga',
+      receivedPartialHint: (unpaid) => `Baqi ${unpaid} gahak ke khate mein udhaar darj hoga`,
+      receivedUnpaidHint: (unpaid) => `Poora ${unpaid} gahak ke khate mein udhaar darj hoga`,
+      autoFilledHint: 'Bill ki poori raqam khud bhar di gayi hai',
+      customerLabel: 'Gahak',
+      customerOptionalHint: 'Poori adayegi par gahak zaroori nahi',
+      customerRequiredHint: 'Udhaar ya kam adayegi ke liye gahak chunein',
+      noCustomerCashLabel: 'Cash gahak (baghair naam)',
+      chooseCustomerBtn: 'Gahak chunein',
+      createCustomerBtn: 'Naya gahak',
+      changeCustomerBtn: 'Badlein',
+      clearCustomerBtn: 'Hatayein',
+      optionalCostLabel: 'Kharid qeemat / laagat (ikhtiyari)',
+      profitPreview: (profit) => `Munafa: ${profit}`,
+      lossPreview: (loss) => `Nuqsan: ${loss}`,
+      noteLabel: 'Note (ikhtiyari)',
+      notePlaceholder: 'Maslan tafseel ya bill number',
+      dateLabel: 'Tareekh',
+      saveBillBtn: 'Bill Save Karein',
+      savingBtn: 'Save ho raha hai...',
+      paidFullBadge: 'Poora Cash',
+      paidPartialBadge: 'Juzwi Adayegi',
+      unpaidBadge: 'Udhaar',
+      unpaidLabel: 'Baqi Udhaar',
+      cashCustomerName: 'Cash gahak',
+      cashCustomerBadge: 'Cash Bill',
+      cashCustomerLockedHint: 'Yeh mustaqil Cash gahak hai — isay edit ya delete nahi kiya ja sakta aur is par koi udhaar nahi hota.',
+      errAmountRequired: 'Barah-e-karam bill ki sahi raqam likhein.',
+      errReceivedNegative: 'Wasool shuda raqam sifar se kam nahi ho sakti.',
+      errReceivedExceedsBill: 'Wasool shuda raqam bill se zyada nahi ho sakti.',
+      errCustomerRequiredForCredit: 'Udhaar ya kam adayegi ke liye gahak chunein ya naya banayein.',
+      pickCustomerTitle: 'Gahak chunein',
+      searchCustomerPlaceholder: 'Naam ya phone se talash karein',
+      noCustomersFound: 'Koi gahak nahi mila',
+    },
+
     months: [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -4132,6 +4288,58 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       keepEditingBtn: 'Cancel',
       invalidDateRange: (minYear, maxYear) =>
         `Please enter a valid date with year between ${minYear} and ${maxYear}.`,
+    },
+
+    simpleCash: {
+      shopTypeLabel: 'Shop type',
+      shopTypeHelp: 'Saved per business. Switching never changes or deletes existing records.',
+      shopTypeActiveBusiness: (name) => `Active business: ${name}`,
+      shopTypeInstallment: 'Installment shop',
+      shopTypeInstallmentDesc: 'Full khata with Cash, Udhaar, and monthly installments',
+      shopTypeCashSimple: 'Simple cash shop',
+      shopTypeCashSimpleDesc: 'One clear New Bill button — full cash or partial credit',
+      shopTypeSavedToast: 'Shop type saved',
+      newBillBtn: 'New Bill',
+      title: 'New Bill',
+      billAmountLabel: 'Bill amount',
+      addItemsBtn: 'Add items',
+      editItemsBtn: 'Edit items',
+      itemsCountBadge: (n) => `${n} items`,
+      receivedAmountLabel: 'Received amount',
+      receivedFullHint: 'Paid in full — saved as a Cash sale',
+      receivedPartialHint: (unpaid) => `${unpaid} unpaid will be added as Udhaar to customer`,
+      receivedUnpaidHint: (unpaid) => `${unpaid} will be added as Udhaar to customer`,
+      autoFilledHint: 'Prefilled with the bill amount',
+      customerLabel: 'Customer',
+      customerOptionalHint: 'Optional when fully paid',
+      customerRequiredHint: 'Required for partial or unpaid bills',
+      noCustomerCashLabel: 'Cash customer (walk-in)',
+      chooseCustomerBtn: 'Choose customer',
+      createCustomerBtn: 'New customer',
+      changeCustomerBtn: 'Change',
+      clearCustomerBtn: 'Clear',
+      optionalCostLabel: 'Cost price (optional)',
+      profitPreview: (profit) => `Profit: ${profit}`,
+      lossPreview: (loss) => `Loss: ${loss}`,
+      noteLabel: 'Note (optional)',
+      notePlaceholder: 'e.g. details or bill ref',
+      dateLabel: 'Date',
+      saveBillBtn: 'Save Bill',
+      savingBtn: 'Saving...',
+      paidFullBadge: 'Fully Paid',
+      paidPartialBadge: 'Partial Paid',
+      unpaidBadge: 'Unpaid',
+      unpaidLabel: 'Unpaid balance',
+      cashCustomerName: 'Cash customer',
+      cashCustomerBadge: 'Cash Bill',
+      cashCustomerLockedHint: 'This is the built-in Cash customer for walk-in bills. It cannot be edited or deleted and never owes money.',
+      errAmountRequired: 'Please enter a valid bill amount.',
+      errReceivedNegative: 'Received amount cannot be below zero.',
+      errReceivedExceedsBill: 'Received amount cannot be more than the bill.',
+      errCustomerRequiredForCredit: 'Please choose or create a customer for partial or unpaid bills.',
+      pickCustomerTitle: 'Choose customer',
+      searchCustomerPlaceholder: 'Search by name or phone',
+      noCustomersFound: 'No customers found',
     },
 
     months: [
@@ -5570,6 +5778,58 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       keepEditingBtn: 'لغوه کول',
       invalidDateRange: (minYear, maxYear) =>
         `مهرباني وکړئ د ${minYear} او ${maxYear} ترمنځ سمه نېټه ولیکئ.`,
+    },
+
+    simpleCash: {
+      shopTypeLabel: 'د هټۍ ډول',
+      shopTypeHelp: 'دا انتخاب د هر کاروبار لپاره بېل ساتل کېږي. بدلول یې پخواني ریکارډونه نه بدلوي او نه یې لیرې کوي.',
+      shopTypeActiveBusiness: (name) => `فعال کاروبار: ${name}`,
+      shopTypeInstallment: 'د قسطونو هټۍ',
+      shopTypeInstallmentDesc: 'نغد، پور او میاشتني قسطونو سره بشپړ حساب',
+      shopTypeCashSimple: 'ساده نغد هټۍ',
+      shopTypeCashSimpleDesc: 'یوه ساده د نوي بل تڼۍ — بشپړ نغد یا نیم پور',
+      shopTypeSavedToast: 'د هټۍ ډول خوندي شو',
+      newBillBtn: 'نوی بل',
+      title: 'نوی بل',
+      billAmountLabel: 'د بل رقم',
+      addItemsBtn: 'شیان ورزیات کړئ',
+      editItemsBtn: 'شیان بدل کړئ',
+      itemsCountBadge: (n) => `${n} شیان`,
+      receivedAmountLabel: 'ترلاسه شوی رقم',
+      receivedFullHint: 'ټول رقم ترلاسه شو — د نغد پلور په توګه خوندي کېږي',
+      receivedPartialHint: (unpaid) => `پاتې ${unpaid} به د پیرودونکي په پور کې ولیکل شي`,
+      receivedUnpaidHint: (unpaid) => `ټول ${unpaid} به د پیرودونکي په پور کې ولیکل شي`,
+      autoFilledHint: 'د بل ټول رقم په خپله ډک شوی دی',
+      customerLabel: 'پیرودونکی',
+      customerOptionalHint: 'د بشپړې پیسې لپاره اړین نه دی',
+      customerRequiredHint: 'د پور یا کمو پیسو لپاره پیرودونکی وټاکئ',
+      noCustomerCashLabel: 'نغد پیرودونکی (بې نومه)',
+      chooseCustomerBtn: 'پیرودونکی وټاکئ',
+      createCustomerBtn: 'نوی پیرودونکی',
+      changeCustomerBtn: 'بدلول',
+      clearCustomerBtn: 'لیرې کول',
+      optionalCostLabel: 'د پیرود قیمت / لګښت (اختیاري)',
+      profitPreview: (profit) => `ګټه: ${profit}`,
+      lossPreview: (loss) => `زیان: ${loss}`,
+      noteLabel: 'یادښت (اختیاري)',
+      notePlaceholder: 'لکه تفصیل یا د بل شمېره',
+      dateLabel: 'نېټه',
+      saveBillBtn: 'بل خوندي کړئ',
+      savingBtn: 'خوندي کېږي...',
+      paidFullBadge: 'بشپړ نغد',
+      paidPartialBadge: 'نیمه اداینه',
+      unpaidBadge: 'پور',
+      unpaidLabel: 'پاتې پور',
+      cashCustomerName: 'نغد پیرودونکی',
+      cashCustomerBadge: 'نغد بل',
+      cashCustomerLockedHint: 'دا د نغدو بلونو ثابت پیرودونکی دی — نه بدلېږي، نه لیرې کېږي او هېڅ پور پرې نه وي.',
+      errAmountRequired: 'مهرباني وکړئ د بل سم رقم ولیکئ.',
+      errReceivedNegative: 'ترلاسه شوی رقم له صفر څخه کم نه شي کېدای.',
+      errReceivedExceedsBill: 'ترلاسه شوی رقم له بل څخه زیات نه شي کېدای.',
+      errCustomerRequiredForCredit: 'د پور یا کمې اداینې لپاره پیرودونکی وټاکئ یا نوی جوړ کړئ.',
+      pickCustomerTitle: 'پیرودونکی وټاکئ',
+      searchCustomerPlaceholder: 'په نوم یا موبایل ولټوئ',
+      noCustomersFound: 'هېڅ پیرودونکی ونه موندل شو',
     },
 
     months: [

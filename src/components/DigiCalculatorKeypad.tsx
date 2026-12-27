@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Calculator, ChevronDown, CornerDownLeft, Delete } from 'lucide-react';
 import {
   evaluateCalcExpression,
@@ -6,6 +6,7 @@ import {
   normalizeOperatorChar,
 } from '../utils/calcExpression';
 import { formatNumber } from '../utils/formatters';
+import { isInteractiveControlForEnter } from '../utils/keyboardEnter';
 
 export type DigiKeypadKey =
   | 'AC'
@@ -50,6 +51,8 @@ interface DigiCalculatorKeypadProps {
   activeRawValue?: string;
   /** Called for standard key presses (digits, operators, %, ., AC, BACKSPACE, =, ENTER) */
   onKeyPress: (key: DigiKeypadKey) => void;
+  /** Optional handler invoked on physical keyboard Enter/NumpadEnter (not Tab or on-screen button) */
+  onEnterSubmit?: () => void;
   /** Optional callback when user taps the Memory badge to recall memory into the active field */
   onRecallMemory?: (valueStr: string) => void;
   /** Allow physical desktop keyboard typing when no real text input/textarea is focused */
@@ -82,6 +85,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
   showKeypadLabel = 'Show keypad',
   activeRawValue = '',
   onKeyPress,
+  onEnterSubmit,
   onRecallMemory,
   enableKeyboard = true,
   backspaceAriaLabel = 'Backspace',
@@ -89,6 +93,13 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
 }) => {
   const [memory, setMemory] = useState<number>(0);
   const [desktopOpen, setDesktopOpen] = useState<boolean>(true);
+  const onKeyPressRef = useRef(onKeyPress);
+  const onEnterSubmitRef = useRef(onEnterSubmit);
+
+  useEffect(() => {
+    onKeyPressRef.current = onKeyPress;
+    onEnterSubmitRef.current = onEnterSubmit;
+  }, [onKeyPress, onEnterSubmit]);
 
   const handleMemoryOp = (sign: 1 | -1) => {
     const res = evaluateCalcExpression(activeRawValue);
@@ -97,6 +108,10 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
       setMemory(Math.abs(nextMem) < 1e-9 ? 0 : nextMem);
     }
     onKeyPress(sign > 0 ? 'M+' : 'M-');
+  };
+
+  const keepFocusOnMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
   };
 
   useEffect(() => {
@@ -143,7 +158,28 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
 
+      const isEnterKey = e.key === 'Enter' || e.code === 'NumpadEnter';
       const target = e.target as HTMLElement | null;
+
+      if (isEnterKey) {
+        if (e.shiftKey) return;
+        if (isInteractiveControlForEnter(target)) {
+          return;
+        }
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        if (onEnterSubmitRef.current) {
+          onEnterSubmitRef.current();
+        } else {
+          onKeyPressRef.current('ENTER');
+        }
+        return;
+      }
+
       if (target) {
         const tag = target.tagName;
         if (target.isContentEditable) return;
@@ -155,45 +191,41 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
             return;
           }
         }
-        // Let real focused buttons/links handle Enter naturally
-        if ((e.key === 'Enter' || e.code === 'NumpadEnter') && (tag === 'BUTTON' || tag === 'A')) {
-          return;
-        }
       }
 
       const op = normalizeOperatorChar(e.key);
       if (e.key >= '0' && e.key <= '9') {
         e.preventDefault();
-        onKeyPress(e.key as DigiKeypadKey);
+        onKeyPressRef.current(e.key as DigiKeypadKey);
       } else if (e.key === '.' || (e.code === 'NumpadDecimal' && e.key === ',')) {
         e.preventDefault();
-        onKeyPress('.');
+        onKeyPressRef.current('.');
       } else if (e.key === '%') {
         e.preventDefault();
-        onKeyPress('%');
+        onKeyPressRef.current('%');
       } else if (op !== null) {
         e.preventDefault();
-        onKeyPress(op as DigiKeypadKey);
+        onKeyPressRef.current(op as DigiKeypadKey);
       } else if (e.key === '=') {
         e.preventDefault();
-        onKeyPress('=');
+        onKeyPressRef.current('=');
       } else if (e.key === 'Backspace') {
         e.preventDefault();
-        onKeyPress('BACKSPACE');
-      } else if (e.key === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Tab') {
+        onKeyPressRef.current('BACKSPACE');
+      } else if (e.key === 'Tab') {
         e.preventDefault();
-        onKeyPress('ENTER');
+        onKeyPressRef.current('ENTER');
       } else {
         const numpadKey = mapCodeFallback(e.code);
         if (numpadKey !== null) {
           e.preventDefault();
-          onKeyPress(numpadKey);
+          onKeyPressRef.current(numpadKey);
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enableKeyboard, onKeyPress]);
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+  }, [enableKeyboard]);
 
   if (hidden) return null;
 
@@ -277,6 +309,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         {/* Row 1: AC, M+, M-, ⌫ */}
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('AC')}
           className={`${rowHeight} rounded-lg bg-[#FEF9C3] border border-[#FDE047] ${fnText} font-extrabold font-num text-[#92400E] active:bg-[#FEF08A] active:scale-[0.97] transition flex items-center justify-center select-none`}
         >
@@ -284,6 +317,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         </button>
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => handleMemoryOp(1)}
           className={memClass}
         >
@@ -291,6 +325,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         </button>
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => handleMemoryOp(-1)}
           className={memClass}
         >
@@ -298,6 +333,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         </button>
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('BACKSPACE')}
           aria-label={backspaceAriaLabel}
           className={`${rowHeight} rounded-lg bg-[#FEE2E2] border border-[#FCA5A5] text-[#B91C1C] active:bg-[#FECACA] active:scale-[0.97] transition flex items-center justify-center select-none`}
@@ -310,6 +346,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         {/* Row 2: %, ÷, ×, - */}
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('%')}
           className={opClass}
         >
@@ -317,6 +354,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         </button>
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('÷')}
           className={opClass}
         >
@@ -324,6 +362,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         </button>
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('×')}
           className={opClass}
         >
@@ -331,6 +370,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         </button>
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('-')}
           className={opClass}
         >
@@ -342,6 +382,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
           <button
             key={k}
             type="button"
+            onMouseDown={keepFocusOnMouseDown}
             onClick={() => onKeyPress(k)}
             className={digitClass}
           >
@@ -350,6 +391,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         ))}
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('+')}
           className={opClass}
         >
@@ -361,6 +403,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
           <button
             key={k}
             type="button"
+            onMouseDown={keepFocusOnMouseDown}
             onClick={() => onKeyPress(k)}
             className={digitClass}
           >
@@ -369,6 +412,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         ))}
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('=')}
           className={`${rowHeight} rounded-lg bg-[var(--theme-primary)] border border-[var(--theme-primary)] ${opText} font-bold font-num text-white active:bg-[var(--theme-primary-dark)] active:scale-[0.97] transition flex items-center justify-center select-none`}
         >
@@ -380,6 +424,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
           <button
             key={k}
             type="button"
+            onMouseDown={keepFocusOnMouseDown}
             onClick={() => onKeyPress(k)}
             className={digitClass}
           >
@@ -388,6 +433,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         ))}
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('ENTER')}
           aria-label={enterAriaLabel}
           className={`row-span-2 h-full rounded-lg border text-white font-bold active:scale-[0.97] transition flex items-center justify-center shadow-xs select-none ${enterBg}`}
@@ -400,6 +446,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         {/* Row 6: wide 2-col 0, and . */}
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('0')}
           className={`col-span-2 ${digitClass}`}
         >
@@ -407,6 +454,7 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
         </button>
         <button
           type="button"
+          onMouseDown={keepFocusOnMouseDown}
           onClick={() => onKeyPress('.')}
           className={digitClass}
         >

@@ -32,7 +32,9 @@ import {
   applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
+  hasCalcOperator,
 } from '../utils/calcExpression';
+import { markEnterActionHandled } from '../utils/keyboardEnter';
 import {
   type BillSummaryParams,
   addMonthsISO,
@@ -122,6 +124,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
   );
   const [mismatchModalOpen, setMismatchModalOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const initialAmountRef = useRef('');
@@ -175,6 +178,12 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
     setMismatchModalOpen(false);
     setDiscardOpen(false);
     setError('');
+    if (
+      sheetRef.current &&
+      !sheetRef.current.contains(document.activeElement)
+    ) {
+      sheetRef.current.focus({ preventScroll: true });
+    }
   }, [open, customer, currentBalance, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
   // Lock background page scrolling while full-screen transaction view is open
@@ -288,6 +297,7 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
     items.length > 0 && itemsTotal > 0 && Math.abs(amount - itemsTotal) > 0.001;
 
   const handleSave = async (bypassMismatchWarning = false) => {
+    if (savingRef.current || saving) return;
     setError('');
     const finalAmount = evalAmount(amountRaw);
     if (finalAmount <= 0) {
@@ -375,6 +385,8 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
       shopAddress: business.address,
     };
 
+    savingRef.current = true;
+    markEnterActionHandled();
     setSaving(true);
     try {
       await onSaveEntries({
@@ -386,8 +398,20 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
       });
       onClose();
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
+  };
+
+  const handleEnterSubmit = () => {
+    if (savingRef.current || saving) return;
+    if (amountRaw && hasCalcOperator(amountRaw)) {
+      evaluateInPlace();
+      replaceNextRef.current = true;
+      return;
+    }
+    markEnterActionHandled();
+    void handleSave(false);
   };
 
   return (
@@ -399,7 +423,8 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
     >
       <div
         ref={sheetRef}
-        className="relative w-full lg:max-w-4xl h-[100dvh] lg:h-auto lg:max-h-[90dvh] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl"
+        tabIndex={-1}
+        className="relative w-full lg:max-w-4xl h-[100dvh] lg:h-auto lg:max-h-[90dvh] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl outline-none"
       >
         {/* Solid Deep Green DigiKhata Header (#15803D) */}
         <header className="shrink-0 pt-safe bg-[#15803D] text-white shadow-sm">
@@ -698,11 +723,12 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
                 replaceNextRef.current = true;
                 setAmountRaw(valStr);
               }}
-              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
+              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker && !discardOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </div>
@@ -731,11 +757,12 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
               showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
                 replaceNextRef.current = true;
                 setAmountRaw(valStr);
               }}
-              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker}
+              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker && !discardOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </div>
@@ -743,14 +770,23 @@ export const IGotSheet: React.FC<IGotSheetProps> = ({
 
         {/* PHONE / TABLET FLOATING "SHOW KEYPAD" BUTTON WHEN HIDDEN */}
         {isCompactDevice && !effectiveKeypadOpen && (
-          <button
-            type="button"
-            onClick={showKeypad}
-            className="absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full bg-[#15803D] hover:bg-[#166534] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap"
-          >
-            <Calculator className="w-4 h-4 shrink-0" />
-            <span>{t.calculator.showKeypadBtn}</span>
-          </button>
+          <>
+            <DigiCalculatorKeypad
+              hidden
+              activeRawValue={amountRaw}
+              onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
+              enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker && !discardOpen}
+            />
+            <button
+              type="button"
+              onClick={showKeypad}
+              className="absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full bg-[#15803D] hover:bg-[#166534] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap"
+            >
+              <Calculator className="w-4 h-4 shrink-0" />
+              <span>{t.calculator.showKeypadBtn}</span>
+            </button>
+          </>
         )}
       </div>
 

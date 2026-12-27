@@ -5,6 +5,7 @@ import {
   Calculator,
   CloudUpload,
   MessageCircle,
+  Receipt,
   RefreshCw,
   Search,
   Truck,
@@ -41,6 +42,7 @@ import {
   getCustomerWhatsAppPhone,
   useLocalTodayISO,
 } from '../utils/formatters';
+import { getBusinessShopType, isCashCustomerId } from '../utils/cashCustomer';
 
 interface DashboardScreenProps {
   lang: Language;
@@ -60,6 +62,7 @@ interface DashboardScreenProps {
   onBackupNow: () => void;
   onStartGoogleRestore: () => void;
   onOpenAddCustomer: () => void;
+  onOpenNewBill?: () => void;
   onOpenCustomersSearch: () => void;
   onOpenCustomers: () => void;
   onOpenSuppliers: () => void;
@@ -87,6 +90,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onBackupNow,
   onStartGoogleRestore,
   onOpenAddCustomer,
+  onOpenNewBill,
   onOpenCustomersSearch,
   onOpenCustomers,
   onOpenSuppliers,
@@ -132,11 +136,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
   const metrics = useMemo(() => {
     const dueToday = enrichedCustomers
-      .filter((x) => x.summary.isDueToday)
+      .filter((x) => !isCashCustomerId(x.customer.id) && x.summary.isDueToday)
       .sort((a, b) => b.summary.dueTodayAmount - a.summary.dueTodayAmount);
 
     const overdue = enrichedCustomers
-      .filter((x) => x.summary.isOverdue)
+      .filter((x) => !isCashCustomerId(x.customer.id) && x.summary.isOverdue)
       .sort((a, b) => b.summary.overdueDays - a.summary.overdueDays);
 
     return {
@@ -323,6 +327,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </div>
 
         {/* Compact Pill Action Row inside Hero Card */}
+        {getBusinessShopType(activeBusiness) === 'cash_simple' && onOpenNewBill && (
+          <button
+            type="button"
+            onClick={onOpenNewBill}
+            className="w-full min-h-[50px] px-4 py-2.5 rounded-xl bg-[var(--hero-btn-primary-bg)] text-[var(--hero-btn-primary-fg)] text-base font-extrabold hover:bg-[var(--hero-btn-primary-hover)] active:scale-[0.99] transition inline-flex items-center justify-center gap-2 [box-shadow:var(--hero-btn-primary-shadow)]"
+          >
+            <Receipt className="w-5 h-5 shrink-0" />
+            <span>{t.simpleCash.newBillBtn}</span>
+          </button>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"

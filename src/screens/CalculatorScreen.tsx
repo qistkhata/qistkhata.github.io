@@ -581,7 +581,7 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       ? tc.paidInFullLabel
       : calc.plan.months > 0
         ? calc.monthsBreakdown
-        : `${tc.rsPrefix} 0`;
+        : '0';
 
   const myProfitCellValue =
     calc.myProfit !== null ? formatRs(calc.myProfit) : `${tc.rsPrefix} 0`;

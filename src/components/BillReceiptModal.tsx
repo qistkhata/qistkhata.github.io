@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bluetooth,
   CheckCircle2,
@@ -45,6 +45,11 @@ import {
 } from '../utils/thermalPrinter';
 import { Logo } from './Logo';
 import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
+import {
+  isInteractiveControlForEnter,
+  markEnterActionHandled,
+  wasEnterActionRecent,
+} from '../utils/keyboardEnter';
 
 interface BillReceiptModalProps {
   bill: BillSummaryParams | null;
@@ -102,7 +107,21 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
 
   const thermalCaps = getThermalPrintCapabilities();
 
+  const openedAtRef = useRef<number>(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (bill) {
+      openedAtRef.current = Date.now();
+      // Move focus into the dialog so a stale button behind the modal
+      // (e.g. "View receipt" or "Save") does not intercept Enter.
+      dialogRef.current?.focus({ preventScroll: true });
+    }
     setReceiptLang(appLang);
     setFeedback('');
     setPrinterError('');
@@ -116,6 +135,33 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
   }, []);
 
   useBackHandler(Boolean(bill), BACK_PRIORITY.DIALOG, onClose);
+
+  useEffect(() => {
+    if (!bill) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const isEnterKey = e.key === 'Enter' || e.code === 'NumpadEnter';
+      if (!isEnterKey) return;
+      if (isInteractiveControlForEnter(e.target)) return;
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
+      if (
+        Date.now() - openedAtRef.current < 400 ||
+        wasEnterActionRecent(450)
+      ) {
+        e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      markEnterActionHandled();
+      onCloseRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+  }, [bill]);
 
   useEffect(() => {
     if (!bill) {
@@ -287,9 +333,11 @@ export const BillReceiptModal: React.FC<BillReceiptModalProps> = ({
         }}
       >
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
-          className="w-full sm:max-w-lg max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-xl overflow-hidden"
+          tabIndex={-1}
+          className="w-full sm:max-w-lg max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-xl overflow-hidden outline-none"
         >
           <div className="w-10 h-1.5 bg-[#CBD5E1] rounded-full mx-auto mt-3 sm:hidden shrink-0" />
 

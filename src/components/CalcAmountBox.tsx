@@ -107,9 +107,14 @@ export const CalcAmountBox: React.FC<CalcAmountBoxProps> = ({
         <div
           role="button"
           tabIndex={0}
+          data-calc-field="true"
           onClick={onFocusField}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') onFocusField();
+            if (e.target !== e.currentTarget) return;
+            if (e.key === ' ') {
+              e.preventDefault();
+              onFocusField();
+            }
           }}
           dir="ltr"
           className={`relative w-full rounded-2xl border-2 px-3.5 py-2.5 flex flex-col gap-1 cursor-pointer transition shadow-2xs ${
@@ -209,9 +214,14 @@ export const CalcAmountBox: React.FC<CalcAmountBoxProps> = ({
       <div
         role="button"
         tabIndex={0}
+        data-calc-field="true"
         onClick={onFocusField}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') onFocusField();
+          if (e.target !== e.currentTarget) return;
+          if (e.key === ' ') {
+            e.preventDefault();
+            onFocusField();
+          }
         }}
         dir="ltr"
         className={`relative w-full min-h-[44px] rounded-xl border-2 px-2.5 py-1 flex items-center gap-1.5 cursor-pointer transition ${

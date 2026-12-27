@@ -3,6 +3,7 @@ import { AlertTriangle, Contact, X } from 'lucide-react';
 import { getTranslations } from '../i18n/translations';
 import type { Customer, Language } from '../types/models';
 import { generateId, normalizeSearchText, toAsciiDigits } from '../utils/formatters';
+import { isCashCustomerId } from '../utils/cashCustomer';
 import { pickDeviceContact, supportsContactPicker } from '../utils/platform';
 import {
   BACK_PRIORITY,
@@ -222,6 +223,9 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   };
 
   const commitSave = async () => {
+    if (editingCustomer && isCashCustomerId(editingCustomer.id)) {
+      return;
+    }
     setSaving(true);
     const now = new Date().toISOString();
     const record: Customer = editingCustomer
@@ -285,7 +289,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 pt-2 sm:p-4"
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-black/50 p-0 pt-2 sm:p-4"
     >
       <div
         ref={dialogRef}

@@ -31,6 +31,7 @@ import {
   parseDeviceReceiptSeq,
 } from '../utils/formatters';
 import { getLocalTodayISO, normalizeLocalDateISO } from '../utils/localDate';
+import { isCashCustomerId } from '../utils/cashCustomer';
 
 const DB_NAME = 'QistKhataDB';
 const DB_VERSION = 5;
@@ -1305,6 +1306,9 @@ export async function saveCustomerPlanUpdate(
 }
 
 export async function deleteCustomerCascade(customerId: string): Promise<void> {
+  if (isCashCustomerId(customerId)) {
+    return;
+  }
   const db = await openDatabase();
   const nowISO = new Date().toISOString();
   const tx = db.transaction(['customers', 'ledgerEntries', 'walletEntries'], 'readwrite');

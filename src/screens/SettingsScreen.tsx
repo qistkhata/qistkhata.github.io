@@ -21,6 +21,7 @@ import {
   Share2,
   ShieldCheck,
   SlidersHorizontal,
+  Store,
   Trash2,
   Upload,
   UserCheck,
@@ -43,8 +44,10 @@ import type {
   Business,
   Customer,
   Language,
+  ShopType,
   UrduFontStyle,
 } from '../types/models';
+import { getBusinessShopType } from '../utils/cashCustomer';
 import { hashPin } from '../utils/crypto';
 import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
 import {
@@ -93,6 +96,7 @@ interface SettingsScreenProps {
   onEditBusiness: (business: Business) => void;
   onDeleteBusiness: (businessId: string) => Promise<void>;
   onSelectBusiness: (businessId: string) => void;
+  onSaveBusinessShopType: (business: Business, shopType: ShopType) => Promise<void>;
   onBackupNow: () => void;
   onOpenDriveRestore: () => void;
   onSwitchGoogleAccount: () => void;
@@ -133,6 +137,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onEditBusiness,
   onDeleteBusiness,
   onSelectBusiness,
+  onSaveBusinessShopType,
   onBackupNow,
   onOpenDriveRestore,
   onSwitchGoogleAccount,
@@ -1071,6 +1076,67 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 })}
               </div>
             </section>
+
+            {/* Per-business Shop Type Selector */}
+            {activeBusiness && (
+              <section className="rounded-2xl bg-white border border-[#DDE5E1] p-4 sm:p-5 space-y-3.5">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Store className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
+                    <h2 className="text-base font-bold text-[#0F1F1A]">
+                      {t.simpleCash.shopTypeLabel}
+                    </h2>
+                  </div>
+                  <p className="text-xs font-semibold text-[var(--theme-primary)]">
+                    <bdi className="bidi-plain">
+                      {t.simpleCash.shopTypeActiveBusiness(activeBusiness.name)}
+                    </bdi>
+                  </p>
+                  <p className="text-xs text-[#4A5D56] leading-relaxed">
+                    {t.simpleCash.shopTypeHelp}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      [
+                        'installment',
+                        t.simpleCash.shopTypeInstallment,
+                        t.simpleCash.shopTypeInstallmentDesc,
+                      ],
+                      [
+                        'cash_simple',
+                        t.simpleCash.shopTypeCashSimple,
+                        t.simpleCash.shopTypeCashSimpleDesc,
+                      ],
+                    ] as Array<[ShopType, string, string]>
+                  ).map(([mode, label, desc]) => {
+                    const active = getBusinessShopType(activeBusiness) === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          if (!active) {
+                            void onSaveBusinessShopType(activeBusiness, mode);
+                          }
+                        }}
+                        className={`p-3.5 rounded-xl border text-start transition space-y-1 ${
+                          active
+                            ? 'bg-[var(--theme-primary-soft)] border-2 border-[var(--theme-primary)] text-[var(--theme-primary-text)]'
+                            : 'bg-white border-[#CBD5E1] text-[#0F1F1A] hover:bg-[#F7F9F8]'
+                        }`}
+                      >
+                        <div className="text-sm font-bold leading-snug">{label}</div>
+                        <p className="text-xs text-[#4A5D56] leading-relaxed">{desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Dedicated Language, Urdu Font & Color Theme Card */}
             <section className="rounded-2xl bg-white border border-[var(--theme-border)] p-4 sm:p-5 space-y-4">

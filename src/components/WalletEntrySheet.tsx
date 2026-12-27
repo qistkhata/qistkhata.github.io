@@ -27,7 +27,9 @@ import {
   applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
+  hasCalcOperator,
 } from '../utils/calcExpression';
+import { markEnterActionHandled } from '../utils/keyboardEnter';
 import { formatDate, formatNumber, generateId } from '../utils/formatters';
 import {
   getLocalTodayISO,
@@ -116,6 +118,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
   useVisualViewportFit(open, sheetRef);
 
   const [discardOpen, setDiscardOpen] = useState(false);
+  const savingRef = useRef(false);
   const initialSnapshotRef = useRef('');
 
   const {
@@ -152,6 +155,12 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
     setDateFocused(false);
     replaceNextRef.current = true;
     setKeypadOpen(true);
+    if (
+      sheetRef.current &&
+      !sheetRef.current.contains(document.activeElement)
+    ) {
+      sheetRef.current.focus({ preventScroll: true });
+    }
 
     if (editingEntry) {
       const initAmt = editingEntry.amount > 0 ? String(Math.round(editingEntry.amount)) : '';
@@ -304,6 +313,7 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
   };
 
   const handleSave = async () => {
+    if (savingRef.current || saving) return;
     setError('');
     const finalAmount = evalAmount(amountRaw);
     if (finalAmount <= 0) {
@@ -350,14 +360,28 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
       source: editingEntry?.source || 'manual',
     };
 
+    savingRef.current = true;
+    markEnterActionHandled();
     setSaving(true);
     try {
       await onSaveEntry(entry, isEdit);
     } catch {
       setError(tw.saveFailed);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
+  };
+
+  const handleEnterSubmit = () => {
+    if (savingRef.current || saving) return;
+    if (amountRaw && hasCalcOperator(amountRaw)) {
+      evaluateInPlace();
+      replaceNextRef.current = true;
+      return;
+    }
+    markEnterActionHandled();
+    void handleSave();
   };
 
   const handleConfirmDelete = async () => {
@@ -387,7 +411,8 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
     >
       <div
         ref={sheetRef}
-        className="flex-1 min-h-0 flex flex-col w-full h-full lg:flex-none lg:h-auto lg:max-h-[90dvh] lg:max-w-4xl lg:rounded-2xl lg:bg-[#F7F9F8] lg:overflow-hidden lg:shadow-2xl"
+        tabIndex={-1}
+        className="flex-1 min-h-0 flex flex-col w-full h-full lg:flex-none lg:h-auto lg:max-h-[90dvh] lg:max-w-4xl lg:rounded-2xl lg:bg-[#F7F9F8] lg:overflow-hidden lg:shadow-2xl outline-none"
       >
       {/* Dynamic Colored Header */}
       <header
@@ -737,11 +762,12 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
                 replaceNextRef.current = true;
                 setAmountRaw(valStr);
               }}
-              enableKeyboard={!noteFocused && !dateFocused && !addingCatOpen && !confirmDeleteOpen}
+              enableKeyboard={!noteFocused && !dateFocused && !addingCatOpen && !confirmDeleteOpen && !discardOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </div>
@@ -769,11 +795,12 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
               showDesktopToggle={false}
               activeRawValue={amountRaw}
               onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
                 replaceNextRef.current = true;
                 setAmountRaw(valStr);
               }}
-              enableKeyboard={!noteFocused && !dateFocused && !addingCatOpen && !confirmDeleteOpen}
+              enableKeyboard={!noteFocused && !dateFocused && !addingCatOpen && !confirmDeleteOpen && !discardOpen}
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
           </div>
@@ -781,14 +808,23 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
 
         {/* PHONE / TABLET FLOATING "SHOW KEYPAD" BUTTON WHEN HIDDEN */}
         {isCompactDevice && !effectiveKeypadOpen && (
-          <button
-            type="button"
-            onClick={showKeypad}
-            className={`absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full ${primaryBtnBg} active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap`}
-          >
-            <Calculator className="w-4 h-4 shrink-0" />
-            <span>{t.calculator.showKeypadBtn}</span>
-          </button>
+          <>
+            <DigiCalculatorKeypad
+              hidden
+              activeRawValue={amountRaw}
+              onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
+              enableKeyboard={!noteFocused && !dateFocused && !addingCatOpen && !confirmDeleteOpen && !discardOpen}
+            />
+            <button
+              type="button"
+              onClick={showKeypad}
+              className={`absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full ${primaryBtnBg} active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap`}
+            >
+              <Calculator className="w-4 h-4 shrink-0" />
+              <span>{t.calculator.showKeypadBtn}</span>
+            </button>
+          </>
         )}
       </div>
       </div>

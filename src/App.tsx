@@ -22,6 +22,7 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { CustomerFormModal } from './components/CustomerFormModal';
 import { IGaveSheet } from './components/IGaveSheet';
 import { IGotSheet } from './components/IGotSheet';
+import { SimpleCashBillSheet } from './components/SimpleCashBillSheet';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { Logo } from './components/Logo';
 import { IOSInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
@@ -99,6 +100,7 @@ import type {
   EncryptedBackupEnvelope,
   Language,
   LedgerEntry,
+  ShopType,
   Supplier,
   SupplierEntry,
   SupplierEntryType,
@@ -113,6 +115,10 @@ import {
   replaceHistoryUrlSafe,
   useBackHandler,
 } from './utils/backNavigation';
+import {
+  getCustomerDisplayName,
+  isCashCustomerId,
+} from './utils/cashCustomer';
 import {
   type ParsedCsvBackup,
   downloadCsvFile,
@@ -302,6 +308,11 @@ export default function App() {
   // DigiKhata I GAVE / I GOT bottom sheets
   const [gaveTargetCustomerId, setGaveTargetCustomerId] = useState<string | null>(null);
   const [gotTargetCustomerId, setGotTargetCustomerId] = useState<string | null>(null);
+
+  // Simple cash shop "New Bill" sheet + inline create-customer return ID
+  const [simpleCashBillOpen, setSimpleCashBillOpen] = useState(false);
+  const [simpleBillReturnCustomerId, setSimpleBillReturnCustomerId] = useState<string | null>(null);
+  const returnToSimpleBillRef = useRef(false);
 
   // Post-save or entry-tap Bill / Receipt modal
   const [billPreview, setBillPreview] = useState<{
@@ -954,6 +965,24 @@ export default function App() {
     showToast(isNew ? t.toasts.businessCreated : t.toasts.businessUpdated);
   };
 
+  const handleSaveBusinessShopType = async (business: Business, shopType: ShopType) => {
+    const updatedBiz: Business = {
+      ...business,
+      shopType,
+      updatedAt: new Date().toISOString(),
+      deletedAt: business.deletedAt ?? null,
+    };
+    const nextSettings = await saveBusiness(updatedBiz, false);
+    setSnapshot((prev) => ({
+      ...prev,
+      businesses: prev.businesses.map((b) =>
+        b.id === updatedBiz.id ? updatedBiz : b
+      ),
+      settings: nextSettings,
+    }));
+    showToast(t.simpleCash.shopTypeSavedToast);
+  };
+
   const handleSelectBusiness = async (businessId: string) => {
     const target = activeSnapshot.businesses.find((b) => b.id === businessId);
     if (!target || target.id === activeBusiness?.id) return;
@@ -995,7 +1024,12 @@ export default function App() {
       return { ...prev, customers, settings: nextSettings };
     });
     if (isNew) {
-      setLedgerCustomerId(customer.id);
+      if (returnToSimpleBillRef.current && simpleCashBillOpen) {
+        returnToSimpleBillRef.current = false;
+        setSimpleBillReturnCustomerId(customer.id);
+      } else {
+        setLedgerCustomerId(customer.id);
+      }
     }
     showToast(isNew ? t.toasts.customerAdded : t.toasts.customerUpdated);
   };
@@ -1053,6 +1087,7 @@ export default function App() {
   };
 
   const handleDeleteCustomer = async (customerId: string) => {
+    if (isCashCustomerId(customerId)) return;
     await deleteCustomerCascade(customerId);
     await reloadData();
     setLedgerCustomerId(null);
@@ -1078,7 +1113,7 @@ export default function App() {
       walletSync: {
         enabled: walletLinkEnabled && resolvedWalletAccountId !== null,
         accountId: resolvedWalletAccountId,
-        customerName: params.updatedCustomer.name,
+        customerName: getCustomerDisplayName(params.updatedCustomer, lang),
       },
     });
     await reloadData();
@@ -1101,6 +1136,7 @@ export default function App() {
     };
     setGaveTargetCustomerId(null);
     setGotTargetCustomerId(null);
+    setSimpleCashBillOpen(false);
     showToast(t.toasts.entrySaved);
     setBillPreview({ bill: enrichedBill, isFreshSave: true });
   };
@@ -1958,9 +1994,10 @@ export default function App() {
               customer={ledgerCustomer}
               ledgerEntries={businessEntries}
               onBack={() => setLedgerCustomerId(null)}
-              onOpenEditCustomer={(cust) =>
-                setCustomerModal({ open: true, editing: cust })
-              }
+              onOpenEditCustomer={(cust) => {
+                if (isCashCustomerId(cust.id)) return;
+                setCustomerModal({ open: true, editing: cust });
+              }}
               onUpdateCustomerPlan={handleUpdateCustomerPlan}
               onOpenGave={() => setGaveTargetCustomerId(ledgerCustomer.id)}
               onOpenGot={() => setGotTargetCustomerId(ledgerCustomer.id)}
@@ -2032,6 +2069,7 @@ export default function App() {
               onOpenAddCustomer={() =>
                 setCustomerModal({ open: true, editing: null })
               }
+              onOpenNewBill={() => setSimpleCashBillOpen(true)}
               onOpenCustomersSearch={handleOpenCustomersSearch}
               onOpenCustomers={() => handleSelectTab('customers')}
               onOpenSuppliers={() => handleSelectTab('suppliers')}
@@ -2116,6 +2154,7 @@ export default function App() {
               }
               onDeleteBusiness={handleDeleteBusiness}
               onSelectBusiness={handleSelectBusiness}
+              onSaveBusinessShopType={handleSaveBusinessShopType}
               onBackupNow={handleBackupNow}
               onOpenDriveRestore={handleStartGoogleRestore}
               onSwitchGoogleAccount={handleSwitchGoogleAccount}
@@ -2202,7 +2241,10 @@ export default function App() {
             setLedgerCustomerId(customerId);
           }}
           onSave={handleSaveCustomer}
-          onClose={() => setCustomerModal({ open: false, editing: null })}
+          onClose={() => {
+            returnToSimpleBillRef.current = false;
+            setCustomerModal({ open: false, editing: null });
+          }}
         />
       )}
 
@@ -2279,6 +2321,35 @@ export default function App() {
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           onSaveEntries={handleSaveLedgerEntries}
           onClose={() => setGotTargetCustomerId(null)}
+        />
+      )}
+
+      {/* Simple Cash Shop "New Bill" Sheet */}
+      {activeBusiness && (
+        <SimpleCashBillSheet
+          open={simpleCashBillOpen}
+          lang={lang}
+          business={activeBusiness}
+          customers={businessCustomers}
+          ledgerEntries={businessEntries}
+          nextReceiptSeq={snapshot.settings.nextReceiptSeq}
+          deviceId={snapshot.settings.deviceId}
+          walletLinkEnabled={walletLinkEnabled}
+          walletAccounts={activeSnapshot.walletAccounts}
+          defaultWalletAccountId={defaultBusinessWalletAccountId}
+          externallySelectedCustomerId={simpleBillReturnCustomerId}
+          onConsumeExternalCustomer={() => setSimpleBillReturnCustomerId(null)}
+          externalModalOpen={customerModal.open}
+          onRequestCreateCustomer={(initialName) => {
+            returnToSimpleBillRef.current = true;
+            setCustomerModal({ open: true, editing: null, initialName });
+          }}
+          onSaveEntries={handleSaveLedgerEntries}
+          onClose={() => {
+            returnToSimpleBillRef.current = false;
+            setSimpleBillReturnCustomerId(null);
+            setSimpleCashBillOpen(false);
+          }}
         />
       )}
 

@@ -20,6 +20,7 @@ import { DigiCalculatorKeypad, type DigiKeypadKey } from '../components/DigiCalc
 import { EntryDetailsModal } from '../components/EntryDetailsModal';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { Business, Customer, Language, LedgerEntry } from '../types/models';
+import { getCustomerDisplayName, isCashCustomerId } from '../utils/cashCustomer';
 import {
   applyCalcKeyWithReplace,
   evaluateCalcExpression,
@@ -498,7 +499,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   };
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
-  const hasBalance = summary.receivable > 0;
+  const isCashCustomer = isCashCustomerId(customer.id);
+  const displayCustomerName = getCustomerDisplayName(customer, lang);
+  const hasBalance = !isCashCustomer && summary.receivable > 0;
 
   return (
     <div className="space-y-4 pb-action-bar-safe">
@@ -515,9 +518,16 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
               <BackIcon className="w-5 h-5" />
             </button>
             <div className="min-w-0 flex-1 pt-0.5">
-              <h1 className="text-lg sm:text-xl font-bold text-[#0F1F1A] truncate">
-                <bdi className="bidi-plain">{customer.name}</bdi>
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold text-[#0F1F1A] truncate">
+                  <bdi className="bidi-plain">{displayCustomerName}</bdi>
+                </h1>
+                {isCashCustomer && (
+                  <span className="shrink-0 px-2 py-0.5 rounded-md bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] text-[11px] font-bold">
+                    {t.simpleCash.cashCustomerBadge}
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#4A5D56] mt-0.5">
                 {customer.phone && (
                   <span className="font-num" dir="ltr">
@@ -537,24 +547,26 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => onOpenEditCustomer(customer)}
-              aria-label={t.edit}
-              className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[#4A5D56] hover:bg-[#F1F5F3]"
-            >
-              <Edit3 className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmDeleteCust(true)}
-              aria-label={tl.deleteCustomerLabel}
-              className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[#B91C1C] hover:bg-[#FEF2F2]"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
+          {!isCashCustomer && (
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => onOpenEditCustomer(customer)}
+                aria-label={t.edit}
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[#4A5D56] hover:bg-[#F1F5F3]"
+              >
+                <Edit3 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteCust(true)}
+                aria-label={tl.deleteCustomerLabel}
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[#B91C1C] hover:bg-[#FEF2F2]"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Total Balance Display */}
@@ -573,7 +585,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
               className="text-2xl sm:text-3xl font-extrabold font-num mt-0.5"
               dir="ltr"
             >
-              {formatPKR(summary.receivable)}
+              {formatPKR(isCashCustomer ? 0 : summary.receivable)}
             </p>
           </div>
           {!hasBalance && (
@@ -582,6 +594,11 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         </div>
 
         {/* Installment Plan Strip (Monthly Installment, Remaining Months & Next Due Date with Edit link) */}
+        {isCashCustomer ? (
+          <div className="px-4 py-2.5 border-t border-[#EBF0EE] bg-[#F7F9F8] text-xs text-[#4A5D56]">
+            {t.simpleCash.cashCustomerLockedHint}
+          </div>
+        ) : (
         <div className="px-4 py-3 border-t border-[#EBF0EE] bg-white space-y-1.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -748,6 +765,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             )
           )}
         </div>
+        )}
 
         {/* Action Buttons Row: Report (PDF), Reminder (WhatsApp - ALWAYS CLICKABLE!), Call, SMS */}
         <div className="p-3 border-t border-[#EBF0EE] grid grid-cols-2 min-[380px]:grid-cols-4 gap-2">
@@ -970,25 +988,27 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         </div>
       )}
 
-      {/* Fixed Bottom Action Bar: Red "I GAVE" and Green "I GOT" — Fully opaque at bottom: 0 */}
-      <div className="no-print fixed bottom-0 inset-x-0 lg:start-64 lg:end-0 z-40 fixed-bottom-bar bg-white border-t border-[#DDE5E1] px-page-safe pt-3 shadow-[0_-2px_10px_rgba(15,31,26,0.06)]">
-        <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={onOpenGave}
-            className="min-h-[54px] px-2.5 py-1.5 rounded-xl bg-[#DC2626] text-white font-bold text-sm sm:text-base hover:bg-[#B91C1C] active:scale-[0.98] transition shadow-sm text-center leading-snug"
-          >
-            {tl.iGaveBtn}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenGot}
-            className="min-h-[54px] px-2.5 py-1.5 rounded-xl bg-[#0B6B4F] text-white font-bold text-sm sm:text-base hover:bg-[#08543D] active:scale-[0.98] transition shadow-sm text-center leading-snug"
-          >
-            {tl.iGotBtn}
-          </button>
+      {/* Fixed Bottom Action Bar: Red "I GAVE" and Green "I GOT" — hidden for fixed Cash customer */}
+      {!isCashCustomer && (
+        <div className="no-print fixed bottom-0 inset-x-0 lg:start-64 lg:end-0 z-40 fixed-bottom-bar bg-white border-t border-[#DDE5E1] px-page-safe pt-3 shadow-[0_-2px_10px_rgba(15,31,26,0.06)]">
+          <div className="max-w-5xl mx-auto grid grid-cols-2 gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={onOpenGave}
+              className="min-h-[54px] px-2.5 py-1.5 rounded-xl bg-[#DC2626] text-white font-bold text-sm sm:text-base hover:bg-[#B91C1C] active:scale-[0.98] transition shadow-sm text-center leading-snug"
+            >
+              {tl.iGaveBtn}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenGot}
+              className="min-h-[54px] px-2.5 py-1.5 rounded-xl bg-[#0B6B4F] text-white font-bold text-sm sm:text-base hover:bg-[#08543D] active:scale-[0.98] transition shadow-sm text-center leading-snug"
+            >
+              {tl.iGotBtn}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Printable PDF Customer Statement (All entries with running balance + Total due now) */}
       <div className="hidden print-only space-y-4">

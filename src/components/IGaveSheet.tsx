@@ -31,7 +31,9 @@ import {
   applyCalcKeyWithReplace,
   evaluateCalcExpression,
   formatEvaluatedFieldValue,
+  hasCalcOperator,
 } from '../utils/calcExpression';
+import { markEnterActionHandled } from '../utils/keyboardEnter';
 import {
   type BillSummaryParams,
   addMonthsISO,
@@ -135,6 +137,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   );
   const [mismatchModalOpen, setMismatchModalOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const initialMonthlyRef = useRef('');
@@ -203,6 +206,12 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     setMismatchModalOpen(false);
     setDiscardOpen(false);
     setError('');
+    if (
+      sheetRef.current &&
+      !sheetRef.current.contains(document.activeElement)
+    ) {
+      sheetRef.current.focus({ preventScroll: true });
+    }
   }, [open, customer, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
   // Lock background page scrolling while full-screen transaction view is open
@@ -377,6 +386,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   const newTotalDue = currentBalance + plan.remaining;
 
   const handleSave = async (bypassMismatchWarning = false) => {
+    if (savingRef.current || saving) return;
     setError('');
     // Evaluate all fields cleanly before saving
     const finalAmount = evalToAmount(amountRaw);
@@ -475,6 +485,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         shopAddress: business.address,
       };
 
+      savingRef.current = true;
+      markEnterActionHandled();
       setSaving(true);
       try {
         await onSaveEntries({
@@ -486,6 +498,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         });
         onClose();
       } finally {
+        savingRef.current = false;
         setSaving(false);
       }
       return;
@@ -537,6 +550,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         shopAddress: business.address,
       };
 
+      savingRef.current = true;
+      markEnterActionHandled();
       setSaving(true);
       try {
         await onSaveEntries({
@@ -548,6 +563,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         });
         onClose();
       } finally {
+        savingRef.current = false;
         setSaving(false);
       }
       return;
@@ -643,6 +659,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       shopAddress: business.address,
     };
 
+    savingRef.current = true;
+    markEnterActionHandled();
     setSaving(true);
     try {
       await onSaveEntries({
@@ -654,8 +672,35 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       });
       onClose();
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
+  };
+
+  const handleEnterSubmit = () => {
+    if (savingRef.current || saving) return;
+    const rawByField: Record<ActiveField, string> = {
+      amount: amountRaw,
+      cost: costRaw,
+      advance: advanceRaw,
+      monthly: monthlyRaw,
+    };
+    const visibleOrder: ActiveField[] = [
+      activeField,
+      'amount',
+      ...(costRaw.trim().length > 0 ? (['cost'] as ActiveField[]) : []),
+      ...(mode === 'installments' ? (['advance', 'monthly'] as ActiveField[]) : []),
+    ];
+    for (const field of visibleOrder) {
+      const raw = rawByField[field];
+      if (raw && hasCalcOperator(raw)) {
+        evaluateFieldInPlace(field);
+        replaceNextRef.current = true;
+        setActiveField(field);
+        return;
+      }
+    }
+    void handleSave(false);
   };
 
   return (
@@ -667,7 +712,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     >
       <div
         ref={sheetRef}
-        className="relative w-full lg:max-w-4xl h-[100dvh] lg:h-auto lg:max-h-[90dvh] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl"
+        tabIndex={-1}
+        className="relative w-full lg:max-w-4xl h-[100dvh] lg:h-auto lg:max-h-[90dvh] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl outline-none"
       >
         {/* Solid Deep Red DigiKhata Header (#B91C1C) */}
         <header className="shrink-0 pt-safe bg-[#B91C1C] text-white shadow-sm">
@@ -1277,6 +1323,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               showKeypadLabel={t.calculator.showKeypadBtn}
               activeRawValue={activeRawValue}
               onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
                 replaceNextRef.current = true;
                 getSetter(activeField)(valStr);
@@ -1287,7 +1334,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                 !noteFocused &&
                 !showDatePicker &&
                 !showSaleDatePicker &&
-                !showUdhaarDatePicker
+                !showUdhaarDatePicker &&
+                !discardOpen
               }
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
@@ -1317,6 +1365,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               showDesktopToggle={false}
               activeRawValue={activeRawValue}
               onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
                 replaceNextRef.current = true;
                 getSetter(activeField)(valStr);
@@ -1327,7 +1376,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                 !noteFocused &&
                 !showDatePicker &&
                 !showSaleDatePicker &&
-                !showUdhaarDatePicker
+                !showUdhaarDatePicker &&
+                !discardOpen
               }
               backspaceAriaLabel={t.pin.backspaceLabel}
             />
@@ -1336,14 +1386,31 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
         {/* PHONE / TABLET FLOATING "SHOW KEYPAD" BUTTON WHEN HIDDEN */}
         {isCompactDevice && !effectiveKeypadOpen && (
-          <button
-            type="button"
-            onClick={showKeypad}
-            className="absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap"
-          >
-            <Calculator className="w-4 h-4 shrink-0" />
-            <span>{t.calculator.showKeypadBtn}</span>
-          </button>
+          <>
+            <DigiCalculatorKeypad
+              hidden
+              activeRawValue={activeRawValue}
+              onKeyPress={handleKeypadPress}
+              onEnterSubmit={handleEnterSubmit}
+              enableKeyboard={
+                !itemsSheetOpen &&
+                !mismatchModalOpen &&
+                !noteFocused &&
+                !showDatePicker &&
+                !showSaleDatePicker &&
+                !showUdhaarDatePicker &&
+                !discardOpen
+              }
+            />
+            <button
+              type="button"
+              onClick={showKeypad}
+              className="absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full bg-[#B91C1C] hover:bg-[#991B1B] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap"
+            >
+              <Calculator className="w-4 h-4 shrink-0" />
+              <span>{t.calculator.showKeypadBtn}</span>
+            </button>
+          </>
         )}
       </div>
 
