@@ -375,6 +375,27 @@ export async function consumePendingOAuthIntent(): Promise<PendingOAuthIntent | 
 }
 
 /**
+ * Local-only meta storage for per-device activation code and device code.
+ * These keys are NEVER read by getAllData(), NEVER synced, and NEVER included in backups.
+ */
+export async function readLicenseMetaValue(key: string): Promise<string | null> {
+  const db = await openDatabase();
+  const tx = db.transaction(['meta'], 'readonly');
+  const existing = await reqToPromise<{ key: string; value: unknown } | undefined>(
+    tx.objectStore('meta').get(key)
+  );
+  await txDone(tx);
+  return typeof existing?.value === 'string' ? existing.value : null;
+}
+
+export async function writeLicenseMetaValue(key: string, value: string): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction(['meta'], 'readwrite');
+  tx.objectStore('meta').put({ key, value });
+  await txDone(tx);
+}
+
+/**
  * Converts legacy v1 (sales / installments / payments) data into the unified
  * v2 multi-business ledger model without losing any customer balances or history.
  */

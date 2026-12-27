@@ -136,6 +136,25 @@ export interface TranslationStrings {
     helpLabel: string;
   };
 
+  license: {
+    title: string;
+    subtitle: string;
+    deviceCodeLabel: string;
+    copyBtn: string;
+    copiedBtn: string;
+    copyFailed: string;
+    activationCodeLabel: string;
+    activationCodePlaceholder: string;
+    activateBtn: string;
+    checkingBtn: string;
+    errEmpty: string;
+    errInvalid: string;
+    safeDataNote: string;
+    downloadBackupBtn: string;
+    backupDownloaded: string;
+    backupFailed: string;
+  };
+
   months: [
     string, string, string, string, string, string,
     string, string, string, string, string, string
@@ -1401,6 +1420,25 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       newCustomerLabel: 'نیا گاہک شامل کریں',
       gaveGotLabel: 'گاہک کے کھاتے میں: میں نے دیے (G) / مجھے ملے (R)',
       helpLabel: 'یہ شارٹ کٹس ونڈو کھولیں',
+    },
+
+    license: {
+      title: 'ڈیوائس ایکٹیویشن درکار ہے',
+      subtitle: 'اس ڈیوائس پر قسط کھاتہ استعمال کرنے کے لیے اپنا ڈیوائس کوڈ بھیجیں اور حاصل کردہ ایکٹیویشن کوڈ درج کریں۔',
+      deviceCodeLabel: 'ڈیوائس کوڈ',
+      copyBtn: 'کاپی کریں',
+      copiedBtn: 'کاپی ہو گیا',
+      copyFailed: 'کاپی نہیں ہو سکا — کوڈ خود منتخب کر کے کاپی کریں۔',
+      activationCodeLabel: 'ایکٹیویشن کوڈ',
+      activationCodePlaceholder: 'یہاں ایکٹیویشن کوڈ پیسٹ کریں (سپیس یا نئی لائن کا مسئلہ نہیں)',
+      activateBtn: 'ایکٹیویٹ کریں',
+      checkingBtn: 'جانچ ہو رہی ہے...',
+      errEmpty: 'براہِ کرم ایکٹیویشن کوڈ درج کریں۔',
+      errInvalid: 'یہ ایکٹیویشن کوڈ اس ڈیوائس کے لیے درست نہیں ہے۔ دوبارہ چیک کریں۔',
+      safeDataNote: 'آپ کا سارا ڈیٹا اس ڈیوائس پر محفوظ ہے اور کچھ بھی حذف نہیں ہوگا۔',
+      downloadBackupBtn: 'بیک اپ ڈاؤن لوڈ کریں',
+      backupDownloaded: 'بیک اپ فائل ڈاؤن لوڈ ہو گئی۔',
+      backupFailed: 'بیک اپ ڈاؤن لوڈ نہیں ہو سکا۔',
     },
 
     months: [
@@ -2903,6 +2941,25 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       helpLabel: 'Yeh shortcuts window kholein',
     },
 
+    license: {
+      title: 'Device Activation Zaroori Hai',
+      subtitle: 'Is device par Qist Khata istemal karne ke liye apna Device Code bhejein aur mila hua activation code darj karein.',
+      deviceCodeLabel: 'Device Code',
+      copyBtn: 'Copy karein',
+      copiedBtn: 'Copy ho gaya',
+      copyFailed: 'Copy nahi ho saka — code khud select karke copy karein.',
+      activationCodeLabel: 'Activation Code',
+      activationCodePlaceholder: 'Yahan activation code paste karein (space ya line break ignore honge)',
+      activateBtn: 'Activate Karein',
+      checkingBtn: 'Check ho raha hai...',
+      errEmpty: 'Barah-e-karam activation code likhein.',
+      errInvalid: 'Yeh activation code is device ke liye sahi nahi hai. Dobara check karein.',
+      safeDataNote: 'Aapka sara data is device par mehfooz hai aur kuch bhi delete nahi hoga.',
+      downloadBackupBtn: 'Download backup',
+      backupDownloaded: 'Backup file download ho gayi.',
+      backupFailed: 'Backup download nahi ho saka.',
+    },
+
     months: [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -4400,6 +4457,25 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       newCustomerLabel: 'Add new customer',
       gaveGotLabel: 'On a customer page: You Gave (G) / You Got (R)',
       helpLabel: 'Show this shortcuts window',
+    },
+
+    license: {
+      title: 'Device activation required',
+      subtitle: 'Share this Device Code to get your activation code, then paste it below to unlock Qist Khata on this device.',
+      deviceCodeLabel: 'Device Code',
+      copyBtn: 'Copy',
+      copiedBtn: 'Copied',
+      copyFailed: 'Could not copy automatically — please select and copy the code.',
+      activationCodeLabel: 'Activation code',
+      activationCodePlaceholder: 'Paste activation code here (spaces and line breaks are ignored)',
+      activateBtn: 'Activate',
+      checkingBtn: 'Checking...',
+      errEmpty: 'Please enter an activation code.',
+      errInvalid: 'This activation code is not valid for this device. Please check and try again.',
+      safeDataNote: 'Your data stays safe on this device and nothing is deleted or changed.',
+      downloadBackupBtn: 'Download backup',
+      backupDownloaded: 'Backup downloaded.',
+      backupFailed: 'Could not download backup.',
     },
 
     months: [
@@ -5905,6 +5981,25 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       newCustomerLabel: 'نوی پیرودونکی ورزیات کړئ',
       gaveGotLabel: 'د پیرودونکي په پاڼه کې: ما ورکړل (G) / ما واخیستل (R)',
       helpLabel: 'دا د لنډلارو کړکۍ خلاصه کړئ',
+    },
+
+    license: {
+      title: 'د وسیلې فعاله کول اړین دي',
+      subtitle: 'په دې وسیله کې د قسط کھاتہ د کارولو لپاره خپل د وسیلې کوډ ولېږئ او ترلاسه شوی د فعالولو کوډ دلته ولیکئ.',
+      deviceCodeLabel: 'د وسیلې کوډ',
+      copyBtn: 'کاپي کول',
+      copiedBtn: 'کاپي شو',
+      copyFailed: 'کاپي نه شو — کوډ پخپله وټاکئ او کاپي یې کړئ.',
+      activationCodeLabel: 'د فعالولو کوډ',
+      activationCodePlaceholder: 'دلته د فعالولو کوډ پیسټ کړئ (تشې یا نوې کرښې مهمې نه دي)',
+      activateBtn: 'فعاله کړئ',
+      checkingBtn: 'کتنه کېږي...',
+      errEmpty: 'مهرباني وکړئ د فعالولو کوډ ولیکئ.',
+      errInvalid: 'دا د فعالولو کوډ د دې وسیلې لپاره سم نه دی. بیا یې وګورئ.',
+      safeDataNote: 'ستاسو ټول معلومات په دې وسیله کې خوندي دي او هېڅ نه لیرې کېږي.',
+      downloadBackupBtn: 'بیک اپ ډاونلوډ کړئ',
+      backupDownloaded: 'بیک اپ فایل ډاونلوډ شو.',
+      backupFailed: 'بیک اپ ډاونلوډ نه شو.',
     },
 
     months: [

@@ -28,6 +28,7 @@ import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { Logo } from './components/Logo';
 import { IOSInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
+import { LicenseLockScreen } from './components/LicenseLockScreen';
 import { PinLockScreen } from './components/PinLockScreen';
 import { SupplierEntrySheet } from './components/SupplierEntrySheet';
 import { SupplierFormModal } from './components/SupplierFormModal';
@@ -160,6 +161,12 @@ import {
 } from './utils/autoSyncController';
 import { type NormalizedSyncPayload, mergeSyncData } from './utils/syncMerge';
 import { getDefaultBusinessWalletAccountId } from './utils/wallet';
+import {
+  type LicenseStartupState,
+  checkDeviceLicenseOnStartup,
+  getOrCreateLicenseDeviceCode,
+  isLicenseLockEnabled,
+} from './utils/license';
 
 const VALID_TABS: ReadonlySet<ActiveTab> = new Set<ActiveTab>([
   'dashboard',
@@ -227,6 +234,15 @@ export default function App() {
     settings: DEFAULT_SETTINGS,
   });
   const [unlocked, setUnlocked] = useState(false);
+  const [licenseState, setLicenseState] = useState<LicenseStartupState>(() => {
+    const enabled = isLicenseLockEnabled();
+    return {
+      enabled,
+      activated: !enabled,
+      deviceCode: '',
+    };
+  });
+  const isLicenseLocked = licenseState.enabled && !licenseState.activated;
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
   const [swUpdateState, setSwUpdateState] = useState<SwUpdateState>({
     status: 'idle',
@@ -373,11 +389,13 @@ export default function App() {
   const latestSettingsRef = useRef<AppSettings>(snapshot.settings);
   const latestLangRef = useRef<Language>(lang);
   const latestIsOnlineRef = useRef<boolean>(isOnline);
+  const latestLicenseLockedRef = useRef<boolean>(isLicenseLocked);
 
   encryptedRestorePromptRef.current = encryptedRestorePrompt;
   latestSettingsRef.current = snapshot.settings;
   latestLangRef.current = lang;
   latestIsOnlineRef.current = isOnline;
+  latestLicenseLockedRef.current = isLicenseLocked;
 
   useEffect(() => {
     if (isOnline && syncError === t.driveErrors.offline) {
@@ -487,9 +505,9 @@ export default function App() {
       snapshot.settings.pinSalt
   );
 
-  // Install Android / browser Back button sentinel guard once loaded and not in Google OAuth redirect.
+  // Install Android / browser Back button sentinel guard once loaded, unlocked, and not in Google OAuth redirect.
   useEffect(() => {
-    if (loading) return;
+    if (loading || isLicenseLocked) return;
     if (isOAuthCallbackHash(window.location.hash)) return;
     return installBackNavigation({
       isBlocked: () => isOAuthCallbackHash(window.location.hash),
@@ -499,11 +517,11 @@ export default function App() {
         showToast(getTranslations(latestLangRef.current).backNav.pressAgainToExit);
       },
     });
-  }, [loading, showToast]);
+  }, [loading, isLicenseLocked, showToast]);
 
   // Step 4: Any non-Home tab returns directly to Home on Back (stays registered under ledger/sheets).
   useBackHandler(
-    !loading && !isPinLocked && activeTab !== 'dashboard',
+    !loading && !isLicenseLocked && !isPinLocked && activeTab !== 'dashboard',
     BACK_PRIORITY.TAB,
     () => {
       setLedgerCustomerId(null);
@@ -517,20 +535,20 @@ export default function App() {
 
   // Step 3: Customer / Supplier ledger screens return to their list on Back.
   useBackHandler(
-    !loading && !isPinLocked && Boolean(ledgerCustomerId),
+    !loading && !isLicenseLocked && !isPinLocked && Boolean(ledgerCustomerId),
     BACK_PRIORITY.LEDGER,
     () => setLedgerCustomerId(null)
   );
 
   useBackHandler(
-    !loading && !isPinLocked && Boolean(ledgerSupplierId),
+    !loading && !isLicenseLocked && !isPinLocked && Boolean(ledgerSupplierId),
     BACK_PRIORITY.LEDGER,
     () => setLedgerSupplierId(null)
   );
 
   // Step 2: Drive modals in App.tsx (prunePrompt already uses ConfirmModal).
   useBackHandler(
-    !loading && !isPinLocked && Boolean(driveBackupsList),
+    !loading && !isLicenseLocked && !isPinLocked && Boolean(driveBackupsList),
     BACK_PRIORITY.DIALOG,
     () => {
       if (!backupBusy) {
@@ -541,7 +559,7 @@ export default function App() {
   );
 
   useBackHandler(
-    !loading && !isPinLocked && Boolean(encryptedRestorePrompt),
+    !loading && !isLicenseLocked && !isPinLocked && Boolean(encryptedRestorePrompt),
     BACK_PRIORITY.DRIVE_PASSWORD_DIALOG,
     () => {
       const prompt = encryptedRestorePromptRef.current;
@@ -556,7 +574,7 @@ export default function App() {
   );
 
   useBackHandler(
-    !loading && !isPinLocked && Boolean(driveFallbackModal),
+    !loading && !isLicenseLocked && !isPinLocked && Boolean(driveFallbackModal),
     BACK_PRIORITY.DIALOG,
     () => setDriveFallbackModal(null)
   );
@@ -781,57 +799,69 @@ export default function App() {
     let mounted = true;
     (async () => {
       try {
-        const [data, persistResult] = await Promise.all([
+        const [data, persistResult, startupLicense] = await Promise.all([
           getAllData(),
           requestPersistentStorage(),
+          checkDeviceLicenseOnStartup().catch(async (): Promise<LicenseStartupState> => {
+            const enabled = isLicenseLockEnabled();
+            if (!enabled) {
+              return { enabled: false, activated: true, deviceCode: '' };
+            }
+            const deviceCode = await getOrCreateLicenseDeviceCode().catch(() => '');
+            return { enabled: true, activated: false, deviceCode };
+          }),
         ]);
         if (!mounted) return;
+        setLicenseState(startupLicense);
         setSnapshot(data);
         setStoragePersisted(persistResult.supported ? persistResult.persisted : null);
         if (!data.settings.pinEnabled) {
           setUnlocked(true);
         }
 
-        // Check if returning from an iOS standalone full-page Google OAuth redirect
-        const activeLang: Language = data.settings.language || 'ur';
-        const redirectRes = await checkOAuthRedirectCallback(activeLang);
-        if (!mounted) return;
+        const lockedByLicense = startupLicense.enabled && !startupLicense.activated;
+        if (!lockedByLicense) {
+          // Check if returning from an iOS standalone full-page Google OAuth redirect
+          const activeLang: Language = data.settings.language || 'ur';
+          const redirectRes = await checkOAuthRedirectCallback(activeLang);
+          if (!mounted) return;
 
-        if (redirectRes.status === 'success') {
-          showToast(getTranslations(activeLang).toasts.driveRedirectResume);
-          setBackupBusy(true);
-          try {
-            if (redirectRes.action === 'backup') {
-              await executeDriveBackupWithToken(redirectRes.accessToken, activeLang);
-            } else {
-              await executeDriveRestoreWithToken(redirectRes.accessToken, activeLang);
+          if (redirectRes.status === 'success') {
+            showToast(getTranslations(activeLang).toasts.driveRedirectResume);
+            setBackupBusy(true);
+            try {
+              if (redirectRes.action === 'backup') {
+                await executeDriveBackupWithToken(redirectRes.accessToken, activeLang);
+              } else {
+                await executeDriveRestoreWithToken(redirectRes.accessToken, activeLang);
+              }
+            } catch (err) {
+              if (mounted) {
+                const errMsg =
+                  err instanceof Error
+                    ? err.message
+                    : getTranslations(activeLang).toasts.driveConnectError;
+                setSyncError(errMsg);
+                setDriveFallbackModal({
+                  message: errMsg,
+                  action: redirectRes.action,
+                });
+              }
+            } finally {
+              if (mounted) setBackupBusy(false);
             }
-          } catch (err) {
-            if (mounted) {
-              const errMsg =
-                err instanceof Error
-                  ? err.message
-                  : getTranslations(activeLang).toasts.driveConnectError;
-              setSyncError(errMsg);
-              setDriveFallbackModal({
-                message: errMsg,
-                action: redirectRes.action,
-              });
-            }
-          } finally {
-            if (mounted) setBackupBusy(false);
+          } else if (redirectRes.status === 'error') {
+            setSyncError(redirectRes.message);
+            setDriveFallbackModal({
+              message: redirectRes.message,
+              action: 'backup',
+            });
           }
-        } else if (redirectRes.status === 'error') {
-          setSyncError(redirectRes.message);
-          setDriveFallbackModal({
-            message: redirectRes.message,
-            action: 'backup',
-          });
-        }
-        if (mounted) {
-          lastEntriesSinceBackupRef.current = data.settings.entriesSinceLastBackup;
-          autoSyncReadyRef.current = true;
-          autoSyncRef.current?.triggerImmediate();
+          if (mounted) {
+            lastEntriesSinceBackupRef.current = data.settings.entriesSinceLastBackup;
+            autoSyncReadyRef.current = true;
+            autoSyncRef.current?.triggerImmediate();
+          }
         }
       } catch {
         if (mounted) {
@@ -860,7 +890,8 @@ export default function App() {
           !manualSyncBusyRef.current &&
           !syncPasswordBlockedRef.current &&
           !encryptedRestorePromptRef.current &&
-          !isSwUpdateWaitingOrApplying()
+          !isSwUpdateWaitingOrApplying() &&
+          !latestLicenseLockedRef.current
         );
       },
       runSync: async () => {
@@ -1690,6 +1721,107 @@ export default function App() {
     }
   }, [loading]);
 
+  const ledgerCustomer = ledgerCustomerId
+    ? businessCustomers.find((c) => c.id === ledgerCustomerId) || null
+    : null;
+
+  const ledgerSupplier = ledgerSupplierId
+    ? businessSuppliers.find((s) => s.id === ledgerSupplierId) || null
+    : null;
+
+  const isAnyOverlayOpen =
+    hasOpenDialog ||
+    Boolean(billPreview) ||
+    Boolean(gaveTargetCustomerId) ||
+    Boolean(gotTargetCustomerId) ||
+    supplierEntrySheet.open ||
+    simpleCashBillOpen ||
+    customerModal.open ||
+    supplierModal.open ||
+    businessFormModal.open ||
+    businessSwitcherOpen ||
+    Boolean(driveBackupsList) ||
+    Boolean(selectedBackupToRestore) ||
+    Boolean(encryptedRestorePrompt) ||
+    Boolean(prunePrompt) ||
+    Boolean(driveFallbackModal) ||
+    shortcutsHelpOpen;
+
+  const shortcutCtxRef = useRef({
+    isPinLocked: loading || isPinLocked || isLicenseLocked,
+    isAnyOverlayOpen,
+    isUserTyping,
+    activeBusiness,
+    activeTab,
+    ledgerCustomer,
+    ledgerSupplier,
+  });
+  shortcutCtxRef.current = {
+    isPinLocked: loading || isPinLocked || isLicenseLocked,
+    isAnyOverlayOpen,
+    isUserTyping,
+    activeBusiness,
+    activeTab,
+    ledgerCustomer,
+    ledgerSupplier,
+  };
+
+  // Global desktop keyboard handler:
+  // 1) Tab / Shift+Tab focus trap inside the topmost open dialog.
+  // 2) Single-key shortcuts (/, N, G, R, ?) via event.code (works on Urdu/Pashto layouts).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (shortcutCtxRef.current.isPinLocked) {
+        return;
+      }
+      if (handleDialogFocusTrapKeyDown(e)) {
+        return;
+      }
+
+      const ctx = shortcutCtxRef.current;
+      const action = resolveDesktopShortcut(e, {
+        isPinLocked: ctx.isPinLocked,
+        hasOpenDialog: ctx.isAnyOverlayOpen || Boolean(getTopOpenDialog()),
+        isTyping: ctx.isUserTyping,
+        hasActiveBusiness: Boolean(ctx.activeBusiness),
+        isCustomerLedgerOpen: Boolean(ctx.ledgerCustomer),
+        isCashCustomerLedger: Boolean(
+          ctx.ledgerCustomer && isCashCustomerId(ctx.ledgerCustomer.id)
+        ),
+      });
+      if (!action) return;
+
+      e.preventDefault();
+      if (action === 'open_help') {
+        setShortcutsHelpOpen(true);
+      } else if (action === 'focus_search') {
+        if (ctx.activeTab === 'suppliers' && !ctx.ledgerSupplier && !ctx.ledgerCustomer) {
+          setFocusSupplierSearchTrigger((n) => n + 1);
+        } else {
+          setLedgerCustomerId(null);
+          setLedgerSupplierId(null);
+          setPreviousTab('customers');
+          setActiveTab('customers');
+          setFocusSearchTrigger((n) => n + 1);
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        }
+      } else if (action === 'primary_new') {
+        if (getBusinessShopType(ctx.activeBusiness) === 'cash_simple') {
+          setSimpleCashBillOpen(true);
+        } else {
+          setCustomerModal({ open: true, editing: null });
+        }
+      } else if (action === 'customer_gave' && ctx.ledgerCustomer) {
+        setGaveTargetCustomerId(ctx.ledgerCustomer.id);
+      } else if (action === 'customer_got' && ctx.ledgerCustomer) {
+        setGotTargetCustomerId(ctx.ledgerCustomer.id);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   if (loading) {
     if (hasStartupSplash()) {
       return null;
@@ -1701,6 +1833,33 @@ export default function App() {
           قسط کھاتہ
         </div>
       </div>
+    );
+  }
+
+  // Offline per-device activation lock gate (active only when PUBLIC_KEY is set)
+  if (isLicenseLocked) {
+    return (
+      <LicenseLockScreen
+        lang={lang}
+        deviceCode={licenseState.deviceCode}
+        onChangeLanguage={(nextLang) => {
+          if (nextLang === lang) return;
+          setSnapshot((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, language: nextLang },
+          }));
+        }}
+        onDownloadBackup={() => {
+          const csv = exportSnapshotToCsv(activeSnapshot);
+          const filename = `qistkhata-backup-${getTodayISO()}.csv`;
+          downloadCsvFile(csv, filename);
+        }}
+        onActivated={() => {
+          setLicenseState((prev) => ({ ...prev, activated: true }));
+          lastEntriesSinceBackupRef.current = snapshot.settings.entriesSinceLastBackup;
+          autoSyncReadyRef.current = true;
+        }}
+      />
     );
   }
 
@@ -1721,14 +1880,6 @@ export default function App() {
       />
     );
   }
-
-  const ledgerCustomer = ledgerCustomerId
-    ? businessCustomers.find((c) => c.id === ledgerCustomerId) || null
-    : null;
-
-  const ledgerSupplier = ledgerSupplierId
-    ? businessSuppliers.find((s) => s.id === ledgerSupplierId) || null
-    : null;
 
   const supplierEntryTarget = supplierEntrySheet.supplierId
     ? businessSuppliers.find((s) => s.id === supplierEntrySheet.supplierId) || null
@@ -1808,96 +1959,6 @@ export default function App() {
 
   const showBottomNav =
     Boolean(activeBusiness) && !ledgerCustomer && !ledgerSupplier && !isCalculatorView;
-
-  const isAnyOverlayOpen =
-    hasOpenDialog ||
-    Boolean(billPreview) ||
-    Boolean(gaveTargetCustomerId) ||
-    Boolean(gotTargetCustomerId) ||
-    supplierEntrySheet.open ||
-    simpleCashBillOpen ||
-    customerModal.open ||
-    supplierModal.open ||
-    businessFormModal.open ||
-    businessSwitcherOpen ||
-    Boolean(driveBackupsList) ||
-    Boolean(selectedBackupToRestore) ||
-    Boolean(encryptedRestorePrompt) ||
-    Boolean(prunePrompt) ||
-    Boolean(driveFallbackModal) ||
-    shortcutsHelpOpen;
-
-  const shortcutCtxRef = useRef({
-    isPinLocked,
-    isAnyOverlayOpen,
-    isUserTyping,
-    activeBusiness,
-    activeTab,
-    ledgerCustomer,
-    ledgerSupplier,
-  });
-  shortcutCtxRef.current = {
-    isPinLocked,
-    isAnyOverlayOpen,
-    isUserTyping,
-    activeBusiness,
-    activeTab,
-    ledgerCustomer,
-    ledgerSupplier,
-  };
-
-  // Global desktop keyboard handler:
-  // 1) Tab / Shift+Tab focus trap inside the topmost open dialog.
-  // 2) Single-key shortcuts (/, N, G, R, ?) via event.code (works on Urdu/Pashto layouts).
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (handleDialogFocusTrapKeyDown(e)) {
-        return;
-      }
-
-      const ctx = shortcutCtxRef.current;
-      const action = resolveDesktopShortcut(e, {
-        isPinLocked: ctx.isPinLocked,
-        hasOpenDialog: ctx.isAnyOverlayOpen || Boolean(getTopOpenDialog()),
-        isTyping: ctx.isUserTyping,
-        hasActiveBusiness: Boolean(ctx.activeBusiness),
-        isCustomerLedgerOpen: Boolean(ctx.ledgerCustomer),
-        isCashCustomerLedger: Boolean(
-          ctx.ledgerCustomer && isCashCustomerId(ctx.ledgerCustomer.id)
-        ),
-      });
-      if (!action) return;
-
-      e.preventDefault();
-      if (action === 'open_help') {
-        setShortcutsHelpOpen(true);
-      } else if (action === 'focus_search') {
-        if (ctx.activeTab === 'suppliers' && !ctx.ledgerSupplier && !ctx.ledgerCustomer) {
-          setFocusSupplierSearchTrigger((n) => n + 1);
-        } else {
-          setLedgerCustomerId(null);
-          setLedgerSupplierId(null);
-          setPreviousTab('customers');
-          setActiveTab('customers');
-          setFocusSearchTrigger((n) => n + 1);
-          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-        }
-      } else if (action === 'primary_new') {
-        if (getBusinessShopType(ctx.activeBusiness) === 'cash_simple') {
-          setSimpleCashBillOpen(true);
-        } else {
-          setCustomerModal({ open: true, editing: null });
-        }
-      } else if (action === 'customer_gave' && ctx.ledgerCustomer) {
-        setGaveTargetCustomerId(ctx.ledgerCustomer.id);
-      } else if (action === 'customer_got' && ctx.ledgerCustomer) {
-        setGotTargetCustomerId(ctx.ledgerCustomer.id);
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   return (
     <div
