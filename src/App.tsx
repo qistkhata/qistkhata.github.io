@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   Home,
   Keyboard,
+  RefreshCw,
   Settings,
   Truck,
   Users,
@@ -2292,7 +2293,36 @@ export default function App() {
               onShowToast={showToast}
             />
           ) : !activeBusiness || activeTab === 'dashboard' ? (
-            <DashboardScreen
+            <>
+              {(swUpdateState.status === 'ready' || swUpdateState.status === 'error') &&
+                swUpdateState.dismissed && (
+                  <div
+                    role="status"
+                    data-update-banner="true"
+                    className="no-print rounded-xl border border-[var(--theme-primary-border)] bg-[var(--theme-primary-soft)] px-3.5 py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <RefreshCw className="w-4 h-4 shrink-0 text-[var(--theme-primary)]" />
+                      <span className="text-xs sm:text-sm font-bold text-[#0F1F1A] truncate">
+                        {swUpdateState.status === 'error'
+                          ? t.pwa.updateFailedTitle
+                          : t.pwa.updateReadyText}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void applySwUpdate();
+                      }}
+                      className="shrink-0 min-h-[34px] px-3 rounded-lg bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] text-white text-xs font-bold transition whitespace-nowrap"
+                    >
+                      {swUpdateState.status === 'error'
+                        ? t.pwa.tryAgainBtn
+                        : t.pwa.updateNowBtn}
+                    </button>
+                  </div>
+                )}
+              <DashboardScreen
               lang={lang}
               activeBusiness={activeBusiness}
               allBusinesses={activeSnapshot.businesses}
@@ -2321,6 +2351,7 @@ export default function App() {
               onOpenLedger={(custId) => setLedgerCustomerId(custId)}
               onQuickGotForCustomer={(custId) => setGotTargetCustomerId(custId)}
             />
+            </>
           ) : activeTab === 'customers' ? (
             <CustomersScreen
               lang={lang}

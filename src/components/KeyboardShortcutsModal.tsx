@@ -107,6 +107,13 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
     { keyLetter: 'T', label: t.nav.settings },
   ];
 
+  const gaveFormRows: Array<{ keyLabel: string; label: string }> = [
+    { keyLabel: 'Alt+1', label: t.gaveSheet.modeCash },
+    { keyLabel: 'Alt+2', label: t.gaveSheet.modeUdhaar },
+    { keyLabel: 'Alt+3', label: t.gaveSheet.modeInstallments },
+    { keyLabel: 'Alt+I', label: t.itemsSheet.rowLabel },
+  ];
+
   return (
     <div
       dir={dir}
@@ -163,6 +170,25 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
                     {row.label}
                   </span>
                   <Kbd>{row.keyLetter}</Kbd>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="border-t border-[#EBF0EE] pt-2.5">
+            <h3 className="text-xs font-bold text-[#4A5D56] mb-2">
+              {ts.gaveFormHeading}
+            </h3>
+            <ul className="grid grid-cols-2 gap-1.5">
+              {gaveFormRows.map((row) => (
+                <li
+                  key={row.keyLabel}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#EBF0EE] bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs"
+                >
+                  <span className="text-[#0F1F1A] font-medium truncate">
+                    {row.label}
+                  </span>
+                  <Kbd>{row.keyLabel}</Kbd>
                 </li>
               ))}
             </ul>

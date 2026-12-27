@@ -17,6 +17,7 @@ let initialized = false;
 let hadControllerOnInit = false;
 let isApplyingUpdate = false;
 let hasReloaded = false;
+let postponedThisSession = false;
 let applyTimeoutId: number | null = null;
 let currentRegistration: ServiceWorkerRegistration | null = null;
 const stateListeners = new Set<StateListener>();
@@ -78,16 +79,17 @@ function syncWaitingState(reg: ServiceWorkerRegistration | null, revealIfWaiting
     return;
   }
   const waitingNow = hasRealWaitingWorker(currentRegistration);
+  const canReveal = revealIfWaiting && !postponedThisSession;
   if (waitingNow) {
     if (state.status === 'error') {
-      if (revealIfWaiting) {
+      if (canReveal) {
         setState({ dismissed: false });
       }
       return;
     }
     setState({
       status: 'ready',
-      dismissed: revealIfWaiting ? false : state.dismissed,
+      dismissed: canReveal ? false : postponedThisSession ? true : state.dismissed,
     });
   } else if (state.status !== 'idle') {
     setState({ status: 'idle', dismissed: false });
@@ -206,6 +208,7 @@ export function subscribeSwUpdate(listener: BoolListener): () => void {
 
 export function dismissSwUpdate(): void {
   if (state.status === 'applying') return;
+  postponedThisSession = true;
   setState({ dismissed: true });
 }
 

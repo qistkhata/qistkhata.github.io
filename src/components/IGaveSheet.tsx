@@ -34,6 +34,7 @@ import {
   hasCalcOperator,
 } from '../utils/calcExpression';
 import { markEnterActionHandled } from '../utils/keyboardEnter';
+import { getTopOpenDialog } from '../utils/desktopShortcuts';
 import {
   type BillSummaryParams,
   addMonthsISO,
@@ -153,6 +154,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     hideKeypad,
   } = useHideableKeypad(true);
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastSessionKeyRef = useRef<string | null>(null);
@@ -380,6 +382,53 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     },
     [activeField, error, evaluateFieldInPlace, fieldOrder]
   );
+
+  const selectSaleMode = useCallback(
+    (nextMode: SaleMode) => {
+      setMode(nextMode);
+      setError('');
+      if (
+        (nextMode === 'cash' || nextMode === 'udhaar') &&
+        (activeField === 'advance' || activeField === 'monthly')
+      ) {
+        replaceNextRef.current = true;
+        setActiveField('amount');
+      }
+    },
+    [activeField]
+  );
+
+  // You Gave desktop shortcuts (event.code, work even while typing, top dialog only):
+  // Alt+1 Cash, Alt+2 Udhaar, Alt+3 Installments, Alt+I Add Items.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.isComposing || e.repeat) return;
+      if (itemsSheetOpen || mismatchModalOpen || discardOpen) return;
+      if (!dialogRef.current || getTopOpenDialog() !== dialogRef.current) return;
+
+      if (e.code === 'Digit1') {
+        e.preventDefault();
+        e.stopPropagation();
+        selectSaleMode('cash');
+      } else if (e.code === 'Digit2') {
+        e.preventDefault();
+        e.stopPropagation();
+        selectSaleMode('udhaar');
+      } else if (e.code === 'Digit3') {
+        e.preventDefault();
+        e.stopPropagation();
+        selectSaleMode('installments');
+      } else if (e.code === 'KeyI') {
+        e.preventDefault();
+        e.stopPropagation();
+        setItemsSheetOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+  }, [open, itemsSheetOpen, mismatchModalOpen, discardOpen, selectSaleMode]);
 
   if (!open) return null;
 
@@ -705,6 +754,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       dir={dir}
       role="dialog"
       aria-modal="true"
@@ -797,6 +847,13 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                   )}
                 </span>
               )}
+              <kbd
+                dir="ltr"
+                aria-hidden="true"
+                className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#CBD5E1] text-[10px] font-bold font-num text-[#475569] leading-none"
+              >
+                Alt+I
+              </kbd>
               <ChevronNextIcon className="w-4 h-4 text-[#64748B]" />
             </div>
           </button>
@@ -891,53 +948,69 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
           <div className="rounded-xl bg-[#E9EFEC] p-1 grid grid-cols-3 gap-1">
             <button
               type="button"
-              onClick={() => {
-                setMode('cash');
-                setError('');
-                if (activeField === 'advance' || activeField === 'monthly') {
-                  replaceNextRef.current = true;
-                  setActiveField('amount');
-                }
-              }}
-              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate ${
+              onClick={() => selectSaleMode('cash')}
+              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
                 mode === 'cash'
                   ? 'bg-[#15803D] text-white shadow-xs'
                   : 'text-[#334155] hover:text-[#0F1F1A]'
               }`}
             >
-              {tg.modeCash}
+              <span className="truncate">{tg.modeCash}</span>
+              <kbd
+                dir="ltr"
+                aria-hidden="true"
+                className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+                  mode === 'cash'
+                    ? 'bg-white/20 border-white/30 text-white'
+                    : 'bg-white border-[#CBD5E1] text-[#475569]'
+                }`}
+              >
+                Alt+1
+              </kbd>
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMode('udhaar');
-                setError('');
-                if (activeField === 'advance' || activeField === 'monthly') {
-                  replaceNextRef.current = true;
-                  setActiveField('amount');
-                }
-              }}
-              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate ${
+              onClick={() => selectSaleMode('udhaar')}
+              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
                 mode === 'udhaar'
                   ? 'bg-[#D97706] text-white shadow-xs'
                   : 'text-[#334155] hover:text-[#0F1F1A]'
               }`}
             >
-              {tg.modeUdhaar}
+              <span className="truncate">{tg.modeUdhaar}</span>
+              <kbd
+                dir="ltr"
+                aria-hidden="true"
+                className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+                  mode === 'udhaar'
+                    ? 'bg-white/20 border-white/30 text-white'
+                    : 'bg-white border-[#CBD5E1] text-[#475569]'
+                }`}
+              >
+                Alt+2
+              </kbd>
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMode('installments');
-                setError('');
-              }}
-              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate ${
+              onClick={() => selectSaleMode('installments')}
+              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
                 mode === 'installments'
                   ? 'bg-[#B91C1C] text-white shadow-xs'
                   : 'text-[#334155] hover:text-[#0F1F1A]'
               }`}
             >
-              {tg.modeInstallments}
+              <span className="truncate">{tg.modeInstallments}</span>
+              <kbd
+                dir="ltr"
+                aria-hidden="true"
+                className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+                  mode === 'installments'
+                    ? 'bg-white/20 border-white/30 text-white'
+                    : 'bg-white border-[#CBD5E1] text-[#475569]'
+                }`}
+              >
+                Alt+3
+              </kbd>
             </button>
           </div>
 

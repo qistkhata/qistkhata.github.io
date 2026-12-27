@@ -136,6 +136,7 @@ export interface TranslationStrings {
     helpLabel: string;
     sectionsHeading: string;
     numpadSlashHint: string;
+    gaveFormHeading: string;
   };
 
   license: {
@@ -237,6 +238,7 @@ export interface TranslationStrings {
     updateScreenTitle: string;
     updateScreenMessage: string;
     updateNowBtn: string;
+    updateLaterBtn: string;
     updatingBtn: string;
     updateFailedTitle: string;
     updateFailedMessage: string;
@@ -1424,6 +1426,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       helpLabel: 'یہ شارٹ کٹس ونڈو کھولیں',
       sectionsHeading: 'حصے کھولیں',
       numpadSlashHint: 'یا کی پیڈ /',
+      gaveFormHeading: 'میں نے دیے فارم میں',
     },
 
     license: {
@@ -1543,6 +1546,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       updateScreenTitle: 'نیا ورژن تیار ہے',
       updateScreenMessage: 'بہتر کارکردگی کے لیے ابھی اپڈیٹ کریں۔ آپ کا کھاتہ اور تمام ڈیٹا محفوظ رہے گا۔',
       updateNowBtn: 'ابھی اپڈیٹ کریں',
+      updateLaterBtn: 'بعد میں اپڈیٹ کریں',
       updatingBtn: 'اپڈیٹ ہو رہا ہے...',
       updateFailedTitle: 'اپڈیٹ مکمل نہیں ہوئی',
       updateFailedMessage: 'دوبارہ کوشش کریں یا فی الحال ایپ استعمال جاری رکھیں۔ آپ کا ڈیٹا محفوظ ہے۔',
@@ -2945,6 +2949,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       helpLabel: 'Yeh shortcuts window kholein',
       sectionsHeading: 'Sections kholein',
       numpadSlashHint: 'ya keypad /',
+      gaveFormHeading: 'Maine Diye form mein',
     },
 
     license: {
@@ -3064,6 +3069,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       updateScreenTitle: 'Naya version tayyar hai',
       updateScreenMessage: 'Behtar kaam ke liye abhi update karein. Aap ka khata aur sara data mehfooz rahega.',
       updateNowBtn: 'Abhi update karein',
+      updateLaterBtn: 'Baad mein update karein',
       updatingBtn: 'Update ho raha hai...',
       updateFailedTitle: 'Update mukammal nahi hui',
       updateFailedMessage: 'Dobara koshish karein ya filhaal app chalana jari rakhein. Aap ka data mehfooz hai.',
@@ -4465,6 +4471,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       helpLabel: 'Show this shortcuts window',
       sectionsHeading: 'Go to section',
       numpadSlashHint: 'or Numpad /',
+      gaveFormHeading: 'In You Gave form',
     },
 
     license: {
@@ -4584,6 +4591,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       updateScreenTitle: 'New version ready',
       updateScreenMessage: 'Update now to get the latest version. Your ledger and saved data will stay safe.',
       updateNowBtn: 'Update now',
+      updateLaterBtn: 'Update later',
       updatingBtn: 'Updating...',
       updateFailedTitle: 'Update did not finish',
       updateFailedMessage: 'You can try again now or continue using the app. Your data is safe.',
@@ -5991,6 +5999,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       helpLabel: 'دا د لنډلارو کړکۍ خلاصه کړئ',
       sectionsHeading: 'برخې خلاصې کړئ',
       numpadSlashHint: 'یا کیپېډ /',
+      gaveFormHeading: 'د ما ورکړل په فورمه کې',
     },
 
     license: {
@@ -6110,6 +6119,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       updateScreenTitle: 'نوې نسخه تیاره ده',
       updateScreenMessage: 'د غوره کار لپاره اوس اپډیټ کړئ. ستاسو کھاتہ او ټول معلومات به خوندي پاتې شي.',
       updateNowBtn: 'اوس اپډیټ کړئ',
+      updateLaterBtn: 'وروسته اپډیټ کړئ',
       updatingBtn: 'اپډیټ کېږي...',
       updateFailedTitle: 'اپډیټ بشپړ نه شو',
       updateFailedMessage: 'بیا هڅه وکړئ یا اوس خپل کار ته دوام ورکړئ. ستاسو معلومات خوندي دي.',

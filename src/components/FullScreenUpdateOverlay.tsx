@@ -82,6 +82,16 @@ export const FullScreenUpdateOverlay: React.FC<FullScreenUpdateOverlayProps> = (
             </span>
           </button>
 
+          {!isApplying && !isError && (
+            <button
+              type="button"
+              onClick={onContinue}
+              className="w-full min-h-[48px] px-5 rounded-2xl border border-[#CBD5E1] bg-white text-[#0F1F1A] text-sm sm:text-base font-bold hover:bg-[#F7F9F8] transition"
+            >
+              {tp.updateLaterBtn}
+            </button>
+          )}
+
           {isError && (
             <button
               type="button"
