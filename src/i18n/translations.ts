@@ -134,6 +134,8 @@ export interface TranslationStrings {
     newCustomerLabel: string;
     gaveGotLabel: string;
     helpLabel: string;
+    sectionsHeading: string;
+    numpadSlashHint: string;
   };
 
   license: {
@@ -1420,6 +1422,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       newCustomerLabel: 'نیا گاہک شامل کریں',
       gaveGotLabel: 'گاہک کے کھاتے میں: میں نے دیے (G) / مجھے ملے (R)',
       helpLabel: 'یہ شارٹ کٹس ونڈو کھولیں',
+      sectionsHeading: 'حصے کھولیں',
+      numpadSlashHint: 'یا کی پیڈ /',
     },
 
     license: {
@@ -2939,6 +2943,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       newCustomerLabel: 'Naya gahak shamil karein',
       gaveGotLabel: 'Gahak ke khate mein: Maine Diye (G) / Mujhe Mile (R)',
       helpLabel: 'Yeh shortcuts window kholein',
+      sectionsHeading: 'Sections kholein',
+      numpadSlashHint: 'ya keypad /',
     },
 
     license: {
@@ -4457,6 +4463,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       newCustomerLabel: 'Add new customer',
       gaveGotLabel: 'On a customer page: You Gave (G) / You Got (R)',
       helpLabel: 'Show this shortcuts window',
+      sectionsHeading: 'Go to section',
+      numpadSlashHint: 'or Numpad /',
     },
 
     license: {
@@ -5981,6 +5989,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       newCustomerLabel: 'نوی پیرودونکی ورزیات کړئ',
       gaveGotLabel: 'د پیرودونکي په پاڼه کې: ما ورکړل (G) / ما واخیستل (R)',
       helpLabel: 'دا د لنډلارو کړکۍ خلاصه کړئ',
+      sectionsHeading: 'برخې خلاصې کړئ',
+      numpadSlashHint: 'یا کیپېډ /',
     },
 
     license: {

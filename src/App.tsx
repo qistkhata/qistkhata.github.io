@@ -124,8 +124,10 @@ import {
   isCashCustomerId,
 } from './utils/cashCustomer';
 import {
+  type DesktopShortcutAction,
   getTopOpenDialog,
   handleDialogFocusTrapKeyDown,
+  isTypingTargetForShortcut,
   resolveDesktopShortcut,
 } from './utils/desktopShortcuts';
 import {
@@ -177,6 +179,26 @@ const VALID_TABS: ReadonlySet<ActiveTab> = new Set<ActiveTab>([
   'reports',
   'settings',
 ]);
+
+const NAV_SHORTCUT_KEYS: Record<ActiveTab, string> = {
+  dashboard: 'H',
+  customers: 'C',
+  suppliers: 'S',
+  wallet: 'W',
+  calculator: 'K',
+  reports: 'P',
+  settings: 'T',
+};
+
+const NAV_SHORTCUT_ACTION_TO_TAB: Partial<Record<DesktopShortcutAction, ActiveTab>> = {
+  nav_dashboard: 'dashboard',
+  nav_customers: 'customers',
+  nav_suppliers: 'suppliers',
+  nav_wallet: 'wallet',
+  nav_calculator: 'calculator',
+  nav_reports: 'reports',
+  nav_settings: 'settings',
+};
 
 function isOAuthCallbackHash(hash: string): boolean {
   return hash.includes('access_token=') || hash.includes('error=');
@@ -1747,28 +1769,34 @@ export default function App() {
     Boolean(driveFallbackModal) ||
     shortcutsHelpOpen;
 
+  const isCalculatorViewTop =
+    Boolean(activeBusiness) &&
+    !ledgerCustomer &&
+    !ledgerSupplier &&
+    activeTab === 'calculator';
+
   const shortcutCtxRef = useRef({
     isPinLocked: loading || isPinLocked || isLicenseLocked,
     isAnyOverlayOpen,
-    isUserTyping,
     activeBusiness,
     activeTab,
     ledgerCustomer,
     ledgerSupplier,
+    isCalculatorView: isCalculatorViewTop,
   });
   shortcutCtxRef.current = {
     isPinLocked: loading || isPinLocked || isLicenseLocked,
     isAnyOverlayOpen,
-    isUserTyping,
     activeBusiness,
     activeTab,
     ledgerCustomer,
     ledgerSupplier,
+    isCalculatorView: isCalculatorViewTop,
   };
 
-  // Global desktop keyboard handler:
+  // Global desktop keyboard handler (declared above early returns to satisfy Rules of Hooks):
   // 1) Tab / Shift+Tab focus trap inside the topmost open dialog.
-  // 2) Single-key shortcuts (/, N, G, R, ?) via event.code (works on Urdu/Pashto layouts).
+  // 2) Single-key shortcuts (H, C, S, W, K, P, T, /, Numpad/, N, G, R, ?) via event.code.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (shortcutCtxRef.current.isPinLocked) {
@@ -1779,22 +1807,42 @@ export default function App() {
       }
 
       const ctx = shortcutCtxRef.current;
+      // Compute typing state live from the DOM so unmounted inputs (after clicking
+      // a button or sidebar item) never leave shortcuts stuck disabled.
+      const liveIsTyping =
+        isTypingTargetForShortcut(document.activeElement) ||
+        isTypingTargetForShortcut(e.target);
       const action = resolveDesktopShortcut(e, {
         isPinLocked: ctx.isPinLocked,
         hasOpenDialog: ctx.isAnyOverlayOpen || Boolean(getTopOpenDialog()),
-        isTyping: ctx.isUserTyping,
+        isTyping: liveIsTyping,
         hasActiveBusiness: Boolean(ctx.activeBusiness),
         isCustomerLedgerOpen: Boolean(ctx.ledgerCustomer),
         isCashCustomerLedger: Boolean(
           ctx.ledgerCustomer && isCashCustomerId(ctx.ledgerCustomer.id)
         ),
+        isCalculatorView: ctx.isCalculatorView,
       });
       if (!action) return;
 
       e.preventDefault();
-      if (action === 'open_help') {
+      const targetTab = NAV_SHORTCUT_ACTION_TO_TAB[action];
+      if (targetTab) {
+        setIsUserTyping(false);
+        setLedgerCustomerId(null);
+        setLedgerSupplierId(null);
+        if (targetTab === 'calculator' && ctx.activeTab !== 'calculator') {
+          setPreviousTab(ctx.activeTab);
+        } else if (targetTab !== 'calculator') {
+          setPreviousTab(targetTab);
+          setCalculatorCustomerId(null);
+        }
+        setActiveTab(targetTab);
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      } else if (action === 'open_help') {
         setShortcutsHelpOpen(true);
       } else if (action === 'focus_search') {
+        setIsUserTyping(false);
         if (ctx.activeTab === 'suppliers' && !ctx.ledgerSupplier && !ctx.ledgerCustomer) {
           setFocusSupplierSearchTrigger((n) => n + 1);
         } else {
@@ -1922,6 +1970,7 @@ export default function App() {
   );
 
   const handleSelectTab = (tab: ActiveTab) => {
+    setIsUserTyping(false);
     setLedgerCustomerId(null);
     setLedgerSupplierId(null);
     if (tab === 'calculator' && activeTab !== 'calculator') {
@@ -1996,12 +2045,14 @@ export default function App() {
         <nav className="flex-1 p-3 space-y-1">
           {desktopNavItems.map((item) => {
             const Icon = item.icon;
+            const shortcutKey = NAV_SHORTCUT_KEYS[item.id];
             const active =
               activeTab === item.id && !ledgerCustomer && !ledgerSupplier;
             return (
               <button
                 key={item.id}
                 type="button"
+                title={`${item.label} (${shortcutKey})`}
                 disabled={
                   !activeBusiness &&
                   item.id !== 'dashboard' &&
@@ -2009,14 +2060,27 @@ export default function App() {
                   item.id !== 'wallet'
                 }
                 onClick={() => handleSelectTab(item.id)}
-                className={`w-full min-h-[48px] px-4 rounded-xl flex items-center gap-3 text-sm font-bold transition whitespace-nowrap disabled:opacity-40 ${
+                className={`w-full min-h-[48px] px-4 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition whitespace-nowrap disabled:opacity-40 ${
                   active
                     ? 'bg-[var(--theme-primary)] text-white'
                     : 'text-[#334155] hover:bg-[var(--theme-bg)] hover:text-[var(--theme-text)]'
                 }`}
               >
-                <Icon className="w-5 h-5 shrink-0" />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon className="w-5 h-5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                <kbd
+                  dir="ltr"
+                  aria-hidden="true"
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-num border shrink-0 leading-none ${
+                    active
+                      ? 'bg-white/20 border-white/30 text-white'
+                      : 'bg-[#F1F5F9] border-[#CBD5E1] text-[#475569]'
+                  }`}
+                >
+                  {shortcutKey}
+                </kbd>
               </button>
             );
           })}

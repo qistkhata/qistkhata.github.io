@@ -3,7 +3,14 @@ export type DesktopShortcutAction =
   | 'primary_new'
   | 'customer_gave'
   | 'customer_got'
-  | 'open_help';
+  | 'open_help'
+  | 'nav_dashboard'
+  | 'nav_customers'
+  | 'nav_suppliers'
+  | 'nav_wallet'
+  | 'nav_calculator'
+  | 'nav_reports'
+  | 'nav_settings';
 
 export interface DesktopShortcutContext {
   isPinLocked: boolean;
@@ -12,6 +19,7 @@ export interface DesktopShortcutContext {
   hasActiveBusiness: boolean;
   isCustomerLedgerOpen: boolean;
   isCashCustomerLedger: boolean;
+  isCalculatorView?: boolean;
 }
 
 const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
@@ -67,6 +75,7 @@ export function isTypingTargetForShortcut(target: EventTarget | null): boolean {
  * - Ignored when Ctrl, Alt, or Meta is pressed.
  * - Ignored while composing IME text or repeating a held key.
  * - Ignored while typing in an editable field or when any dialog is open.
+ * - On Calculator, `/` and `NumpadDivide` stay divide instead of focusing search.
  * - No delete shortcuts are defined.
  */
 export function resolveDesktopShortcut(
@@ -94,18 +103,39 @@ export function resolveDesktopShortcut(
     return 'open_help';
   }
 
-  // Search focus: "/"
-  if (e.code === 'Slash' && !e.shiftKey) {
+  // Search focus: "/" or numeric keypad "/" (never hijack divide on Calculator)
+  if ((e.code === 'Slash' || e.code === 'NumpadDivide') && !e.shiftKey) {
+    if (ctx.isCalculatorView) return null;
     return ctx.hasActiveBusiness ? 'focus_search' : null;
   }
 
-  // Primary create: "N" -> New Bill in Simple cash shop mode, otherwise New Customer
-  if (e.code === 'KeyN' && !e.shiftKey) {
-    return ctx.hasActiveBusiness ? 'primary_new' : null;
+  if (e.shiftKey) return null;
+
+  // Section navigation shortcuts (match sidebar disabled rules when !hasActiveBusiness)
+  switch (e.code) {
+    case 'KeyH':
+      return 'nav_dashboard';
+    case 'KeyW':
+      return 'nav_wallet';
+    case 'KeyT':
+      return 'nav_settings';
+    case 'KeyC':
+      return ctx.hasActiveBusiness ? 'nav_customers' : null;
+    case 'KeyS':
+      return ctx.hasActiveBusiness ? 'nav_suppliers' : null;
+    case 'KeyK':
+      return ctx.hasActiveBusiness ? 'nav_calculator' : null;
+    case 'KeyP':
+      return ctx.hasActiveBusiness ? 'nav_reports' : null;
+    case 'KeyN':
+      // Primary create: "N" -> New Bill in Simple cash shop mode, otherwise New Customer
+      return ctx.hasActiveBusiness ? 'primary_new' : null;
+    default:
+      break;
   }
 
   // Customer ledger shortcuts: "G" (You Gave) / "R" (You Got)
-  if (ctx.isCustomerLedgerOpen && !ctx.isCashCustomerLedger && !e.shiftKey) {
+  if (ctx.isCustomerLedgerOpen && !ctx.isCashCustomerLedger) {
     if (e.code === 'KeyG') return 'customer_gave';
     if (e.code === 'KeyR') return 'customer_got';
   }

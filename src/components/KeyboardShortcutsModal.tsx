@@ -69,7 +69,12 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       label: ts.escLabel,
     },
     {
-      keys: <Kbd>/</Kbd>,
+      keys: (
+        <span className="inline-flex items-center gap-1" dir="ltr">
+          <Kbd>/</Kbd>
+          <span className="text-[#64748B] text-[10px]">{ts.numpadSlashHint}</span>
+        </span>
+      ),
       label: ts.searchLabel,
     },
     {
@@ -90,6 +95,16 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       keys: <Kbd>?</Kbd>,
       label: ts.helpLabel,
     },
+  ];
+
+  const sectionRows: Array<{ keyLetter: string; label: string }> = [
+    { keyLetter: 'H', label: t.nav.dashboard },
+    { keyLetter: 'C', label: t.nav.customers },
+    { keyLetter: 'S', label: t.nav.suppliers },
+    { keyLetter: 'W', label: t.nav.wallet },
+    { keyLetter: 'K', label: t.nav.calculator },
+    { keyLetter: 'P', label: t.nav.reports },
+    { keyLetter: 'T', label: t.nav.settings },
   ];
 
   return (
@@ -134,7 +149,26 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         </div>
 
         <div className="p-4 space-y-3 max-h-[75dvh] overflow-y-auto">
-          <ul className="divide-y divide-[#EBF0EE]">
+          <div>
+            <h3 className="text-xs font-bold text-[#4A5D56] mb-2">
+              {ts.sectionsHeading}
+            </h3>
+            <ul className="grid grid-cols-2 gap-1.5">
+              {sectionRows.map((row) => (
+                <li
+                  key={row.keyLetter}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#EBF0EE] bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs"
+                >
+                  <span className="text-[#0F1F1A] font-medium truncate">
+                    {row.label}
+                  </span>
+                  <Kbd>{row.keyLetter}</Kbd>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <ul className="divide-y divide-[#EBF0EE] border-t border-[#EBF0EE]">
             {rows.map((row, idx) => (
               <li
                 key={idx}
