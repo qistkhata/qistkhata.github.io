@@ -212,9 +212,6 @@ export const DigiCalculatorKeypad: React.FC<DigiCalculatorKeypadProps> = ({
       } else if (e.key === 'Backspace') {
         e.preventDefault();
         onKeyPressRef.current('BACKSPACE');
-      } else if (e.key === 'Tab') {
-        e.preventDefault();
-        onKeyPressRef.current('ENTER');
       } else {
         const numpadKey = mapCodeFallback(e.code);
         if (numpadKey !== null) {

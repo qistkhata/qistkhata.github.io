@@ -345,6 +345,12 @@
     touch-action: manipulation;
   }
 
+  /* Clear visible focus indicator for desktop keyboard navigation (Tab / Shift+Tab / arrows) */
+  :is(button, a, input, select, textarea, summary, [role="button"], [tabindex="0"]):focus-visible {
+    outline: 2.5px solid var(--theme-primary);
+    outline-offset: 2px;
+  }
+
   /* Generous Nastaliq typography breathing room when Urdu UI uses Noto Nastaliq Urdu */
   html[lang="ur"]:not([data-urdu-font="simple"]) {
     font-size: 17px;

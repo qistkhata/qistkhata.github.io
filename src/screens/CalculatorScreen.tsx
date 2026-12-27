@@ -22,6 +22,7 @@ import {
   scrollElementIntoVisibleArea,
   useHideableKeypad,
 } from '../hooks/useHideableKeypad';
+import { useListArrowNavigation } from '../hooks/useListArrowNavigation';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import type { Business, Customer, Language, LedgerEntry } from '../types/models';
 import {
@@ -194,6 +195,16 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
       normalizeSearchText(`${c.name} ${c.phone} ${c.address || ''}`).includes(q)
     );
   }, [customers, customerSearch]);
+
+  const pickerSearchRef = useRef<HTMLInputElement | null>(null);
+  const {
+    setRowRef: setPickerRowRef,
+    onSearchKeyDown: onPickerSearchKeyDown,
+    onRowKeyDown: onPickerRowKeyDown,
+  } = useListArrowNavigation({
+    itemCount: filteredCustomers.length + 1,
+    searchInputRef: pickerSearchRef,
+  });
 
   // Live arithmetic evaluation for every row (NO eval, NO new Function)
   const costEval = useMemo(() => evaluateCalcExpression(costRaw), [costRaw]);
@@ -1290,10 +1301,12 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
               <div className="relative">
                 <Search className="w-4 h-4 text-[#4A5D56] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  ref={pickerSearchRef}
                   type="text"
                   autoFocus
                   value={customerSearch}
                   onChange={(e) => setCustomerSearch(e.target.value)}
+                  onKeyDown={onPickerSearchKeyDown}
                   placeholder={tc.searchCustomerPlaceholder}
                   className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F7F9F8] ps-9 pe-3 text-base focus:outline-none focus:border-[var(--theme-primary)] focus:bg-white"
                 />
@@ -1302,12 +1315,14 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
 
             <div className="flex-1 overflow-y-auto divide-y divide-[#EBF0EE] pb-safe-modal">
               <button
+                ref={setPickerRowRef(0)}
                 type="button"
                 onClick={() => {
                   setSelectedCustomerId('');
                   setCustomerPickerOpen(false);
                 }}
-                className={`w-full px-4 py-3 text-start text-sm font-semibold flex items-center justify-between ${
+                onKeyDown={onPickerRowKeyDown(0)}
+                className={`w-full px-4 py-3 text-start text-sm font-semibold flex items-center justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--theme-primary)] ${
                   !selectedCustomerId
                     ? 'bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
                     : 'text-[#4A5D56] hover:bg-[#F7F9F8]'
@@ -1316,15 +1331,17 @@ export const CalculatorScreen: React.FC<CalculatorScreenProps> = ({
                 <span>{tc.noCustomerOption}</span>
               </button>
 
-              {filteredCustomers.map((c) => (
+              {filteredCustomers.map((c, idx) => (
                 <button
                   key={c.id}
+                  ref={setPickerRowRef(idx + 1)}
                   type="button"
                   onClick={() => {
                     setSelectedCustomerId(c.id);
                     setCustomerPickerOpen(false);
                   }}
-                  className={`w-full px-4 py-3 text-start flex items-center justify-between gap-2 ${
+                  onKeyDown={onPickerRowKeyDown(idx + 1)}
+                  className={`w-full px-4 py-3 text-start flex items-center justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--theme-primary)] ${
                     selectedCustomerId === c.id
                       ? 'bg-[var(--theme-primary-soft)] text-[var(--theme-primary)]'
                       : 'hover:bg-[#F7F9F8]'

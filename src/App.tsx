@@ -6,6 +6,7 @@ import {
   ChevronDown,
   FileSpreadsheet,
   Home,
+  Keyboard,
   Settings,
   Truck,
   Users,
@@ -23,6 +24,7 @@ import { CustomerFormModal } from './components/CustomerFormModal';
 import { IGaveSheet } from './components/IGaveSheet';
 import { IGotSheet } from './components/IGotSheet';
 import { SimpleCashBillSheet } from './components/SimpleCashBillSheet';
+import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { Logo } from './components/Logo';
 import { IOSInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
@@ -116,9 +118,15 @@ import {
   useBackHandler,
 } from './utils/backNavigation';
 import {
+  getBusinessShopType,
   getCustomerDisplayName,
   isCashCustomerId,
 } from './utils/cashCustomer';
+import {
+  getTopOpenDialog,
+  handleDialogFocusTrapKeyDown,
+  resolveDesktopShortcut,
+} from './utils/desktopShortcuts';
 import {
   type ParsedCsvBackup,
   downloadCsvFile,
@@ -277,6 +285,8 @@ export default function App() {
   const [ledgerSupplierId, setLedgerSupplierId] = useState<string | null>(null);
   const [calculatorCustomerId, setCalculatorCustomerId] = useState<string | null>(null);
   const [focusSearchTrigger, setFocusSearchTrigger] = useState(0);
+  const [focusSupplierSearchTrigger, setFocusSupplierSearchTrigger] = useState(0);
+  const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
 
   // Business switcher & Add/Edit Business modal
   const [businessSwitcherOpen, setBusinessSwitcherOpen] = useState(false);
@@ -1799,6 +1809,96 @@ export default function App() {
   const showBottomNav =
     Boolean(activeBusiness) && !ledgerCustomer && !ledgerSupplier && !isCalculatorView;
 
+  const isAnyOverlayOpen =
+    hasOpenDialog ||
+    Boolean(billPreview) ||
+    Boolean(gaveTargetCustomerId) ||
+    Boolean(gotTargetCustomerId) ||
+    supplierEntrySheet.open ||
+    simpleCashBillOpen ||
+    customerModal.open ||
+    supplierModal.open ||
+    businessFormModal.open ||
+    businessSwitcherOpen ||
+    Boolean(driveBackupsList) ||
+    Boolean(selectedBackupToRestore) ||
+    Boolean(encryptedRestorePrompt) ||
+    Boolean(prunePrompt) ||
+    Boolean(driveFallbackModal) ||
+    shortcutsHelpOpen;
+
+  const shortcutCtxRef = useRef({
+    isPinLocked,
+    isAnyOverlayOpen,
+    isUserTyping,
+    activeBusiness,
+    activeTab,
+    ledgerCustomer,
+    ledgerSupplier,
+  });
+  shortcutCtxRef.current = {
+    isPinLocked,
+    isAnyOverlayOpen,
+    isUserTyping,
+    activeBusiness,
+    activeTab,
+    ledgerCustomer,
+    ledgerSupplier,
+  };
+
+  // Global desktop keyboard handler:
+  // 1) Tab / Shift+Tab focus trap inside the topmost open dialog.
+  // 2) Single-key shortcuts (/, N, G, R, ?) via event.code (works on Urdu/Pashto layouts).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (handleDialogFocusTrapKeyDown(e)) {
+        return;
+      }
+
+      const ctx = shortcutCtxRef.current;
+      const action = resolveDesktopShortcut(e, {
+        isPinLocked: ctx.isPinLocked,
+        hasOpenDialog: ctx.isAnyOverlayOpen || Boolean(getTopOpenDialog()),
+        isTyping: ctx.isUserTyping,
+        hasActiveBusiness: Boolean(ctx.activeBusiness),
+        isCustomerLedgerOpen: Boolean(ctx.ledgerCustomer),
+        isCashCustomerLedger: Boolean(
+          ctx.ledgerCustomer && isCashCustomerId(ctx.ledgerCustomer.id)
+        ),
+      });
+      if (!action) return;
+
+      e.preventDefault();
+      if (action === 'open_help') {
+        setShortcutsHelpOpen(true);
+      } else if (action === 'focus_search') {
+        if (ctx.activeTab === 'suppliers' && !ctx.ledgerSupplier && !ctx.ledgerCustomer) {
+          setFocusSupplierSearchTrigger((n) => n + 1);
+        } else {
+          setLedgerCustomerId(null);
+          setLedgerSupplierId(null);
+          setPreviousTab('customers');
+          setActiveTab('customers');
+          setFocusSearchTrigger((n) => n + 1);
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        }
+      } else if (action === 'primary_new') {
+        if (getBusinessShopType(ctx.activeBusiness) === 'cash_simple') {
+          setSimpleCashBillOpen(true);
+        } else {
+          setCustomerModal({ open: true, editing: null });
+        }
+      } else if (action === 'customer_gave' && ctx.ledgerCustomer) {
+        setGaveTargetCustomerId(ctx.ledgerCustomer.id);
+      } else if (action === 'customer_got' && ctx.ledgerCustomer) {
+        setGotTargetCustomerId(ctx.ledgerCustomer.id);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div
       dir={dir}
@@ -1861,8 +1961,24 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-[var(--theme-divider)]">
+        <div className="p-4 border-t border-[var(--theme-divider)] space-y-2">
           <PWAInstallButton lang={lang} variant="compact" />
+          <button
+            type="button"
+            onClick={() => setShortcutsHelpOpen(true)}
+            className="w-full min-h-[38px] px-3 rounded-xl border border-[var(--theme-border)] bg-white hover:bg-[var(--theme-bg)] text-xs font-bold text-[#475569] flex items-center justify-between gap-2 transition"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0 truncate">
+              <Keyboard className="w-4 h-4 shrink-0 text-[var(--theme-primary)]" />
+              <span className="truncate">{t.shortcuts.title}</span>
+            </span>
+            <kbd
+              dir="ltr"
+              className="px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#CBD5E1] text-[10px] font-bold font-num text-[#334155] shrink-0"
+            >
+              ?
+            </kbd>
+          </button>
         </div>
       </aside>
 
@@ -1930,6 +2046,8 @@ export default function App() {
             !gaveTargetCustomerId &&
             !gotTargetCustomerId &&
             !supplierEntrySheet.open &&
+            !simpleCashBillOpen &&
+            !shortcutsHelpOpen &&
             !customerModal.open &&
             !supplierModal.open &&
             !businessFormModal.open &&
@@ -2085,6 +2203,7 @@ export default function App() {
               customers={businessCustomers}
               ledgerEntries={businessEntries}
               focusSearchTrigger={focusSearchTrigger}
+              hasOpenDialog={isAnyOverlayOpen}
               onOpenAddCustomer={(initialName) =>
                 setCustomerModal({
                   open: true,
@@ -2101,6 +2220,8 @@ export default function App() {
               business={activeBusiness}
               suppliers={businessSuppliers}
               supplierEntries={businessSupplierEntries}
+              focusSearchTrigger={focusSupplierSearchTrigger}
+              hasOpenDialog={isAnyOverlayOpen}
               onOpenAddSupplier={(initialName) =>
                 setSupplierModal({
                   open: true,
@@ -2359,6 +2480,16 @@ export default function App() {
         appLang={lang}
         isFreshSave={Boolean(billPreview?.isFreshSave)}
         onClose={() => setBillPreview(null)}
+      />
+
+      {/* Desktop Keyboard Shortcuts Help Window */}
+      <KeyboardShortcutsModal
+        open={shortcutsHelpOpen}
+        lang={lang}
+        isSimpleCashShop={
+          Boolean(activeBusiness) && getBusinessShopType(activeBusiness) === 'cash_simple'
+        }
+        onClose={() => setShortcutsHelpOpen(false)}
       />
 
       {/* Drive Restore Selection & Confirmation Modal */}

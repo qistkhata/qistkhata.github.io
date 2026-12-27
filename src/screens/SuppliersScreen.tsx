@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Plus, Search, Truck, X } from 'lucide-react';
+import { useListArrowNavigation } from '../hooks/useListArrowNavigation';
 import { getTranslations } from '../i18n/translations';
 import type { Business, Language, Supplier, SupplierEntry } from '../types/models';
 import {
@@ -22,6 +23,8 @@ interface SuppliersScreenProps {
   business: Business;
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  focusSearchTrigger?: number;
+  hasOpenDialog?: boolean;
   onOpenAddSupplier: (initialName?: string) => void;
   onOpenSupplierLedger: (supplierId: string) => void;
 }
@@ -33,6 +36,8 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
   business,
   suppliers,
   supplierEntries,
+  focusSearchTrigger = 0,
+  hasOpenDialog = false,
   onOpenAddSupplier,
   onOpenSupplierLedger,
 }) => {
@@ -45,6 +50,15 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<SupplierFilter>('all');
   const [exportingPdf, setExportingPdf] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (focusSearchTrigger > 0) {
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+      });
+    }
+  }, [focusSearchTrigger]);
 
   const rows = useMemo(() => {
     return suppliers.map((supplier) => ({
@@ -102,6 +116,13 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
         return b.summary.lastActivityAt.localeCompare(a.summary.lastActivityAt);
       });
   }, [rows, search, filter]);
+
+  const { setRowRef, onSearchKeyDown, onRowKeyDown } = useListArrowNavigation({
+    itemCount: filteredRows.length,
+    searchInputRef,
+    allowGlobalKeys: true,
+    blocked: hasOpenDialog,
+  });
 
   const handleExportPdf = async () => {
     if (typeof window !== 'undefined' && typeof window.print === 'function') {
@@ -196,9 +217,11 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
         <div className="relative">
           <Search className="w-5 h-5 text-[#4A5D56] absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
+            ref={searchInputRef}
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={onSearchKeyDown}
             placeholder={ts.searchPlaceholder}
             className="w-full min-h-[48px] rounded-xl border border-[#CBD5E1] bg-white ps-11 pe-10 text-base focus:outline-none focus:border-[var(--theme-primary)]"
           />
@@ -272,7 +295,7 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
           </div>
         ) : (
           <div className="divide-y divide-[#EBF0EE]">
-            {filteredRows.map(({ supplier, summary }) => {
+            {filteredRows.map(({ supplier, summary }, rowIdx) => {
               const avatar = getAvatarColor(supplier.name + supplier.id);
               const initial = getCustomerInitial(supplier.name);
               const isPayable = summary.balance > 0;
@@ -281,9 +304,11 @@ export const SuppliersScreen: React.FC<SuppliersScreenProps> = ({
               return (
                 <button
                   key={supplier.id}
+                  ref={setRowRef(rowIdx)}
                   type="button"
                   onClick={() => onOpenSupplierLedger(supplier.id)}
-                  className="w-full min-h-[68px] px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F7F9F8] active:bg-[#EFF4F1] transition text-start"
+                  onKeyDown={onRowKeyDown(rowIdx)}
+                  className="w-full min-h-[68px] px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F7F9F8] active:bg-[#EFF4F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--theme-primary)] focus-visible:bg-[#F0F6F3] transition text-start"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span

@@ -20,6 +20,7 @@ import {
   useLocalTodayISO,
 } from '../utils/formatters';
 import { getCustomerDisplayName, isCashCustomerId } from '../utils/cashCustomer';
+import { useListArrowNavigation } from '../hooks/useListArrowNavigation';
 import { supportsPrint } from '../utils/platform';
 import {
   ensureUrduFontsLoaded,
@@ -33,6 +34,7 @@ interface CustomersScreenProps {
   customers: Customer[];
   ledgerEntries: LedgerEntry[];
   focusSearchTrigger: number;
+  hasOpenDialog?: boolean;
   onOpenAddCustomer: (initialName?: string) => void;
   onOpenLedger: (customerId: string) => void;
   onOpenCalculator: () => void;
@@ -46,6 +48,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
   customers,
   ledgerEntries,
   focusSearchTrigger,
+  hasOpenDialog = false,
   onOpenAddCustomer,
   onOpenLedger,
   onOpenCalculator,
@@ -152,6 +155,13 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
     return list;
   }, [enriched, query, filterSort]);
 
+  const { setRowRef, onSearchKeyDown, onRowKeyDown } = useListArrowNavigation({
+    itemCount: filteredAndSorted.length,
+    searchInputRef,
+    allowGlobalKeys: true,
+    blocked: hasOpenDialog,
+  });
+
   const handleExportListPdf = async () => {
     if (supportsPrint()) {
       await ensureUrduFontsLoaded();
@@ -241,6 +251,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
             autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onSearchKeyDown}
             placeholder={tc.searchPlaceholder}
             className="w-full h-[44px] rounded-xl border border-[#CBD5E1] bg-white ps-9 pe-9 text-base sm:text-sm text-[var(--theme-text)] placeholder:text-[#64748B] focus:outline-none focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/15 shadow-2xs"
           />
@@ -304,7 +315,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
         </div>
       ) : (
         <div className="no-print rounded-2xl bg-white border border-[#DDE5E1] divide-y divide-[#EBF0EE] overflow-hidden shadow-2xs">
-          {filteredAndSorted.map(({ customer, isCashCustomer, displayName, summary }) => {
+          {filteredAndSorted.map(({ customer, isCashCustomer, displayName, summary }, rowIdx) => {
             const avatar = getAvatarColor(displayName || customer.id);
             const initial = getCustomerInitial(displayName);
             const hasBalance = !isCashCustomer && summary.receivable > 0;
@@ -317,9 +328,11 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
             return (
               <button
                 key={customer.id}
+                ref={setRowRef(rowIdx)}
                 type="button"
                 onClick={() => onOpenLedger(customer.id)}
-                className="w-full min-h-[68px] px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9F8] active:bg-[#EFF5F2] transition"
+                onKeyDown={onRowKeyDown(rowIdx)}
+                className="w-full min-h-[68px] px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[#F7F9F8] active:bg-[#EFF5F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--theme-primary)] focus-visible:bg-[#F0F6F3] transition"
               >
                 {/* Left: Circular Avatar + Middle: Name & Last Activity / Next Due */}
                 <div className="flex items-center gap-3 min-w-0 flex-1">

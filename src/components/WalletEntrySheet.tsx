@@ -407,6 +407,8 @@ export const WalletEntrySheet: React.FC<WalletEntrySheetProps> = ({
   return (
     <div
       dir={dir}
+      role="dialog"
+      aria-modal="true"
       className="fixed inset-0 z-50 flex flex-col bg-[#F7F9F8] text-[#0F1F1A] h-[100dvh] overflow-hidden lg:bg-black/40 lg:items-center lg:justify-center lg:p-6"
     >
       <div

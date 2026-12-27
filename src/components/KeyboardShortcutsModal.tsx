@@ -1,0 +1,168 @@
+import React, { useEffect, useRef } from 'react';
+import { Keyboard, X } from 'lucide-react';
+import { getLanguageDir, getTranslations } from '../i18n/translations';
+import type { Language } from '../types/models';
+import { BACK_PRIORITY, useBackHandler } from '../utils/backNavigation';
+
+interface KeyboardShortcutsModalProps {
+  open: boolean;
+  lang: Language;
+  isSimpleCashShop: boolean;
+  onClose: () => void;
+}
+
+const Kbd: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <kbd
+    dir="ltr"
+    className="inline-flex items-center justify-center min-w-[26px] h-[24px] px-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-bold font-num text-[#0F1F1A] shadow-[0_1px_0_#CBD5E1] whitespace-nowrap"
+  >
+    {children}
+  </kbd>
+);
+
+export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
+  open,
+  lang,
+  isSimpleCashShop,
+  onClose,
+}) => {
+  const t = getTranslations(lang);
+  const ts = t.shortcuts;
+  const dir = getLanguageDir(lang);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useBackHandler(open, BACK_PRIORITY.DIALOG, onClose);
+
+  useEffect(() => {
+    if (!open) return;
+    dialogRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  if (!open) return null;
+
+  const rows: Array<{ keys: React.ReactNode; label: string }> = [
+    {
+      keys: (
+        <span className="inline-flex items-center gap-1" dir="ltr">
+          <Kbd>Tab</Kbd>
+          <span className="text-[#64748B] text-[11px]">/</span>
+          <Kbd>Shift+Tab</Kbd>
+        </span>
+      ),
+      label: ts.tabLabel,
+    },
+    {
+      keys: (
+        <span className="inline-flex items-center gap-1" dir="ltr">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd>
+        </span>
+      ),
+      label: ts.arrowsLabel,
+    },
+    {
+      keys: <Kbd>Enter</Kbd>,
+      label: ts.enterLabel,
+    },
+    {
+      keys: <Kbd>Esc</Kbd>,
+      label: ts.escLabel,
+    },
+    {
+      keys: <Kbd>/</Kbd>,
+      label: ts.searchLabel,
+    },
+    {
+      keys: <Kbd>N</Kbd>,
+      label: isSimpleCashShop ? ts.newBillLabel : ts.newCustomerLabel,
+    },
+    {
+      keys: (
+        <span className="inline-flex items-center gap-1" dir="ltr">
+          <Kbd>G</Kbd>
+          <span className="text-[#64748B] text-[11px]">/</span>
+          <Kbd>R</Kbd>
+        </span>
+      ),
+      label: ts.gaveGotLabel,
+    },
+    {
+      keys: <Kbd>?</Kbd>,
+      label: ts.helpLabel,
+    },
+  ];
+
+  return (
+    <div
+      dir={dir}
+      className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="qk-shortcuts-title"
+        tabIndex={-1}
+        className="w-full max-w-md rounded-2xl bg-white border border-[#DDE5E1] shadow-xl overflow-hidden outline-none"
+      >
+        <div className="px-4 py-3 border-b border-[#EBF0EE] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[var(--theme-primary-soft)] text-[var(--theme-primary)] flex items-center justify-center shrink-0">
+              <Keyboard className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="qk-shortcuts-title"
+                className="text-base font-bold text-[#0F1F1A] truncate"
+              >
+                {ts.title}
+              </h2>
+              <p className="text-[11px] text-[#4A5D56] truncate">{ts.subtitle}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.close}
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#4A5D56] hover:bg-[#F1F5F3]"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-4 space-y-3 max-h-[75dvh] overflow-y-auto">
+          <ul className="divide-y divide-[#EBF0EE]">
+            {rows.map((row, idx) => (
+              <li
+                key={idx}
+                className="py-2 flex items-center justify-between gap-3 text-xs sm:text-sm"
+              >
+                <span className="text-[#0F1F1A] font-medium leading-snug">
+                  {row.label}
+                </span>
+                <span className="shrink-0">{row.keys}</span>
+              </li>
+            ))}
+          </ul>
+
+          <p className="rounded-xl bg-[#F7F9F8] border border-[#DDE5E1] px-3 py-2 text-[11px] text-[#4A5D56] leading-relaxed">
+            {ts.note}
+          </p>
+        </div>
+
+        <div className="px-4 py-3 border-t border-[#EBF0EE] bg-[#F8FAFC]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full min-h-[42px] rounded-xl bg-[var(--theme-primary)] text-white text-sm font-bold hover:bg-[var(--theme-primary-dark)] transition"
+          >
+            {t.close}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

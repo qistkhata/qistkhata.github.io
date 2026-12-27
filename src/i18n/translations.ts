@@ -121,6 +121,21 @@ export interface TranslationStrings {
     noCustomersFound: string;
   };
 
+  shortcuts: {
+    title: string;
+    subtitle: string;
+    note: string;
+    tabLabel: string;
+    arrowsLabel: string;
+    enterLabel: string;
+    escLabel: string;
+    searchLabel: string;
+    newBillLabel: string;
+    newCustomerLabel: string;
+    gaveGotLabel: string;
+    helpLabel: string;
+  };
+
   months: [
     string, string, string, string, string, string,
     string, string, string, string, string, string
@@ -1371,6 +1386,21 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       pickCustomerTitle: 'گاہک منتخب کریں',
       searchCustomerPlaceholder: 'نام یا فون سے تلاش کریں',
       noCustomersFound: 'کوئی گاہک نہیں ملا',
+    },
+
+    shortcuts: {
+      title: 'کی بورڈ شارٹ کٹس',
+      subtitle: 'کمپیوٹر پر تیز استعمال کے لیے',
+      note: 'حروف والے شارٹ کٹس صرف اس وقت کام کرتے ہیں جب آپ کسی خانے میں لکھ نہیں رہے ہوں اور کوئی ونڈو کھلی نہ ہو۔ اردو کی بورڈ کے ساتھ بھی کام کرتے ہیں۔',
+      tabLabel: 'اگلے یا پچھلے خانے اور بٹن پر جائیں',
+      arrowsLabel: 'گاہک، سپلائر اور تلاش کی فہرست میں اوپر نیچے جائیں',
+      enterLabel: 'چنا ہوا ریکارڈ کھولیں یا فارم محفوظ کریں / رسید بند کریں',
+      escLabel: 'کھلا ہوا کی پیڈ یا ونڈو بند کریں / ایک قدم پیچھے جائیں',
+      searchLabel: 'تلاش کے خانے پر جائیں',
+      newBillLabel: 'نیا بل کھولیں',
+      newCustomerLabel: 'نیا گاہک شامل کریں',
+      gaveGotLabel: 'گاہک کے کھاتے میں: میں نے دیے (G) / مجھے ملے (R)',
+      helpLabel: 'یہ شارٹ کٹس ونڈو کھولیں',
     },
 
     months: [
@@ -2858,6 +2888,21 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       noCustomersFound: 'Koi gahak nahi mila',
     },
 
+    shortcuts: {
+      title: 'Keyboard Shortcuts',
+      subtitle: 'Computer par tez istemal ke liye',
+      note: 'Huroof wale shortcuts sirf tab kaam karte hain jab aap kisi khane mein likh nahi rahe hon aur koi dialog khula na ho. Urdu keyboard layout ke sath bhi kaam karte hain.',
+      tabLabel: 'Agle ya pichle khane aur button par jayein',
+      arrowsLabel: 'Gahak, supplier aur talash ki list mein upar neeche jayein',
+      enterLabel: 'Chuna hua record kholein ya save karein / receipt band karein',
+      escLabel: 'Khula hua keypad ya dialog band karein / ek qadam peeche jayein',
+      searchLabel: 'Talash ke khane par jayein',
+      newBillLabel: 'Naya bill kholein',
+      newCustomerLabel: 'Naya gahak shamil karein',
+      gaveGotLabel: 'Gahak ke khate mein: Maine Diye (G) / Mujhe Mile (R)',
+      helpLabel: 'Yeh shortcuts window kholein',
+    },
+
     months: [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -4340,6 +4385,21 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       pickCustomerTitle: 'Choose customer',
       searchCustomerPlaceholder: 'Search by name or phone',
       noCustomersFound: 'No customers found',
+    },
+
+    shortcuts: {
+      title: 'Keyboard shortcuts',
+      subtitle: 'Quick keys for desktop use',
+      note: 'Letter shortcuts only work when you are not typing in a field and no dialog is open. They also work with an Urdu keyboard layout.',
+      tabLabel: 'Move between fields and buttons',
+      arrowsLabel: 'Move through customer, supplier, and search lists',
+      enterLabel: 'Open selected item, save form, or close receipt',
+      escLabel: 'Close keypad or dialog / go back one step',
+      searchLabel: 'Focus search',
+      newBillLabel: 'Open New Bill',
+      newCustomerLabel: 'Add new customer',
+      gaveGotLabel: 'On a customer page: You Gave (G) / You Got (R)',
+      helpLabel: 'Show this shortcuts window',
     },
 
     months: [
@@ -5830,6 +5890,21 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       pickCustomerTitle: 'پیرودونکی وټاکئ',
       searchCustomerPlaceholder: 'په نوم یا موبایل ولټوئ',
       noCustomersFound: 'هېڅ پیرودونکی ونه موندل شو',
+    },
+
+    shortcuts: {
+      title: 'د کیبورډ لنډلارې',
+      subtitle: 'په کمپیوټر کې د چټک کار لپاره',
+      note: 'د تورو لنډلارې یوازې هغه وخت کار کوي چې تاسو په کوم خانه کې نه لیکئ او هېڅ کړکۍ خلاصه نه وي. د اردو کیبورډ سره هم کار کوي.',
+      tabLabel: 'راتلونکي یا مخکیني خانې او تڼۍ ته لاړ شئ',
+      arrowsLabel: 'د پیرودونکو، عرضه کوونکو او لټون په لېست کې پورته او ښکته شئ',
+      enterLabel: 'ټاکل شوی ریکارډ خلاص کړئ، خوندي کړئ یا رسید بند کړئ',
+      escLabel: 'خلاص کیپېډ یا کړکۍ بنده کړئ / یو ګام شاته لاړ شئ',
+      searchLabel: 'د لټون خانې ته لاړ شئ',
+      newBillLabel: 'نوی بل خلاص کړئ',
+      newCustomerLabel: 'نوی پیرودونکی ورزیات کړئ',
+      gaveGotLabel: 'د پیرودونکي په پاڼه کې: ما ورکړل (G) / ما واخیستل (R)',
+      helpLabel: 'دا د لنډلارو کړکۍ خلاصه کړئ',
     },
 
     months: [

@@ -16,6 +16,7 @@ import {
   scrollElementIntoVisibleArea,
   useHideableKeypad,
 } from '../hooks/useHideableKeypad';
+import { useListArrowNavigation } from '../hooks/useListArrowNavigation';
 import { useVisualViewportFit } from '../hooks/useVisualViewportFit';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import { DEFAULT_WALLET_ACCOUNT_ID } from '../db/indexedDb';
@@ -378,6 +379,16 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
     );
   }, [realCustomers, pickerQuery]);
 
+  const pickerSearchRef = useRef<HTMLInputElement | null>(null);
+  const {
+    setRowRef: setPickerRowRef,
+    onSearchKeyDown: onPickerSearchKeyDown,
+    onRowKeyDown: onPickerRowKeyDown,
+  } = useListArrowNavigation({
+    itemCount: filteredCustomers.length,
+    searchInputRef: pickerSearchRef,
+  });
+
   const handleSave = async (skipMismatchCheck = false) => {
     if (savingRef.current || saving) return;
     setError('');
@@ -542,6 +553,8 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
   return (
     <div
       ref={sheetRef}
+      role="dialog"
+      aria-modal="true"
       tabIndex={-1}
       dir={dir}
       className="fixed inset-0 z-50 flex flex-col lg:items-center lg:justify-center lg:bg-black/45 lg:p-6 bg-[#F4F7F5] outline-none"
@@ -1040,10 +1053,12 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
               <div className="relative">
                 <Search className="w-4 h-4 text-[#64748B] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  ref={pickerSearchRef}
                   type="text"
                   autoFocus
                   value={pickerQuery}
                   onChange={(e) => setPickerQuery(e.target.value)}
+                  onKeyDown={onPickerSearchKeyDown}
                   placeholder={ts.searchCustomerPlaceholder}
                   className="w-full h-[42px] rounded-xl border border-[#CBD5E1] ps-9 pe-3 text-sm focus:outline-none focus:border-[var(--theme-primary)]"
                 />
@@ -1068,16 +1083,18 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
                   {ts.noCustomersFound}
                 </p>
               ) : (
-                filteredCustomers.map((c) => (
+                filteredCustomers.map((c, idx) => (
                   <button
                     key={c.id}
+                    ref={setPickerRowRef(idx)}
                     type="button"
                     onClick={() => {
                       setSelectedCustomerId(c.id);
                       setError('');
                       setPickerOpen(false);
                     }}
-                    className="w-full px-4 py-3 text-start hover:bg-[#F7F9F8] flex items-center justify-between gap-2"
+                    onKeyDown={onPickerRowKeyDown(idx)}
+                    className="w-full px-4 py-3 text-start hover:bg-[#F7F9F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--theme-primary)] focus-visible:bg-[#F0F6F3] flex items-center justify-between gap-2"
                   >
                     <span className="text-sm font-bold text-[#0F1F1A] truncate">
                       <bdi className="bidi-plain">{c.name}</bdi>
