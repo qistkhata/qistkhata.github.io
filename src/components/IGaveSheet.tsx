@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Lock,
   Package,
   StickyNote,
   X,
@@ -78,11 +79,21 @@ interface IGaveSheetProps {
   walletLinkEnabled?: boolean;
   walletAccounts?: WalletAccount[];
   defaultWalletAccountId?: string;
+  editingEntry?: (LedgerEntry & { balanceBefore?: number }) | null;
+  linkedAdvanceEntry?: LedgerEntry | null;
+  initialWalletAccountId?: string | null;
   onSaveEntries: (params: {
     entries: LedgerEntry[];
     updatedCustomer: Customer;
     receiptCountDelta: number;
     billSummary: BillSummaryParams;
+    walletAccountId?: string | null;
+  }) => Promise<void>;
+  onSaveEdit?: (params: {
+    entry: LedgerEntry;
+    linkedAdvanceToUpsert?: LedgerEntry;
+    linkedAdvanceIdsToDelete?: string[];
+    receiptCountDelta: number;
     walletAccountId?: string | null;
   }) => Promise<void>;
   onClose: () => void;
@@ -103,7 +114,11 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   walletLinkEnabled = false,
   walletAccounts = [],
   defaultWalletAccountId,
+  editingEntry = null,
+  linkedAdvanceEntry = null,
+  initialWalletAccountId,
   onSaveEntries,
+  onSaveEdit,
   onClose,
 }) => {
   const t = getTranslations(lang);
@@ -142,6 +157,13 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const initialMonthlyRef = useRef('');
+  const editInitialSnapshotRef = useRef('');
+  const isEditMode = Boolean(editingEntry);
+  const isImportedEdit = Boolean(
+    editingEntry &&
+      (editingEntry.source === 'digikhata_import' ||
+        editingEntry.id.startsWith('le_dk_'))
+  );
 
   const {
     isCompactDevice,
@@ -173,48 +195,142 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       lastSessionKeyRef.current = null;
       return;
     }
-    const sessionKey = `${customer.id}`;
+    const sessionKey = editingEntry ? `edit:${editingEntry.id}` : `new:${customer.id}`;
     if (lastSessionKeyRef.current === sessionKey) return;
     lastSessionKeyRef.current = sessionKey;
     const todayStr = getTodayISO();
     setActiveField('amount');
     replaceNextRef.current = true;
     setKeypadOpen(true);
-    setAmountRaw('');
-    setCostRaw('');
-    setItems([]);
-    setItemsSheetOpen(false);
-    setNote('');
-    setNoteFocused(false);
-    setSaleDate(todayStr);
-    setShowSaleDatePicker(false);
-    setMoreDetailsOpen(false);
-    setMode('installments');
-    setUdhaarPromiseDate(addDaysLocalISO(todayStr, 15));
-    setUdhaarPromiseDateManual(false);
-    setShowUdhaarDatePicker(false);
-    setAdvanceRaw('');
-    const initialMonthly =
-      customer.monthlyInstallment && customer.monthlyInstallment > 0
-        ? String(Math.round(customer.monthlyInstallment))
-        : '';
-    initialMonthlyRef.current = initialMonthly;
-    setMonthlyRaw(initialMonthly);
-    setFirstDueDate(addMonthsISO(todayStr, 1));
-    setShowDatePicker(false);
-    setSelectedWalletAccountId(
-      walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
-    );
-    setMismatchModalOpen(false);
-    setDiscardOpen(false);
-    setError('');
+
+    if (editingEntry) {
+      const lockedMode: SaleMode =
+        editingEntry.type === 'gave_cash'
+          ? 'cash'
+          : editingEntry.isUdhaar
+            ? 'udhaar'
+            : 'installments';
+      const initAmt = String(normalizeDecimal(editingEntry.amount));
+      const initCost =
+        typeof editingEntry.costPrice === 'number' && editingEntry.costPrice > 0
+          ? String(normalizeDecimal(editingEntry.costPrice))
+          : '';
+      const initItems = editingEntry.items
+        ? editingEntry.items.map((it) => ({ ...it }))
+        : [];
+      const initNote = editingEntry.note || '';
+      const initDate = isValidAppDateISO(editingEntry.date) ? editingEntry.date : todayStr;
+      const initAdvVal = linkedAdvanceEntry
+        ? normalizeDecimal(linkedAdvanceEntry.amount)
+        : editingEntry.advanceAmount && editingEntry.advanceAmount > 0
+          ? normalizeDecimal(editingEntry.advanceAmount)
+          : 0;
+      const initAdv = initAdvVal > 0 ? String(initAdvVal) : '';
+      const initMonthly =
+        editingEntry.monthlyInstallmentSnapshot &&
+        editingEntry.monthlyInstallmentSnapshot > 0
+          ? String(Math.round(editingEntry.monthlyInstallmentSnapshot))
+          : '';
+      const initFirstDue =
+        editingEntry.firstDueDate && isValidAppDateISO(editingEntry.firstDueDate)
+          ? editingEntry.firstDueDate
+          : addMonthsISO(initDate, 1);
+      const initUdhaarPromise =
+        editingEntry.firstDueDate && isValidAppDateISO(editingEntry.firstDueDate)
+          ? editingEntry.firstDueDate
+          : '';
+      const isImported =
+        editingEntry.source === 'digikhata_import' ||
+        editingEntry.id.startsWith('le_dk_');
+      const initWalletAcc = isImported
+        ? null
+        : initialWalletAccountId !== undefined
+          ? initialWalletAccountId
+          : walletLinkEnabled
+            ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID
+            : null;
+
+      setAmountRaw(initAmt);
+      setCostRaw(initCost);
+      setItems(initItems);
+      setItemsSheetOpen(false);
+      setNote(initNote);
+      setNoteFocused(false);
+      setSaleDate(initDate);
+      setShowSaleDatePicker(false);
+      setMoreDetailsOpen(Boolean(initCost));
+      setMode(lockedMode);
+      setUdhaarPromiseDate(initUdhaarPromise);
+      setUdhaarPromiseDateManual(true);
+      setShowUdhaarDatePicker(false);
+      setAdvanceRaw(initAdv);
+      initialMonthlyRef.current = initMonthly;
+      setMonthlyRaw(initMonthly);
+      setFirstDueDate(initFirstDue);
+      setShowDatePicker(false);
+      setSelectedWalletAccountId(initWalletAcc);
+      setMismatchModalOpen(false);
+      setDiscardOpen(false);
+      setError('');
+      editInitialSnapshotRef.current = JSON.stringify([
+        initAmt,
+        initCost,
+        initItems,
+        initNote,
+        initDate,
+        initAdv,
+        initMonthly,
+        initFirstDue,
+        initUdhaarPromise,
+        initWalletAcc,
+      ]);
+    } else {
+      setAmountRaw('');
+      setCostRaw('');
+      setItems([]);
+      setItemsSheetOpen(false);
+      setNote('');
+      setNoteFocused(false);
+      setSaleDate(todayStr);
+      setShowSaleDatePicker(false);
+      setMoreDetailsOpen(false);
+      setMode('installments');
+      setUdhaarPromiseDate(addDaysLocalISO(todayStr, 15));
+      setUdhaarPromiseDateManual(false);
+      setShowUdhaarDatePicker(false);
+      setAdvanceRaw('');
+      const initialMonthly =
+        customer.monthlyInstallment && customer.monthlyInstallment > 0
+          ? String(Math.round(customer.monthlyInstallment))
+          : '';
+      initialMonthlyRef.current = initialMonthly;
+      setMonthlyRaw(initialMonthly);
+      setFirstDueDate(addMonthsISO(todayStr, 1));
+      setShowDatePicker(false);
+      setSelectedWalletAccountId(
+        walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
+      );
+      setMismatchModalOpen(false);
+      setDiscardOpen(false);
+      setError('');
+      editInitialSnapshotRef.current = '';
+    }
     if (
       sheetRef.current &&
       !sheetRef.current.contains(document.activeElement)
     ) {
       sheetRef.current.focus({ preventScroll: true });
     }
-  }, [open, customer, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
+  }, [
+    open,
+    customer,
+    editingEntry,
+    linkedAdvanceEntry,
+    initialWalletAccountId,
+    setKeypadOpen,
+    walletLinkEnabled,
+    defaultWalletAccountId,
+  ]);
 
   // Lock background page scrolling while full-screen transaction view is open
   useEffect(() => {
@@ -254,12 +370,25 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
   const isDirty =
     open &&
-    (amountRaw.trim() !== '' ||
-      costRaw.trim() !== '' ||
-      advanceRaw.trim() !== '' ||
-      note.trim() !== '' ||
-      items.length > 0 ||
-      monthlyRaw !== initialMonthlyRef.current);
+    (isEditMode
+      ? JSON.stringify([
+          amountRaw,
+          costRaw,
+          items,
+          note,
+          saleDate,
+          advanceRaw,
+          monthlyRaw,
+          firstDueDate,
+          udhaarPromiseDate,
+          selectedWalletAccountId,
+        ]) !== editInitialSnapshotRef.current
+      : amountRaw.trim() !== '' ||
+        costRaw.trim() !== '' ||
+        advanceRaw.trim() !== '' ||
+        note.trim() !== '' ||
+        items.length > 0 ||
+        monthlyRaw !== initialMonthlyRef.current);
 
   const requestClose = () => {
     if (saving) return;
@@ -385,6 +514,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
   const selectSaleMode = useCallback(
     (nextMode: SaleMode) => {
+      if (isEditMode) return;
       setMode(nextMode);
       setError('');
       if (
@@ -395,7 +525,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         setActiveField('amount');
       }
     },
-    [activeField]
+    [activeField, isEditMode]
   );
 
   // You Gave desktop shortcuts (event.code, work even while typing, top dialog only):
@@ -408,15 +538,15 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
       if (itemsSheetOpen || mismatchModalOpen || discardOpen) return;
       if (!dialogRef.current || getTopOpenDialog() !== dialogRef.current) return;
 
-      if (e.code === 'Digit1') {
+      if (e.code === 'Digit1' && !isEditMode) {
         e.preventDefault();
         e.stopPropagation();
         selectSaleMode('cash');
-      } else if (e.code === 'Digit2') {
+      } else if (e.code === 'Digit2' && !isEditMode) {
         e.preventDefault();
         e.stopPropagation();
         selectSaleMode('udhaar');
-      } else if (e.code === 'Digit3') {
+      } else if (e.code === 'Digit3' && !isEditMode) {
         e.preventDefault();
         e.stopPropagation();
         selectSaleMode('installments');
@@ -428,7 +558,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, { capture: true });
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
-  }, [open, itemsSheetOpen, mismatchModalOpen, discardOpen, selectSaleMode]);
+  }, [open, itemsSheetOpen, mismatchModalOpen, discardOpen, selectSaleMode, isEditMode]);
 
   if (!open) return null;
 
@@ -478,7 +608,18 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     }
     if (mode === 'installments') {
       const estRemaining = Math.max(0, finalAmount - finalAdvance);
-      if (estRemaining > 0 && !isValidAppDateISO(firstDueDate)) {
+      const allowBlankPlanOnOldEdit =
+        isEditMode &&
+        !(
+          editingEntry?.monthlyInstallmentSnapshot &&
+          editingEntry.monthlyInstallmentSnapshot > 0
+        ) &&
+        finalMonthly === 0;
+      if (
+        estRemaining > 0 &&
+        !allowBlankPlanOnOldEdit &&
+        !isValidAppDateISO(firstDueDate)
+      ) {
         setError(t.backNav.invalidDateRange(dateBounds.minYear, dateBounds.maxYear));
         setShowDatePicker(true);
         return;
@@ -487,6 +628,191 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     const finalMarkup =
       finalCost > 0 && finalAmount > 0 ? normalizeDecimal(finalAmount - finalCost) : undefined;
     const savedItems = items.length > 0 ? items : undefined;
+
+    if (isEditMode && editingEntry && onSaveEdit) {
+      const { balanceBefore: _bb, ...baseEntry } = editingEntry;
+      if (mode === 'cash') {
+        const updatedCashEntry: LedgerEntry = {
+          ...baseEntry,
+          type: 'gave_cash',
+          amount: finalAmount,
+          costPrice: finalCost > 0 ? finalCost : undefined,
+          markupAmount: finalMarkup,
+          date: effectiveSaleDate,
+          method: baseEntry.method || 'cash',
+          note: note.trim() || undefined,
+          items: savedItems,
+          updatedAt: nowISO,
+          deletedAt: baseEntry.deletedAt ?? null,
+        };
+        savingRef.current = true;
+        markEnterActionHandled();
+        setSaving(true);
+        try {
+          await onSaveEdit({
+            entry: updatedCashEntry,
+            receiptCountDelta: 0,
+            walletAccountId: isImportedEdit
+              ? null
+              : walletLinkEnabled || initialWalletAccountId
+                ? selectedWalletAccountId
+                : null,
+          });
+          onClose();
+        } finally {
+          savingRef.current = false;
+          setSaving(false);
+        }
+        return;
+      }
+
+      if (mode === 'udhaar') {
+        const cleanPromiseDate = udhaarPromiseDate.trim() || undefined;
+        const updatedUdhaarEntry: LedgerEntry = {
+          ...baseEntry,
+          type: 'gave_installment',
+          isUdhaar: true,
+          amount: finalAmount,
+          costPrice: finalCost > 0 ? finalCost : undefined,
+          markupAmount: finalMarkup,
+          installmentMonths: cleanPromiseDate ? 1 : undefined,
+          date: effectiveSaleDate,
+          note: note.trim() || undefined,
+          items: savedItems,
+          monthlyInstallmentSnapshot: cleanPromiseDate ? finalAmount : undefined,
+          firstDueDate: cleanPromiseDate,
+          updatedAt: nowISO,
+          deletedAt: baseEntry.deletedAt ?? null,
+        };
+        savingRef.current = true;
+        markEnterActionHandled();
+        setSaving(true);
+        try {
+          await onSaveEdit({
+            entry: updatedUdhaarEntry,
+            receiptCountDelta: 0,
+            walletAccountId: null,
+          });
+          onClose();
+        } finally {
+          savingRef.current = false;
+          setSaving(false);
+        }
+        return;
+      }
+
+      // Edit Installments mode
+      if (finalAdvance > finalAmount) {
+        setError(tg.errAdvanceTooHigh);
+        replaceNextRef.current = true;
+        setActiveField('advance');
+        return;
+      }
+      const remaining = Math.max(0, finalAmount - finalAdvance);
+      const allowBlankMonthlyOnOldEdit =
+        !(
+          editingEntry.monthlyInstallmentSnapshot &&
+          editingEntry.monthlyInstallmentSnapshot > 0
+        ) && finalMonthly === 0;
+      if (remaining > 0 && finalMonthly <= 0 && !allowBlankMonthlyOnOldEdit) {
+        setError(tg.errMonthlyRequired);
+        replaceNextRef.current = true;
+        setActiveField('monthly');
+        return;
+      }
+      const finalPlan = calculateGaveInstallmentPlan(finalAmount, finalAdvance, finalMonthly);
+      const nextFirstDue =
+        remaining > 0
+          ? finalMonthly > 0
+            ? isValidAppDateISO(firstDueDate)
+              ? firstDueDate
+              : undefined
+            : editingEntry.firstDueDate && isValidAppDateISO(editingEntry.firstDueDate)
+              ? editingEntry.firstDueDate
+              : undefined
+          : undefined;
+
+      const updatedInstEntry: LedgerEntry = {
+        ...baseEntry,
+        type: 'gave_installment',
+        isUdhaar: false,
+        amount: finalAmount,
+        costPrice: finalCost > 0 ? finalCost : undefined,
+        markupAmount: finalMarkup,
+        installmentMonths: finalPlan.months > 0 ? finalPlan.months : undefined,
+        date: effectiveSaleDate,
+        note: note.trim() || undefined,
+        items: savedItems,
+        advanceAmount: finalAdvance,
+        monthlyInstallmentSnapshot: finalMonthly > 0 ? finalMonthly : undefined,
+        firstDueDate: nextFirstDue,
+        updatedAt: nowISO,
+        deletedAt: baseEntry.deletedAt ?? null,
+      };
+
+      let linkedAdvanceToUpsert: LedgerEntry | undefined;
+      let linkedAdvanceIdsToDelete: string[] | undefined;
+      let receiptCountDelta = 0;
+
+      if (linkedAdvanceEntry) {
+        if (finalAdvance > 0) {
+          linkedAdvanceToUpsert = {
+            ...linkedAdvanceEntry,
+            amount: finalAdvance,
+            date: effectiveSaleDate,
+            note: note.trim() || undefined,
+            updatedAt: nowISO,
+            deletedAt: null,
+          };
+        } else {
+          linkedAdvanceIdsToDelete = [linkedAdvanceEntry.id];
+        }
+      } else if (finalAdvance > 0 && !isImportedEdit) {
+        const advReceiptNo = formatReceiptNo(nextReceiptSeq, effectiveSaleDate, deviceId);
+        const advCreatedAt = new Date(
+          Math.max(nowMs, Date.parse(editingEntry.createdAt) || 0) + 500
+        ).toISOString();
+        linkedAdvanceToUpsert = {
+          id: generateId('le_adv'),
+          businessId: business.id,
+          customerId: customer.id,
+          type: 'got',
+          amount: finalAdvance,
+          date: effectiveSaleDate,
+          method: 'cash',
+          isAdvance: true,
+          linkedEntryId: editingEntry.id,
+          receiptNo: advReceiptNo,
+          note: note.trim() || undefined,
+          createdAt: advCreatedAt,
+          updatedAt: nowISO,
+          deletedAt: null,
+        };
+        receiptCountDelta = 1;
+      }
+
+      savingRef.current = true;
+      markEnterActionHandled();
+      setSaving(true);
+      try {
+        await onSaveEdit({
+          entry: updatedInstEntry,
+          linkedAdvanceToUpsert,
+          linkedAdvanceIdsToDelete,
+          receiptCountDelta,
+          walletAccountId: isImportedEdit
+            ? null
+            : walletLinkEnabled || initialWalletAccountId
+              ? selectedWalletAccountId
+              : null,
+        });
+        onClose();
+      } finally {
+        savingRef.current = false;
+        setSaving(false);
+      }
+      return;
+    }
 
     if (mode === 'cash') {
       const cashEntry: LedgerEntry = {
@@ -778,7 +1104,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
             </button>
             <h2 className="flex-1 min-w-0 text-sm sm:text-base font-bold leading-snug truncate">
               <bdi className="bidi-plain">
-                {tg.headerLiveTitle(formatDecimalNumber(amount), customer.name)}
+                {isEditMode
+                  ? tg.editHeaderTitle(formatDecimalNumber(amount), customer.name)
+                  : tg.headerLiveTitle(formatDecimalNumber(amount), customer.name)}
               </bdi>
             </h2>
           </div>
@@ -944,78 +1272,106 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
             )}
           </div>
 
-          {/* 3. Compact Sale Type Pill Toggle: Cash vs Udhaar vs Installments */}
-          <div className="rounded-xl bg-[#E9EFEC] p-1 grid grid-cols-3 gap-1">
-            <button
-              type="button"
-              onClick={() => selectSaleMode('cash')}
-              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
-                mode === 'cash'
-                  ? 'bg-[#15803D] text-white shadow-xs'
-                  : 'text-[#334155] hover:text-[#0F1F1A]'
-              }`}
-            >
-              <span className="truncate">{tg.modeCash}</span>
-              <kbd
-                dir="ltr"
-                aria-hidden="true"
-                className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+          {/* 3. Compact Sale Type Pill Toggle: Cash vs Udhaar vs Installments (locked in Edit mode) */}
+          <div className="space-y-1">
+            <div className="rounded-xl bg-[#E9EFEC] p-1 grid grid-cols-3 gap-1">
+              <button
+                type="button"
+                disabled={isEditMode && mode !== 'cash'}
+                aria-disabled={isEditMode}
+                onClick={() => selectSaleMode('cash')}
+                className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
                   mode === 'cash'
-                    ? 'bg-white/20 border-white/30 text-white'
-                    : 'bg-white border-[#CBD5E1] text-[#475569]'
+                    ? 'bg-[#15803D] text-white shadow-xs'
+                    : isEditMode
+                      ? 'text-[#94A3B8] opacity-60 cursor-not-allowed'
+                      : 'text-[#334155] hover:text-[#0F1F1A]'
                 }`}
               >
-                Alt+1
-              </kbd>
-            </button>
-            <button
-              type="button"
-              onClick={() => selectSaleMode('udhaar')}
-              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
-                mode === 'udhaar'
-                  ? 'bg-[#D97706] text-white shadow-xs'
-                  : 'text-[#334155] hover:text-[#0F1F1A]'
-              }`}
-            >
-              <span className="truncate">{tg.modeUdhaar}</span>
-              <kbd
-                dir="ltr"
-                aria-hidden="true"
-                className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+                {isEditMode && mode === 'cash' && <Lock className="w-3.5 h-3.5 shrink-0" />}
+                <span className="truncate">{tg.modeCash}</span>
+                {!isEditMode && (
+                  <kbd
+                    dir="ltr"
+                    aria-hidden="true"
+                    className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+                      mode === 'cash'
+                        ? 'bg-white/20 border-white/30 text-white'
+                        : 'bg-white border-[#CBD5E1] text-[#475569]'
+                    }`}
+                  >
+                    Alt+1
+                  </kbd>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={isEditMode && mode !== 'udhaar'}
+                aria-disabled={isEditMode}
+                onClick={() => selectSaleMode('udhaar')}
+                className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
                   mode === 'udhaar'
-                    ? 'bg-white/20 border-white/30 text-white'
-                    : 'bg-white border-[#CBD5E1] text-[#475569]'
+                    ? 'bg-[#D97706] text-white shadow-xs'
+                    : isEditMode
+                      ? 'text-[#94A3B8] opacity-60 cursor-not-allowed'
+                      : 'text-[#334155] hover:text-[#0F1F1A]'
                 }`}
               >
-                Alt+2
-              </kbd>
-            </button>
-            <button
-              type="button"
-              onClick={() => selectSaleMode('installments')}
-              className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
-                mode === 'installments'
-                  ? 'bg-[#B91C1C] text-white shadow-xs'
-                  : 'text-[#334155] hover:text-[#0F1F1A]'
-              }`}
-            >
-              <span className="truncate">{tg.modeInstallments}</span>
-              <kbd
-                dir="ltr"
-                aria-hidden="true"
-                className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+                {isEditMode && mode === 'udhaar' && <Lock className="w-3.5 h-3.5 shrink-0" />}
+                <span className="truncate">{tg.modeUdhaar}</span>
+                {!isEditMode && (
+                  <kbd
+                    dir="ltr"
+                    aria-hidden="true"
+                    className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+                      mode === 'udhaar'
+                        ? 'bg-white/20 border-white/30 text-white'
+                        : 'bg-white border-[#CBD5E1] text-[#475569]'
+                    }`}
+                  >
+                    Alt+2
+                  </kbd>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={isEditMode && mode !== 'installments'}
+                aria-disabled={isEditMode}
+                onClick={() => selectSaleMode('installments')}
+                className={`min-h-[38px] px-2 rounded-lg text-xs sm:text-sm font-bold transition truncate inline-flex items-center justify-center gap-1.5 ${
                   mode === 'installments'
-                    ? 'bg-white/20 border-white/30 text-white'
-                    : 'bg-white border-[#CBD5E1] text-[#475569]'
+                    ? 'bg-[#B91C1C] text-white shadow-xs'
+                    : isEditMode
+                      ? 'text-[#94A3B8] opacity-60 cursor-not-allowed'
+                      : 'text-[#334155] hover:text-[#0F1F1A]'
                 }`}
               >
-                Alt+3
-              </kbd>
-            </button>
+                {isEditMode && mode === 'installments' && <Lock className="w-3.5 h-3.5 shrink-0" />}
+                <span className="truncate">{tg.modeInstallments}</span>
+                {!isEditMode && (
+                  <kbd
+                    dir="ltr"
+                    aria-hidden="true"
+                    className={`hidden lg:inline-flex items-center px-1 py-0.5 rounded text-[9px] font-bold font-num border leading-none shrink-0 ${
+                      mode === 'installments'
+                        ? 'bg-white/20 border-white/30 text-white'
+                        : 'bg-white border-[#CBD5E1] text-[#475569]'
+                    }`}
+                  >
+                    Alt+3
+                  </kbd>
+                )}
+              </button>
+            </div>
+            {isEditMode && (
+              <p className="text-[11px] font-medium text-[#64748B] px-1">
+                {tg.saleTypeLockedHint}
+              </p>
+            )}
           </div>
 
           {/* Wallet account selector for Cash Sale */}
-          {walletLinkEnabled && mode === 'cash' && (
+          {walletLinkEnabled && !isImportedEdit && mode === 'cash' && (
             <WalletAccountSelectRow
               lang={lang}
               accounts={walletAccounts}
@@ -1228,7 +1584,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               </div>
 
               {/* Wallet account selector for Installment Advance (> 0) */}
-              {walletLinkEnabled && advance > 0 && (
+              {walletLinkEnabled && !isImportedEdit && advance > 0 && (
                 <WalletAccountSelectRow
                   lang={lang}
                   accounts={walletAccounts}
@@ -1359,11 +1715,13 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               >
                 {saving
                   ? t.saving
-                  : mode === 'cash'
-                    ? tg.saveCashBtn
-                    : mode === 'udhaar'
-                      ? tg.saveUdhaarBtn
-                      : tg.saveInstallmentBtn}
+                  : isEditMode
+                    ? tg.saveChangesBtn
+                    : mode === 'cash'
+                      ? tg.saveCashBtn
+                      : mode === 'udhaar'
+                        ? tg.saveUdhaarBtn
+                        : tg.saveInstallmentBtn}
               </button>
             </div>
           )}
@@ -1381,11 +1739,13 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               >
                 {saving
                   ? t.saving
-                  : mode === 'cash'
-                    ? tg.saveCashBtn
-                    : mode === 'udhaar'
-                      ? tg.saveUdhaarBtn
-                      : tg.saveInstallmentBtn}
+                  : isEditMode
+                    ? tg.saveChangesBtn
+                    : mode === 'cash'
+                      ? tg.saveCashBtn
+                      : mode === 'udhaar'
+                        ? tg.saveUdhaarBtn
+                        : tg.saveInstallmentBtn}
               </button>
             </div>
 

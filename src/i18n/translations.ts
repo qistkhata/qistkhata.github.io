@@ -453,6 +453,11 @@ export interface TranslationStrings {
     datePrefix: string;
     costNotEnteredBadge: string;
     importedBadge: string;
+    installmentsTag: string;
+    khataSettledLine: string;
+    totalGaveLabel: string;
+    totalGotLabel: string;
+    cashSalesNote: (amount: string) => string;
     noDueDateSet: string;
     overdueDetail: (days: number, missed: number) => string;
   };
@@ -498,6 +503,9 @@ export interface TranslationStrings {
     saveCashBtn: string;
     saveUdhaarBtn: string;
     saveInstallmentBtn: string;
+    editHeaderTitle: (amount: string, name: string) => string;
+    saveChangesBtn: string;
+    saleTypeLockedHint: string;
     errAmountRequired: string;
     errAdvanceTooHigh: string;
     errMonthlyRequired: string;
@@ -1772,6 +1780,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       datePrefix: 'تاریخ:',
       costNotEnteredBadge: 'لاگت درج نہیں',
       importedBadge: 'درآمد شدہ',
+      installmentsTag: 'اقساط',
+      khataSettledLine: 'کھاتہ برابر',
+      totalGaveLabel: 'کل دیا',
+      totalGotLabel: 'کل ملا',
+      cashSalesNote: (amount) => `نقد فروخت: ${amount}`,
       noDueDateSet: 'قسط کی تاریخ مقرر نہیں',
       overdueDetail: (days, missed) => `${days} دن زائد المیعاد · ${missed} قسط باقی`,
     },
@@ -1818,6 +1831,9 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       saveCashBtn: 'نقد فروخت محفوظ کریں',
       saveUdhaarBtn: 'ادھار محفوظ کریں',
       saveInstallmentBtn: 'اقساط پر محفوظ کریں',
+      editHeaderTitle: (amount, name) => `بل میں ترمیم · Rs. ${amount} · ${name}`,
+      saveChangesBtn: 'تبدیلیاں محفوظ کریں',
+      saleTypeLockedHint: 'ترمیم کے دوران فروخت کی قسم تبدیل نہیں کی جا سکتی',
       errAmountRequired: 'براہِ کرم صفر سے زیادہ رقم درج کریں۔',
       errAdvanceTooHigh: 'ایڈوانس رقم کل رقم سے زیادہ نہیں ہو سکتی۔',
       errMonthlyRequired: 'براہِ کرم ماہانہ قسط کی رقم درج کریں۔',
@@ -3295,6 +3311,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       datePrefix: 'Tarikh:',
       costNotEnteredBadge: 'Laagat darj nahi',
       importedBadge: 'Imported',
+      installmentsTag: 'Iqsat',
+      khataSettledLine: 'Khata barabar',
+      totalGaveLabel: 'Kul Diya',
+      totalGotLabel: 'Kul Mila',
+      cashSalesNote: (amount) => `Cash farokht: ${amount}`,
       noDueDateSet: 'Due date set nahi',
       overdueDetail: (days, missed) => `${days} din late · ${missed} qist baqi`,
     },
@@ -3341,6 +3362,9 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       saveCashBtn: 'Cash Farokht Save Karein',
       saveUdhaarBtn: 'Udhaar Save Karein',
       saveInstallmentBtn: 'Iqsat Par Save Karein',
+      editHeaderTitle: (amount, name) => `Bill Edit · Rs. ${amount} · ${name}`,
+      saveChangesBtn: 'Tabdeeli Save Karein',
+      saleTypeLockedHint: 'Edit karte waqt farokht ki qisam nahi badal sakti',
       errAmountRequired: 'Barah-e-karam zero se zyada raqam darj karein.',
       errAdvanceTooHigh: 'Advance raqam kul raqam se zyada nahi ho sakti.',
       errMonthlyRequired: 'Barah-e-karam mahana qist darj karein.',
@@ -4820,6 +4844,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       datePrefix: 'Date:',
       costNotEnteredBadge: 'Cost not entered',
       importedBadge: 'Imported',
+      installmentsTag: 'Installments',
+      khataSettledLine: 'Khata settled',
+      totalGaveLabel: 'Total Gave',
+      totalGotLabel: 'Total Got',
+      cashSalesNote: (amount) => `Cash sales: ${amount}`,
       noDueDateSet: 'No due date set',
       overdueDetail: (days, missed) =>
         `Overdue by ${days} ${days === 1 ? 'day' : 'days'} · ${missed} missed ${
@@ -4869,6 +4898,9 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       saveCashBtn: 'Save Cash Entry',
       saveUdhaarBtn: 'Save Udhaar',
       saveInstallmentBtn: 'Save Installment Sale',
+      editHeaderTitle: (amount, name) => `Edit Bill · Rs. ${amount} · ${name}`,
+      saveChangesBtn: 'Save Changes',
+      saleTypeLockedHint: 'Sale type cannot be changed when editing',
       errAmountRequired: 'Please enter an amount greater than 0.',
       errAdvanceTooHigh: 'Advance cannot exceed the total amount.',
       errMonthlyRequired: 'Please enter the monthly installment amount.',
@@ -6349,6 +6381,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       datePrefix: 'نېټه:',
       costNotEnteredBadge: 'بیه نه ده لیکل شوې',
       importedBadge: 'راوړل شوی',
+      installmentsTag: 'قسطونه',
+      khataSettledLine: 'کھاته خلاصه شوه',
+      totalGaveLabel: 'ټول ورکړل',
+      totalGotLabel: 'ټول ترلاسه شول',
+      cashSalesNote: (amount) => `نغد پلور: ${amount}`,
       noDueDateSet: 'نېټه نه ده ټاکل شوې',
       overdueDetail: (days, missed) =>
         `${days} ${days === 1 ? 'ورځ' : 'ورځې'} ناوخته · ${missed} ${
@@ -6398,6 +6435,9 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       saveCashBtn: 'نغد پلور خوندي کړئ',
       saveUdhaarBtn: 'پور خوندي کړئ',
       saveInstallmentBtn: 'د قسط پلور خوندي کړئ',
+      editHeaderTitle: (amount, name) => `د بل سمون · Rs. ${amount} · ${name}`,
+      saveChangesBtn: 'بدلونونه خوندي کړئ',
+      saleTypeLockedHint: 'د سمون پر مهال د پلور ډول نه شي بدلېدلای',
       errAmountRequired: 'مهرباني وکړئ له صفر زیاتې پیسې ولیکئ.',
       errAdvanceTooHigh: 'پیشګي له ټول مقدار څخه زیاته نه شي کېدای.',
       errMonthlyRequired: 'مهرباني وکړئ میاشتنۍ قسط ولیکئ.',

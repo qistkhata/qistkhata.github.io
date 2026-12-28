@@ -9,7 +9,6 @@ import {
   MessageSquare,
   Pencil,
   Phone,
-  Receipt,
   Share2,
   Trash2,
   Upload,
@@ -83,6 +82,11 @@ interface CustomerLedgerScreenProps {
   onOpenGot: () => void;
   onOpenBillPreview: (bill: BillSummaryParams) => void;
   onUpdateEntry: (entry: LedgerEntry) => Promise<void>;
+  onOpenEditSale?: (
+    customerId: string,
+    entry: ComputedLedgerEntry,
+    linkedAdvanceEntry: ComputedLedgerEntry | null
+  ) => void;
   onDeleteEntry: (entryIds: string[]) => Promise<void>;
   onDeleteCustomer: (customerId: string) => Promise<void>;
   onRefreshData?: () => Promise<void>;
@@ -101,6 +105,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   onOpenGot,
   onOpenBillPreview,
   onUpdateEntry,
+  onOpenEditSale,
   onDeleteEntry,
   onDeleteCustomer,
   onRefreshData,
@@ -424,6 +429,19 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   };
 
   const openEditEntry = (entry: ComputedLedgerEntry) => {
+    if (
+      (entry.type === 'gave_cash' || entry.type === 'gave_installment') &&
+      onOpenEditSale
+    ) {
+      const linkedAdv =
+        entry.type === 'gave_installment'
+          ? summary.entriesAsc.find(
+              (e) => e.linkedEntryId === entry.id && e.type === 'got'
+            ) ?? null
+          : null;
+      onOpenEditSale(customer.id, entry, linkedAdv);
+      return;
+    }
     editReplaceNextRef.current = true;
     const initAmt = String(normalizeDecimal(entry.amount));
     const initNote = entry.note || '';
@@ -889,144 +907,195 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         </button>
       </div>
 
-      {/* Ledger Entries List (Newest First) with Running Balance */}
+      {/* Ledger Entries List (Newest First): Totals + Sticky 3-Column Header + Compact Rows */}
       {summary.entriesDesc.length === 0 ? (
         <div className="no-print rounded-2xl bg-white border border-[#DDE5E1] p-8 mb-4 text-center">
           <p className="text-sm font-medium text-[#4A5D56]">{tl.noEntries}</p>
         </div>
       ) : (
-        <div className="no-print rounded-2xl bg-white border border-[#DDE5E1] divide-y divide-[#EBF0EE] overflow-hidden">
-          {summary.entriesDesc.map((entry) => {
-            const isGaveInst = entry.type === 'gave_installment';
-            const isCash = entry.type === 'gave_cash';
-            const isGot = entry.type === 'got';
-
-            const typeTitle = isCash
-              ? tl.entryGaveCash
-              : isGaveInst
-                ? entry.isUdhaar
-                  ? tl.entryGaveUdhaar
-                  : tl.entryGaveInstallment
-                : entry.isAdvance
-                  ? tl.entryAdvance
-                  : tl.entryGot;
-
-            const itemsSummary = formatItemsSummary(
-              entry.items,
-              t.itemsSheet.moreItemsSuffix
-            );
-            const hasNote = Boolean(entry.note && entry.note.trim());
-            const methodLabel =
-              isGot && entry.method ? t.paymentMethods[entry.method] : '';
-
-            return (
-              <div
-                key={entry.id}
-                className="px-3.5 sm:px-4 py-3.5 flex items-center justify-between gap-2.5 sm:gap-3 hover:bg-[#F7F9F8] transition"
+        <div className="no-print rounded-2xl bg-white border border-[#DDE5E1]">
+          {/* Top Totals Strip: Total Gave & Total Got */}
+          <div
+            data-testid="ledger-totals"
+            className="rounded-t-2xl bg-[#F7F9F8] border-b border-[#EBF0EE] px-3 sm:px-4 py-2.5 grid grid-cols-2 gap-3"
+          >
+            <div className="min-w-0 text-start">
+              <p className="text-[11px] font-bold text-[#4A5D56] truncate">
+                {tl.totalGaveLabel}
+              </p>
+              <p
+                data-testid="ledger-total-gave"
+                className="text-sm sm:text-base font-extrabold font-num text-[#DC2626] mt-0.5 truncate"
+                dir="ltr"
               >
-                <button
-                  type="button"
-                  onClick={() => setDetailsEntry(entry)}
-                  className="flex-1 min-w-0 text-start"
-                >
-                  {/* Line 1: Entry type shown ONCE (+ small grey Imported badge when imported) */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-sm font-bold text-[#0F1F1A] leading-snug">
-                      {typeTitle}
-                    </p>
-                    {isImportedLedgerEntry(entry) && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#CBD5E1] text-[10px] font-semibold text-[#475569] leading-none">
-                        {tl.importedBadge}
+                {formatExactPKR(summary.totalGaveInstallment)}
+              </p>
+              {summary.totalGaveCash > 0 && (
+                <p className="text-[10px] font-medium text-[#64748B] font-num">
+                  {tl.cashSalesNote(formatExactPKR(summary.totalGaveCash))}
+                </p>
+              )}
+            </div>
+            <div className="min-w-0 text-end">
+              <p className="text-[11px] font-bold text-[#4A5D56] truncate">
+                {tl.totalGotLabel}
+              </p>
+              <p
+                data-testid="ledger-total-got"
+                className="text-sm sm:text-base font-extrabold font-num text-[#0B6B4F] mt-0.5 truncate"
+                dir="ltr"
+              >
+                {formatExactPKR(summary.totalGot)}
+              </p>
+            </div>
+          </div>
+
+          {/* Sticky 3-Column Header (automatically mirrors in RTL for Urdu & Pashto) */}
+          <div
+            data-testid="ledger-sticky-header"
+            className="sticky top-[calc(55px+env(safe-area-inset-top,0px))] z-20 bg-[#EDF2F0] border-b border-[#CBD5E1] px-3 sm:px-4 py-2 grid grid-cols-[minmax(0,1fr)_88px_88px] sm:grid-cols-[minmax(0,1fr)_128px_128px] gap-2 items-center text-[11px] font-bold text-[#4A5D56]"
+          >
+            <span className="text-start truncate">
+              {tl.colDate} / {tl.colBalance}
+            </span>
+            <span className="text-end text-[#B91C1C] truncate">{tl.colGave}</span>
+            <span className="text-end text-[#0B6B4F] truncate">{tl.colGot}</span>
+          </div>
+
+          {/* Compact Entry Rows (newest first; never hiding old entries) */}
+          <div>
+            {summary.entriesDesc.map((entry, idx) => {
+              const isGaveInst = entry.type === 'gave_installment';
+              const isCash = entry.type === 'gave_cash';
+              const isGot = entry.type === 'got';
+              const isLast = idx === summary.entriesDesc.length - 1;
+
+              const isImported = isImportedLedgerEntry(entry);
+              const isInstallments = isGaveInst && !entry.isUdhaar;
+              const isCostMissing =
+                (isGaveInst || isCash) &&
+                !(typeof entry.costPrice === 'number' && entry.costPrice > 0);
+              const hasTags = isImported || isInstallments || isCostMissing;
+
+              const itemsSummary = formatItemsSummary(
+                entry.items,
+                t.itemsSheet.moreItemsSuffix
+              );
+              const hasNote = Boolean(entry.note && entry.note.trim());
+              const settledHere =
+                Math.abs(entry.balanceBefore) > 0.001 &&
+                Math.abs(entry.runningBalance) < 0.001;
+
+              return (
+                <React.Fragment key={entry.id}>
+                  {settledHere && (
+                    <div
+                      data-testid="khata-settled-line"
+                      className="flex items-center gap-2 px-3 sm:px-4 py-1.5 bg-[#ECFDF5] border-b border-[#A7F3D0] text-[11px] font-bold text-[#065F46]"
+                    >
+                      <span className="h-px flex-1 bg-[#6EE7B7]" aria-hidden="true" />
+                      <span className="whitespace-nowrap">
+                        {tl.khataSettledLine} · {formatDate(entry.date, lang)}
                       </span>
-                    )}
-                  </div>
-
-                  {/* Items summary (first item + "+2 more") */}
-                  {itemsSummary && (
-                    <p
-                      dir="auto"
-                      className="bidi-plain text-xs font-semibold text-[#0B6B4F] mt-0.5 leading-snug break-words"
-                    >
-                      {itemsSummary}
-                    </p>
+                      <span className="h-px flex-1 bg-[#6EE7B7]" aria-hidden="true" />
+                    </div>
                   )}
 
-                  {/* Line 2: Item note and/or payment method (never repeating entry type) */}
-                  {(hasNote || methodLabel) && (
-                    <p className="bidi-clamp-2 text-xs text-[#334155] mt-0.5 leading-snug">
-                      {hasNote && <bdi className="bidi-plain">{entry.note}</bdi>}
-                      {hasNote && methodLabel && <span aria-hidden="true"> · </span>}
-                      {methodLabel && <span>{methodLabel}</span>}
-                    </p>
-                  )}
-
-                  {/* Line 3: Date + optional cost warning */}
-                  <p className="text-xs text-[#4A5D56] mt-0.5 flex flex-wrap items-center gap-x-1">
-                    <span>{formatDate(entry.date, lang)}</span>
-                    {(isGaveInst || isCash) &&
-                      !(typeof entry.costPrice === 'number' && entry.costPrice > 0) && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#B45309]">
-                            {tl.costNotEnteredBadge}
-                          </span>
-                        </>
+                  <button
+                    type="button"
+                    data-testid="ledger-row"
+                    data-entry-id={entry.id}
+                    onClick={() => setDetailsEntry(entry)}
+                    className={`w-full px-3 sm:px-4 py-2.5 grid grid-cols-[minmax(0,1fr)_88px_88px] sm:grid-cols-[minmax(0,1fr)_128px_128px] gap-2 items-center text-start hover:bg-[#F7F9F8] active:bg-[#EFF5F2] transition ${
+                      isLast ? 'rounded-b-2xl' : 'border-b border-[#EBF0EE]'
+                    }`}
+                  >
+                    {/* Col 1: Date + Running Balance (+ optional note/items + relevant tags only) */}
+                    <div className="min-w-0 text-start space-y-0.5">
+                      <p className="text-xs font-bold text-[#0F1F1A] leading-snug">
+                        {formatDate(entry.date, lang)}
+                      </p>
+                      <p className="text-[11px] font-semibold text-[#4A5D56] leading-snug">
+                        {tl.runningBalanceLabel}:{' '}
+                        <span
+                          data-testid="ledger-row-balance"
+                          className="font-num text-[#0F1F1A]"
+                          dir="ltr"
+                        >
+                          {formatPKR(Math.max(0, entry.runningBalance))}
+                        </span>
+                      </p>
+                      {(itemsSummary || hasNote) && (
+                        <p
+                          dir="auto"
+                          className="bidi-plain text-[11px] text-[#64748B] truncate leading-snug"
+                        >
+                          {itemsSummary || entry.note}
+                        </p>
                       )}
-                  </p>
-                  <p className="text-[11px] font-semibold text-[#64748B] mt-0.5">
-                    {tl.runningBalanceLabel}:{' '}
-                    <span className="font-num text-[#0F1F1A]" dir="ltr">
-                      {formatPKR(Math.max(0, entry.runningBalance))}
-                    </span>
-                  </p>
-                </button>
+                      {hasTags && (
+                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                          {isImported && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#F1F5F9] border border-[#CBD5E1] text-[10px] font-semibold text-[#475569] leading-none">
+                              {tl.importedBadge}
+                            </span>
+                          )}
+                          {isInstallments && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[10px] font-semibold text-[#1D4ED8] leading-none">
+                              {tl.installmentsTag}
+                            </span>
+                          )}
+                          {isCostMissing && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#FFFBEB] border border-[#FDE68A] text-[10px] font-semibold text-[#B45309] leading-none">
+                              {tl.costNotEnteredBadge}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleEntryClick(entry)}
-                    className="text-end px-1.5 py-1 rounded-lg hover:bg-[#EFF5F2]"
-                  >
-                    <p
-                      className={`text-base font-bold font-num ${
-                        isGaveInst
-                          ? 'text-[#DC2626]'
-                          : isGot
-                            ? 'text-[#0B6B4F]'
-                            : 'text-[#475569]'
-                      }`}
-                      dir="ltr"
-                    >
-                      {isGaveInst ? '+' : isGot ? '-' : ''}
-                      {formatExactPKR(entry.amount)}
-                    </p>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[#0B6B4F] font-semibold">
-                      <Receipt className="w-3 h-3" />
-                      <span>{tl.receiptAction}</span>
-                    </span>
-                  </button>
+                    {/* Col 2: I Gave (red for installment/udhaar, muted for cash sale) */}
+                    <div className="text-end self-center min-w-0">
+                      {isGaveInst || isCash ? (
+                        <span
+                          data-testid="ledger-row-gave"
+                          className={`text-xs sm:text-sm font-num whitespace-nowrap ${
+                            isGaveInst
+                              ? 'font-bold text-[#DC2626]'
+                              : 'font-semibold text-[#475569]'
+                          }`}
+                          dir="ltr"
+                        >
+                          {formatExactPKR(entry.amount)}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-[#CBD5E1]" aria-hidden="true">
+                          —
+                        </span>
+                      )}
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() => openEditEntry(entry)}
-                    aria-label={t.edit}
-                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#0B6B4F] hover:bg-[#ECFDF5]"
-                  >
-                    <Pencil className="w-4 h-4" />
+                    {/* Col 3: I Got (green) */}
+                    <div className="text-end self-center min-w-0">
+                      {isGot ? (
+                        <span
+                          data-testid="ledger-row-got"
+                          className="text-xs sm:text-sm font-bold font-num text-[#0B6B4F] whitespace-nowrap"
+                          dir="ltr"
+                        >
+                          {formatExactPKR(entry.amount)}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-[#CBD5E1]" aria-hidden="true">
+                          —
+                        </span>
+                      )}
+                    </div>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setEntryToDelete(entry)}
-                    aria-label={t.delete}
-                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#94A3B8] hover:text-[#B91C1C] hover:bg-[#FEF2F2]"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                </React.Fragment>
+              );
+            })}
+          </div>
         </div>
       )}
 

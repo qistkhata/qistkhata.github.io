@@ -62,6 +62,7 @@ import {
   saveWalletCategory,
   saveWalletEntry,
   updateLedgerEntry,
+  updateSaleLedgerEntryTransaction,
   updateSupplierEntry,
   updateSyncMetaAfterUpload,
 } from './db/indexedDb';
@@ -356,6 +357,12 @@ export default function App() {
 
   // DigiKhata I GAVE / I GOT bottom sheets
   const [gaveTargetCustomerId, setGaveTargetCustomerId] = useState<string | null>(null);
+  const [editingSaleContext, setEditingSaleContext] = useState<{
+    customerId: string;
+    entry: LedgerEntry & { balanceBefore?: number };
+    linkedAdvanceEntry: LedgerEntry | null;
+    initialWalletAccountId: string | null;
+  } | null>(null);
   const [gotTargetCustomerId, setGotTargetCustomerId] = useState<string | null>(null);
 
   // Simple cash shop "New Bill" sheet + inline create-customer return ID
@@ -1261,6 +1268,67 @@ export default function App() {
     showToast(t.toasts.entryUpdated);
   };
 
+  const handleOpenEditSale = (
+    customerId: string,
+    entry: LedgerEntry & { balanceBefore?: number },
+    linkedAdvanceEntry: LedgerEntry | null
+  ) => {
+    const linkedSourceId =
+      entry.type === 'gave_cash'
+        ? entry.id
+        : linkedAdvanceEntry?.id || null;
+    const existingWalletEntry = linkedSourceId
+      ? activeSnapshot.walletEntries.find(
+          (we) =>
+            !we.deletedAt &&
+            we.linkedType === 'ledgerEntry' &&
+            we.linkedId === linkedSourceId
+        ) || null
+      : null;
+    const isImported =
+      entry.source === 'digikhata_import' || entry.id.startsWith('le_dk_');
+    const initialWalletAccountId = isImported
+      ? null
+      : existingWalletEntry
+        ? existingWalletEntry.accountId
+        : walletLinkEnabled
+          ? defaultBusinessWalletAccountId || null
+          : null;
+    setEditingSaleContext({
+      customerId,
+      entry,
+      linkedAdvanceEntry,
+      initialWalletAccountId,
+    });
+  };
+
+  const handleSaveEditedSale = async (params: {
+    entry: LedgerEntry;
+    linkedAdvanceToUpsert?: LedgerEntry;
+    linkedAdvanceIdsToDelete?: string[];
+    receiptCountDelta: number;
+    walletAccountId?: string | null;
+  }) => {
+    const customerName =
+      activeSnapshot.customers.find((c) => c.id === params.entry.customerId)?.name || '';
+    await updateSaleLedgerEntryTransaction({
+      entry: params.entry,
+      linkedAdvanceToUpsert: params.linkedAdvanceToUpsert,
+      linkedAdvanceIdsToDelete: params.linkedAdvanceIdsToDelete,
+      receiptCountDelta: params.receiptCountDelta,
+      walletSync: {
+        linkEnabled: walletLinkEnabled && params.walletAccountId !== null,
+        accountId: params.walletAccountId,
+        defaultAccountId: defaultBusinessWalletAccountId,
+        customerName,
+      },
+    });
+    await reconcileCustomerPlanAfterMutation(params.entry.customerId);
+    await reloadData();
+    setEditingSaleContext(null);
+    showToast(t.toasts.entryUpdated);
+  };
+
   const handleDeleteEntry = async (entryIds: string[]) => {
     const firstEntry = activeSnapshot.ledgerEntries.find((e) => entryIds.includes(e.id));
     await deleteLedgerEntry(entryIds);
@@ -1756,6 +1824,7 @@ export default function App() {
     hasOpenDialog ||
     Boolean(billPreview) ||
     Boolean(gaveTargetCustomerId) ||
+    Boolean(editingSaleContext) ||
     Boolean(gotTargetCustomerId) ||
     supplierEntrySheet.open ||
     simpleCashBillOpen ||
@@ -1942,6 +2011,13 @@ export default function App() {
     : null;
   const gaveTargetSummary = gaveTargetCustomer
     ? computeCustomerLedger(gaveTargetCustomer, businessEntries)
+    : null;
+
+  const editingSaleCustomer = editingSaleContext
+    ? businessCustomers.find((c) => c.id === editingSaleContext.customerId) || null
+    : null;
+  const editingSaleSummary = editingSaleCustomer
+    ? computeCustomerLedger(editingSaleCustomer, businessEntries)
     : null;
 
   const gotTargetCustomer = gotTargetCustomerId
@@ -2170,6 +2246,7 @@ export default function App() {
             !hasOpenDialog &&
             !billPreview &&
             !gaveTargetCustomerId &&
+            !editingSaleContext &&
             !gotTargetCustomerId &&
             !supplierEntrySheet.open &&
             !simpleCashBillOpen &&
@@ -2249,6 +2326,7 @@ export default function App() {
                 setBillPreview({ bill, isFreshSave: false })
               }
               onUpdateEntry={handleUpdateEntry}
+              onOpenEditSale={handleOpenEditSale}
               onDeleteEntry={handleDeleteEntry}
               onDeleteCustomer={handleDeleteCustomer}
               onRefreshData={async () => {
@@ -2580,6 +2658,29 @@ export default function App() {
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           onSaveEntries={handleSaveLedgerEntries}
           onClose={() => setGaveTargetCustomerId(null)}
+        />
+      )}
+
+      {/* Full Bill Edit Sheet (reuses IGaveSheet with locked sale type & pre-filled items/details) */}
+      {activeBusiness && editingSaleContext && editingSaleCustomer && editingSaleSummary && (
+        <IGaveSheet
+          open={Boolean(editingSaleContext)}
+          lang={lang}
+          business={activeBusiness}
+          customer={editingSaleCustomer}
+          currentBalance={editingSaleContext.entry.balanceBefore ?? 0}
+          existingSalesCount={editingSaleSummary.salesCount}
+          nextReceiptSeq={snapshot.settings.nextReceiptSeq}
+          deviceId={snapshot.settings.deviceId}
+          walletLinkEnabled={walletLinkEnabled}
+          walletAccounts={activeSnapshot.walletAccounts}
+          defaultWalletAccountId={defaultBusinessWalletAccountId}
+          editingEntry={editingSaleContext.entry}
+          linkedAdvanceEntry={editingSaleContext.linkedAdvanceEntry}
+          initialWalletAccountId={editingSaleContext.initialWalletAccountId}
+          onSaveEntries={handleSaveLedgerEntries}
+          onSaveEdit={handleSaveEditedSale}
+          onClose={() => setEditingSaleContext(null)}
         />
       )}
 

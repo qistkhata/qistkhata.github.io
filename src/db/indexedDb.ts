@@ -1552,6 +1552,148 @@ export async function updateLedgerEntry(
   return nextSettings;
 }
 
+export async function updateSaleLedgerEntryTransaction(params: {
+  entry: LedgerEntry;
+  linkedAdvanceToUpsert?: LedgerEntry;
+  linkedAdvanceIdsToDelete?: string[];
+  receiptCountDelta?: number;
+  walletSync?: {
+    linkEnabled: boolean;
+    accountId?: string | null;
+    defaultAccountId?: string;
+    customerName: string;
+  };
+}): Promise<AppSettings> {
+  const db = await openDatabase();
+  const nowISO = new Date().toISOString();
+  const tx = db.transaction(
+    ['ledgerEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'],
+    'readwrite'
+  );
+  const entryStore = tx.objectStore('ledgerEntries');
+
+  const isImported = (e: LedgerEntry) =>
+    e.source === 'digikhata_import' || e.id.startsWith('le_dk_');
+
+  const savedEntry: LedgerEntry = {
+    ...params.entry,
+    updatedAt: nowISO,
+    deletedAt: params.entry.deletedAt === undefined ? null : params.entry.deletedAt,
+  };
+  entryStore.put(savedEntry);
+
+  const syncCashWalletForEntry = async (target: LedgerEntry) => {
+    const isCashReceiving =
+      !target.deletedAt &&
+      (target.type === 'got' || target.type === 'gave_cash') &&
+      target.amount > 0;
+    const allLinked = await findLinkedWalletEntriesInTx(tx, 'ledgerEntry', target.id);
+    const existingActiveLinked = allLinked.filter((we) => !we.deletedAt);
+    const explicitAccountId =
+      params.walletSync &&
+      params.walletSync.accountId !== undefined &&
+      params.walletSync.accountId !== null
+        ? params.walletSync.accountId
+        : undefined;
+
+    if (existingActiveLinked.length > 0) {
+      if (isCashReceiving) {
+        const chosenAccountId = explicitAccountId || existingActiveLinked[0].accountId || params.walletSync?.defaultAccountId;
+        const fallbackAccId = await ensureWalletInfraInTx(tx, chosenAccountId);
+        await upsertLinkedWalletEntryInTx(tx, {
+          linkedType: 'ledgerEntry',
+          linkedId: target.id,
+          businessId: target.businessId,
+          kind: 'in',
+          categoryId: WALLET_SYS_CAT_BIZ_COLLECTION,
+          amount: target.amount,
+          date: target.date,
+          note: buildLinkedWalletNote(params.walletSync?.customerName || '', target.note),
+          accountId: fallbackAccId,
+          createdAt: target.createdAt,
+          updatedAt: nowISO,
+          preserveExistingAccount: !explicitAccountId,
+        });
+      } else {
+        await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', target.id, nowISO);
+      }
+    } else if (
+      isCashReceiving &&
+      params.walletSync?.linkEnabled &&
+      params.walletSync.accountId !== null &&
+      !isImported(target)
+    ) {
+      const targetAccountId = await ensureWalletInfraInTx(
+        tx,
+        explicitAccountId || params.walletSync.defaultAccountId
+      );
+      await upsertLinkedWalletEntryInTx(tx, {
+        linkedType: 'ledgerEntry',
+        linkedId: target.id,
+        businessId: target.businessId,
+        kind: 'in',
+        categoryId: WALLET_SYS_CAT_BIZ_COLLECTION,
+        amount: target.amount,
+        date: target.date,
+        note: buildLinkedWalletNote(params.walletSync.customerName, target.note),
+        accountId: targetAccountId,
+        createdAt: target.createdAt,
+        updatedAt: nowISO,
+      });
+    }
+  };
+
+  await syncCashWalletForEntry(savedEntry);
+
+  if (params.linkedAdvanceToUpsert) {
+    const savedAdv: LedgerEntry = {
+      ...params.linkedAdvanceToUpsert,
+      updatedAt: nowISO,
+      deletedAt:
+        params.linkedAdvanceToUpsert.deletedAt === undefined
+          ? null
+          : params.linkedAdvanceToUpsert.deletedAt,
+    };
+    entryStore.put(savedAdv);
+    await syncCashWalletForEntry(savedAdv);
+  }
+
+  if (params.linkedAdvanceIdsToDelete && params.linkedAdvanceIdsToDelete.length > 0) {
+    for (const delId of params.linkedAdvanceIdsToDelete) {
+      const existingAdv = await reqToPromise<LedgerEntry | undefined>(entryStore.get(delId));
+      if (existingAdv && !existingAdv.deletedAt) {
+        entryStore.put({ ...existingAdv, updatedAt: nowISO, deletedAt: nowISO });
+      }
+      await deleteLinkedWalletEntriesInTx(tx, 'ledgerEntry', delId, nowISO);
+    }
+  }
+
+  const metaStore = tx.objectStore('meta');
+  const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
+    metaStore.get('settings')
+  );
+  const cur = { ...DEFAULT_SETTINGS, ...(existing?.value || {}) };
+  const delta = Math.max(0, Math.round(params.receiptCountDelta || 0));
+  const localDeviceId = await ensureLocalDeviceIdInTx(metaStore, cur.deviceId);
+  const seqMap = sanitizeDeviceReceiptSeqs(cur.deviceReceiptSeqs);
+  const baseSeq = Math.max(1, seqMap[localDeviceId] ?? cur.nextReceiptSeq ?? 1);
+  const nextSeq = baseSeq + delta;
+  seqMap[localDeviceId] = nextSeq;
+  const nextSettings: AppSettings = {
+    ...cur,
+    entriesSinceLastBackup: cur.entriesSinceLastBackup + 1,
+    deviceId: localDeviceId,
+    deviceReceiptSeqs: seqMap,
+    nextReceiptSeq: nextSeq,
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
+  };
+  metaStore.put({ key: 'settings', value: nextSettings });
+
+  await txDone(tx);
+  return nextSettings;
+}
+
 export async function saveSupplier(
   supplier: Supplier,
   incrementBackupCounter: boolean
