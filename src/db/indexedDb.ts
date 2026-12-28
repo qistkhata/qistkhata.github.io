@@ -2882,12 +2882,24 @@ export const DIGIKHATA_PDF_UNDO_META_KEY = 'digikhata_pdf_last_import_undo';
 const RECONCILED_OPENING_DEBIT_NOTE = 'DigiKhata reconciled opening debit';
 const RECONCILED_OPENING_CREDIT_NOTE = 'DigiKhata reconciled opening credit';
 
+export type DigiKhataPdfImportMode =
+  | 'new_customer'
+  | 'empty_customer'
+  | 'replace_opening';
+
+export type DigiKhataPdfCustomerEligibility =
+  | 'empty'
+  | 'opening_only'
+  | 'blocked';
+
 export interface DigiKhataPdfImportUndoRecord {
   importedAt: string;
   businessId: string;
   customerId: string;
   customerName: string;
   fileName: string;
+  mode?: DigiKhataPdfImportMode;
+  createdCustomer?: boolean;
   replacedOpeningEntryIds: string[];
   addedRowEntryIds: string[];
   rowsCount: number;
@@ -2897,11 +2909,13 @@ export interface DigiKhataPdfImportUndoRecord {
   totalDebit: number;
   totalCredit: number;
   finalBalance: number;
+  batchItems?: DigiKhataPdfImportUndoRecord[];
 }
 
 export type DigiKhataPdfEligibilityErrorCode =
   | 'customer_not_found'
   | 'business_mismatch'
+  | 'invalid_customer_name'
   | 'already_imported'
   | 'no_opening_entries'
   | 'has_other_entries'
@@ -2909,10 +2923,14 @@ export type DigiKhataPdfEligibilityErrorCode =
 
 export interface SaveDigiKhataPdfImportParams {
   businessId?: string;
-  customerId: string;
+  customerId?: string;
+  createNewCustomer?: boolean;
+  newCustomerName?: string;
+  newCustomerPhone?: string;
   fileName: string;
   rows: ParsedPdfRow[];
   finalSignedBalance: number;
+  skipUndoMeta?: boolean;
 }
 
 export type SaveDigiKhataPdfImportResult =
@@ -2934,6 +2952,9 @@ export type UndoDigiKhataPdfImportResult =
       customerName: string;
       restoredOpeningCount: number;
       softDeletedRowsCount: number;
+      removedCustomer: boolean;
+      removedCustomersCount: number;
+      batchCount: number;
     }
   | {
       ok: false;
@@ -2946,6 +2967,24 @@ export function isReconciledOpeningEntry(entry: LedgerEntry): boolean {
     note === RECONCILED_OPENING_DEBIT_NOTE ||
     note === RECONCILED_OPENING_CREDIT_NOTE
   );
+}
+
+/**
+ * Classifies an existing customer for DigiKhata PDF import:
+ * - 'empty': zero non-deleted ledger entries (allowed — adds PDF rows directly)
+ * - 'opening_only': only non-deleted le_dk_* reconciled opening entries (allowed — replaces them if balance matches)
+ * - 'blocked': any other non-deleted entries (refused to prevent double counting)
+ */
+export function classifyCustomerForPdfImport(
+  customerId: string,
+  entries: LedgerEntry[]
+): DigiKhataPdfCustomerEligibility {
+  const liveEntries = entries.filter(
+    (e) => e.customerId === customerId && !e.deletedAt
+  );
+  if (liveEntries.length === 0) return 'empty';
+  if (liveEntries.every(isReconciledOpeningEntry)) return 'opening_only';
+  return 'blocked';
 }
 
 export function buildDigiKhataPdfRowEntryId(
@@ -3016,91 +3055,203 @@ export async function getDigiKhataPdfImportUndo(): Promise<DigiKhataPdfImportUnd
 }
 
 /**
- * Replaces a customer's reconciled DigiKhata opening entries (le_dk_*) with full
- * transaction rows parsed from a DigiKhata statement PDF in ONE single IndexedDB transaction.
+ * Returns the set of live (non-deleted) DigiKhata PDF row entry IDs (le_dkr_*)
+ * so bulk preview can immediately detect already-imported statements.
+ */
+export async function getLiveDigiKhataPdfEntryIds(): Promise<Set<string>> {
+  const db = await openDatabase();
+  const tx = db.transaction(['ledgerEntries'], 'readonly');
+  const all = await reqToPromise<LedgerEntry[]>(tx.objectStore('ledgerEntries').getAll());
+  await txDone(tx);
+  const ids = new Set<string>();
+  for (const e of all) {
+    if (!e.deletedAt && e.id.startsWith('le_dkr_')) {
+      ids.add(e.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Persists a single undo record covering an entire bulk DigiKhata PDF import batch.
+ */
+export async function saveDigiKhataPdfBatchUndo(
+  items: DigiKhataPdfImportUndoRecord[]
+): Promise<DigiKhataPdfImportUndoRecord | null> {
+  if (items.length === 0) return null;
+  const record: DigiKhataPdfImportUndoRecord =
+    items.length === 1
+      ? items[0]
+      : {
+          importedAt: new Date().toISOString(),
+          businessId: items[0].businessId,
+          customerId: items[0].customerId,
+          customerName: `${items.length} customers`,
+          fileName: `${items.length} PDFs`,
+          replacedOpeningEntryIds: items.flatMap((i) => i.replacedOpeningEntryIds),
+          addedRowEntryIds: items.flatMap((i) => i.addedRowEntryIds),
+          rowsCount: items.reduce((s, i) => s + i.rowsCount, 0),
+          rowsAdded: items.reduce((s, i) => s + i.rowsAdded, 0),
+          rowsRevived: items.reduce((s, i) => s + i.rowsRevived, 0),
+          openingCount: items.reduce((s, i) => s + i.openingCount, 0),
+          totalDebit: items.reduce((s, i) => s + i.totalDebit, 0),
+          totalCredit: items.reduce((s, i) => s + i.totalCredit, 0),
+          finalBalance: items.reduce((s, i) => s + i.finalBalance, 0),
+          batchItems: items,
+        };
+  const db = await openDatabase();
+  const tx = db.transaction(['meta'], 'readwrite');
+  tx.objectStore('meta').put({ key: DIGIKHATA_PDF_UNDO_META_KEY, value: record });
+  await txDone(tx);
+  return record;
+}
+
+/**
+ * Saves transaction rows parsed from a DigiKhata statement PDF in ONE single IndexedDB transaction.
+ * Supports:
+ * 1) Creating a new customer from the PDF
+ * 2) Adding rows to an existing customer with zero non-deleted ledger entries
+ * 3) Replacing a customer's reconciled DigiKhata opening entries (le_dk_*) when PDF final balance matches app balance
+ * Refuses any other existing customer to prevent double-counting entries.
  */
 export async function saveDigiKhataPdfImport(
   params: SaveDigiKhataPdfImportParams
 ): Promise<SaveDigiKhataPdfImportResult> {
-  const { businessId, customerId, fileName, rows, finalSignedBalance } = params;
+  const {
+    businessId,
+    customerId,
+    createNewCustomer = false,
+    newCustomerName,
+    newCustomerPhone,
+    fileName,
+    rows,
+    finalSignedBalance,
+    skipUndoMeta = false,
+  } = params;
   const db = await openDatabase();
   const tx = db.transaction(['customers', 'ledgerEntries', 'meta'], 'readwrite');
   const custStore = tx.objectStore('customers');
   const ledgerStore = tx.objectStore('ledgerEntries');
   const metaStore = tx.objectStore('meta');
 
-  const [customer, allEntries] = await Promise.all([
-    reqToPromise<Customer | undefined>(custStore.get(customerId)),
-    reqToPromise<LedgerEntry[]>(ledgerStore.getAll()),
-  ]);
-
-  if (!customer || customer.deletedAt) {
-    await txDone(tx);
-    return { ok: false, code: 'customer_not_found' };
-  }
-
-  if (businessId && customer.businessId !== businessId) {
-    await txDone(tx);
-    return { ok: false, code: 'business_mismatch' };
-  }
-
-  const entryById = new Map<string, LedgerEntry>();
-  for (const e of allEntries) entryById.set(e.id, e);
-
-  const rowDefs = rows.map((row) => {
-    const { type, amount } = getRowTypeAndAmount(row);
-    const id = buildDigiKhataPdfRowEntryId(customerId, row.rowNumber, row.date, amount);
-    return { row, type, amount, id };
-  });
-
-  // Check if all rows from this PDF are already live for this customer
-  if (
-    rowDefs.length > 0 &&
-    rowDefs.every((d) => {
-      const existing = entryById.get(d.id);
-      return Boolean(existing && !existing.deletedAt && existing.customerId === customerId);
-    })
-  ) {
-    await txDone(tx);
-    return { ok: false, code: 'already_imported' };
-  }
-
-  const liveEntries = allEntries.filter(
-    (e) => e.customerId === customerId && !e.deletedAt
-  );
-  const openingEntries = liveEntries.filter(isReconciledOpeningEntry);
-  const otherLiveEntries = liveEntries.filter((e) => !isReconciledOpeningEntry(e));
-
-  if (openingEntries.length === 0) {
-    await txDone(tx);
-    return { ok: false, code: 'no_opening_entries' };
-  }
-
-  if (otherLiveEntries.length > 0) {
-    await txDone(tx);
-    return {
-      ok: false,
-      code: 'has_other_entries',
-      otherEntriesCount: otherLiveEntries.length,
-    };
-  }
-
   const todayISO = getLocalTodayISO();
-  const liveBalance = computeCustomerLedger(customer, liveEntries, todayISO).balance;
-  if (liveBalance !== finalSignedBalance) {
-    await txDone(tx);
-    return {
-      ok: false,
-      code: 'balance_mismatch',
-      liveBalance,
-      pdfBalance: finalSignedBalance,
-    };
-  }
-
   const baseMs = Date.now();
   const nowISO = new Date(baseMs).toISOString();
 
-  // Soft-delete old reconciled opening entries
+  let targetCustomer: Customer;
+  let importMode: DigiKhataPdfImportMode;
+  let openingEntries: LedgerEntry[] = [];
+  let entryById = new Map<string, LedgerEntry>();
+
+  if (createNewCustomer) {
+    if (!businessId) {
+      await txDone(tx);
+      return { ok: false, code: 'business_mismatch' };
+    }
+    const trimmedName = (newCustomerName || '').trim();
+    if (!trimmedName) {
+      await txDone(tx);
+      return { ok: false, code: 'invalid_customer_name' };
+    }
+    targetCustomer = {
+      id: generateId('cust'),
+      businessId,
+      name: trimmedName,
+      phone: (newCustomerPhone || '').trim(),
+      address: '',
+      cnic: '',
+      guarantorName: '',
+      guarantorPhone: '',
+      createdAt: nowISO,
+      updatedAt: nowISO,
+      deletedAt: null,
+    };
+    custStore.put(targetCustomer);
+    importMode = 'new_customer';
+  } else {
+    if (!customerId) {
+      await txDone(tx);
+      return { ok: false, code: 'customer_not_found' };
+    }
+
+    const [customer, allEntries] = await Promise.all([
+      reqToPromise<Customer | undefined>(custStore.get(customerId)),
+      reqToPromise<LedgerEntry[]>(ledgerStore.getAll()),
+    ]);
+
+    if (!customer || customer.deletedAt) {
+      await txDone(tx);
+      return { ok: false, code: 'customer_not_found' };
+    }
+
+    if (businessId && customer.businessId !== businessId) {
+      await txDone(tx);
+      return { ok: false, code: 'business_mismatch' };
+    }
+
+    targetCustomer = customer;
+    for (const e of allEntries) entryById.set(e.id, e);
+
+    const checkRowDefs = rows.map((row) => {
+      const { type, amount } = getRowTypeAndAmount(row);
+      const id = buildDigiKhataPdfRowEntryId(customerId, row.rowNumber, row.date, amount);
+      return { row, type, amount, id };
+    });
+
+    // Check if all rows from this PDF are already live for this customer
+    if (
+      checkRowDefs.length > 0 &&
+      checkRowDefs.every((d) => {
+        const existing = entryById.get(d.id);
+        return Boolean(existing && !existing.deletedAt && existing.customerId === customerId);
+      })
+    ) {
+      await txDone(tx);
+      return { ok: false, code: 'already_imported' };
+    }
+
+    const liveEntries = allEntries.filter(
+      (e) => e.customerId === customerId && !e.deletedAt
+    );
+    openingEntries = liveEntries.filter(isReconciledOpeningEntry);
+    const otherLiveEntries = liveEntries.filter((e) => !isReconciledOpeningEntry(e));
+
+    // Case 4: refuse any customer with non-opening live entries
+    if (otherLiveEntries.length > 0) {
+      await txDone(tx);
+      return {
+        ok: false,
+        code: 'has_other_entries',
+        otherEntriesCount: otherLiveEntries.length,
+      };
+    }
+
+    if (liveEntries.length === 0) {
+      // Case 2: empty customer — do NOT require balance equality with app
+      importMode = 'empty_customer';
+    } else {
+      // Case 3: reconciled opening entries only — balance MUST match PDF final balance
+      importMode = 'replace_opening';
+      const liveBalance = computeCustomerLedger(customer, liveEntries, todayISO).balance;
+      if (liveBalance !== finalSignedBalance) {
+        await txDone(tx);
+        return {
+          ok: false,
+          code: 'balance_mismatch',
+          liveBalance,
+          pdfBalance: finalSignedBalance,
+        };
+      }
+    }
+  }
+
+  const rowDefs = rows.map((row) => {
+    const { type, amount } = getRowTypeAndAmount(row);
+    const id = buildDigiKhataPdfRowEntryId(targetCustomer.id, row.rowNumber, row.date, amount);
+    return { row, type, amount, id };
+  });
+
+  // Soft-delete old reconciled opening entries (Case 3 only)
   const replacedOpeningEntryIds: string[] = [];
   for (const oldEntry of openingEntries) {
     replacedOpeningEntryIds.push(oldEntry.id);
@@ -3112,6 +3263,7 @@ export async function saveDigiKhataPdfImport(
   }
 
   // Insert or revive one entry per PDF row in exact PDF order
+  // Imported entries never touch the Wallet and never drive due dates.
   const addedRowEntryIds: string[] = [];
   const nextLiveEntries: LedgerEntry[] = [];
   let rowsAdded = 0;
@@ -3139,8 +3291,8 @@ export async function saveDigiKhataPdfImport(
 
     const nextEntry: LedgerEntry = {
       id: def.id,
-      businessId: customer.businessId,
-      customerId: customer.id,
+      businessId: targetCustomer.businessId,
+      customerId: targetCustomer.id,
       type: def.type,
       amount: def.amount,
       date: normalizeLocalDateISO(def.row.date, todayISO),
@@ -3162,19 +3314,23 @@ export async function saveDigiKhataPdfImport(
   }
 
   // Recalculate cached customer fields without changing customer.updatedAt
-  recalculateCustomerCachedFieldsPreservingUpdatedAt(
-    custStore,
-    customer,
-    nextLiveEntries,
-    todayISO
-  );
+  if (importMode !== 'new_customer') {
+    recalculateCustomerCachedFieldsPreservingUpdatedAt(
+      custStore,
+      targetCustomer,
+      nextLiveEntries,
+      todayISO
+    );
+  }
 
   const undoRecord: DigiKhataPdfImportUndoRecord = {
     importedAt: nowISO,
-    businessId: customer.businessId,
-    customerId: customer.id,
-    customerName: customer.name,
+    businessId: targetCustomer.businessId,
+    customerId: targetCustomer.id,
+    customerName: targetCustomer.name,
     fileName,
+    mode: importMode,
+    createdCustomer: importMode === 'new_customer',
     replacedOpeningEntryIds,
     addedRowEntryIds,
     rowsCount: addedRowEntryIds.length,
@@ -3186,15 +3342,18 @@ export async function saveDigiKhataPdfImport(
     finalBalance: finalSignedBalance,
   };
 
-  metaStore.put({ key: DIGIKHATA_PDF_UNDO_META_KEY, value: undoRecord });
+  if (!skipUndoMeta) {
+    metaStore.put({ key: DIGIKHATA_PDF_UNDO_META_KEY, value: undoRecord });
+  }
 
   await txDone(tx);
   return { ok: true, undoRecord };
 }
 
 /**
- * Undoes the last saved DigiKhata PDF import: soft-deletes the imported PDF rows
- * and restores the old opening entries (updating updatedAt) in a single transaction.
+ * Undoes the last saved DigiKhata PDF import (single file OR entire bulk batch):
+ * soft-deletes imported PDF rows, restores any replaced opening entries, and removes
+ * newly created customers that have no other non-deleted entries, in ONE transaction.
  */
 export async function undoLastDigiKhataPdfImport(): Promise<UndoDigiKhataPdfImportResult> {
   const db = await openDatabase();
@@ -3212,17 +3371,34 @@ export async function undoLastDigiKhataPdfImport(): Promise<UndoDigiKhataPdfImpo
     return { ok: false };
   }
 
-  const [customer, allEntries] = await Promise.all([
-    reqToPromise<Customer | undefined>(custStore.get(undoRecord.customerId)),
+  const items =
+    undoRecord.batchItems && undoRecord.batchItems.length > 0
+      ? undoRecord.batchItems
+      : [undoRecord];
+
+  const [allCustomers, allEntries] = await Promise.all([
+    reqToPromise<Customer[]>(custStore.getAll()),
     reqToPromise<LedgerEntry[]>(ledgerStore.getAll()),
   ]);
+
+  const customerById = new Map<string, Customer>();
+  for (const c of allCustomers) customerById.set(c.id, c);
 
   const entryById = new Map<string, LedgerEntry>();
   for (const e of allEntries) entryById.set(e.id, e);
 
   const nowISO = new Date().toISOString();
-  const addedIdSet = new Set(undoRecord.addedRowEntryIds);
-  const openingIdSet = new Set(undoRecord.replacedOpeningEntryIds);
+  const addedIdSet = new Set<string>();
+  const openingIdSet = new Set<string>();
+  const createdCustomerIds = new Set<string>();
+  const touchedCustomerIds = new Set<string>();
+
+  for (const item of items) {
+    touchedCustomerIds.add(item.customerId);
+    if (item.createdCustomer) createdCustomerIds.add(item.customerId);
+    for (const id of item.addedRowEntryIds) addedIdSet.add(id);
+    for (const id of item.replacedOpeningEntryIds) openingIdSet.add(id);
+  }
 
   let softDeletedRowsCount = 0;
   for (const id of addedIdSet) {
@@ -3251,17 +3427,36 @@ export async function undoLastDigiKhataPdfImport(): Promise<UndoDigiKhataPdfImpo
     }
   }
 
-  if (customer && !customer.deletedAt) {
-    const todayISO = getLocalTodayISO();
-    const liveEntries = Array.from(entryById.values()).filter(
-      (e) => e.customerId === customer.id && !e.deletedAt
-    );
-    recalculateCustomerCachedFieldsPreservingUpdatedAt(
-      custStore,
-      customer,
-      liveEntries,
-      todayISO
-    );
+  const todayISO = getLocalTodayISO();
+  const liveEntriesByCustomer = new Map<string, LedgerEntry[]>();
+  for (const e of entryById.values()) {
+    if (!e.deletedAt) {
+      const list = liveEntriesByCustomer.get(e.customerId);
+      if (list) list.push(e);
+      else liveEntriesByCustomer.set(e.customerId, [e]);
+    }
+  }
+
+  let removedCustomersCount = 0;
+  for (const cid of touchedCustomerIds) {
+    const customer = customerById.get(cid);
+    if (!customer || customer.deletedAt) continue;
+    const liveEntries = liveEntriesByCustomer.get(cid) || [];
+    if (createdCustomerIds.has(cid) && liveEntries.length === 0) {
+      custStore.put({
+        ...customer,
+        deletedAt: nowISO,
+        updatedAt: nowISO,
+      });
+      removedCustomersCount += 1;
+    } else {
+      recalculateCustomerCachedFieldsPreservingUpdatedAt(
+        custStore,
+        customer,
+        liveEntries,
+        todayISO
+      );
+    }
   }
 
   metaStore.delete(DIGIKHATA_PDF_UNDO_META_KEY);
@@ -3272,6 +3467,9 @@ export async function undoLastDigiKhataPdfImport(): Promise<UndoDigiKhataPdfImpo
     customerName: undoRecord.customerName,
     restoredOpeningCount,
     softDeletedRowsCount,
+    removedCustomer: removedCustomersCount > 0,
+    removedCustomersCount,
+    batchCount: items.length,
   };
 }
 

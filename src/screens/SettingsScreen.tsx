@@ -34,6 +34,7 @@ import { PWAInstallButton } from '../components/PWAInstallButton';
 import { PrivacyModal } from '../components/PrivacyModal';
 import { DigiKhataPdfPreviewScreen } from './DigiKhataPdfPreviewScreen';
 import { SetInstallmentPlansScreen } from './SetInstallmentPlansScreen';
+import { classifyCustomerForPdfImport } from '../db/indexedDb';
 import { isGoogleClientConfigured } from '../config';
 import { usePWAInstall } from '../hooks/usePWA';
 import { getTranslations } from '../i18n/translations';
@@ -213,7 +214,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       .map((c) => ({
         id: c.id,
         name: c.name,
+        phone: c.phone,
         currentBalance: computeCustomerLedger(c, activeBizEntries).balance,
+        importMode: classifyCustomerForPdfImport(c.id, activeBizEntries),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [activeBusiness?.id, activeBizCustomers, activeBizEntries]);

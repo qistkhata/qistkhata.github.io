@@ -377,6 +377,7 @@ export interface TranslationStrings {
     creditBadge: string;
     youWillGet: string;
     reportPdfBtn: string;
+    importPdfBtn: string;
     shareImageBtn: string;
     preparingImage: string;
     reminderBtn: string;
@@ -1695,6 +1696,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       creditBadge: 'کریڈٹ',
       youWillGet: 'مجھے لینا ہے',
       reportPdfBtn: 'رپورٹ (PDF)',
+      importPdfBtn: 'PDF درآمد کریں',
       shareImageBtn: 'تصویر شیئر',
       preparingImage: 'تیار ہو رہی ہے...',
       reminderBtn: 'یاد دہانی',
@@ -3217,6 +3219,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       creditBadge: 'Credit',
       youWillGet: 'Lena Hai',
       reportPdfBtn: 'Report (PDF)',
+      importPdfBtn: 'Import PDF',
       shareImageBtn: 'Image Share',
       preparingImage: 'Tayyar ho rahi hai...',
       reminderBtn: 'Reminder',
@@ -4741,6 +4744,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       creditBadge: 'Credit',
       youWillGet: 'You will get',
       reportPdfBtn: 'Report (PDF)',
+      importPdfBtn: 'Import PDF',
       shareImageBtn: 'Share Image',
       preparingImage: 'Preparing...',
       reminderBtn: 'Reminder',
@@ -6269,6 +6273,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       creditBadge: 'پیشګي',
       youWillGet: 'تاسو به اخلئ',
       reportPdfBtn: 'راپور (PDF)',
+      importPdfBtn: 'PDF راوړل',
       shareImageBtn: 'انځور ولېږئ',
       preparingImage: 'چمتو کېږي...',
       reminderBtn: 'یادونه',

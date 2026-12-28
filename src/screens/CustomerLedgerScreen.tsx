@@ -12,13 +12,19 @@ import {
   Receipt,
   Share2,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { CalcAmountBox } from '../components/CalcAmountBox';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from '../components/DigiCalculatorKeypad';
 import { EntryDetailsModal } from '../components/EntryDetailsModal';
+import { classifyCustomerForPdfImport } from '../db/indexedDb';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
+import {
+  DigiKhataPdfPreviewScreen,
+  type ExistingCustomerOption,
+} from './DigiKhataPdfPreviewScreen';
 import type { Business, Customer, Language, LedgerEntry } from '../types/models';
 import { getCustomerDisplayName, isCashCustomerId } from '../utils/cashCustomer';
 import {
@@ -79,6 +85,7 @@ interface CustomerLedgerScreenProps {
   onUpdateEntry: (entry: LedgerEntry) => Promise<void>;
   onDeleteEntry: (entryIds: string[]) => Promise<void>;
   onDeleteCustomer: (customerId: string) => Promise<void>;
+  onRefreshData?: () => Promise<void>;
   onShowToast: (msg: string, isError?: boolean) => void;
 }
 
@@ -96,6 +103,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   onUpdateEntry,
   onDeleteEntry,
   onDeleteCustomer,
+  onRefreshData,
   onShowToast,
 }) => {
   const t = getTranslations(lang);
@@ -131,10 +139,30 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   const editInitialRef = useRef('');
   const planInitialRef = useRef('');
   const [discardTarget, setDiscardTarget] = useState<'edit' | 'plan' | null>(null);
+  const [pdfImportOpen, setPdfImportOpen] = useState(false);
 
   const summary = useMemo(
     () => computeCustomerLedger(customer, ledgerEntries, today),
     [customer, ledgerEntries, today]
+  );
+
+  const pdfImportEligibility = useMemo(() => {
+    if (isCashCustomerId(customer.id)) return null;
+    return classifyCustomerForPdfImport(customer.id, ledgerEntries);
+  }, [customer.id, ledgerEntries]);
+
+  const canShowImportPdfBtn =
+    pdfImportEligibility === 'empty' || pdfImportEligibility === 'opening_only';
+
+  const lockedPdfCustomer = useMemo<ExistingCustomerOption>(
+    () => ({
+      id: customer.id,
+      name: customer.name,
+      phone: customer.phone,
+      currentBalance: summary.balance,
+      importMode: pdfImportEligibility ?? 'blocked',
+    }),
+    [customer.id, customer.name, customer.phone, summary.balance, pdfImportEligibility]
   );
 
   const activePlan = useMemo(
@@ -829,6 +857,20 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             </span>
           </a>
         </div>
+
+        {/* Import PDF button — shown ONLY for empty (Case 2) or opening-only (Case 3) customers */}
+        {canShowImportPdfBtn && (
+          <div className="px-3 pb-3">
+            <button
+              type="button"
+              onClick={() => setPdfImportOpen(true)}
+              className="w-full min-h-[40px] px-3 rounded-xl border border-[#DDE5E1] bg-[#F7F9F8] hover:bg-[#ECFDF5] hover:border-[#A7F3D0] text-xs font-bold text-[#0B6B4F] inline-flex items-center justify-center gap-2 transition"
+            >
+              <Upload className="w-4 h-4 shrink-0" />
+              <span>{tl.importPdfBtn}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Entries Header + Share Statement Image */}
@@ -1480,6 +1522,18 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
           if (target === 'plan') setPlanModalOpen(false);
           if (target === 'edit') setEditingEntry(null);
         }}
+      />
+
+      <DigiKhataPdfPreviewScreen
+        lang={lang}
+        open={pdfImportOpen}
+        activeBusinessId={business.id}
+        activeBusinessName={business.name}
+        existingCustomers={[lockedPdfCustomer]}
+        lockedCustomer={lockedPdfCustomer}
+        singleFileOnly
+        onDataChanged={onRefreshData}
+        onClose={() => setPdfImportOpen(false)}
       />
     </div>
   );

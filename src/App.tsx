@@ -2251,6 +2251,9 @@ export default function App() {
               onUpdateEntry={handleUpdateEntry}
               onDeleteEntry={handleDeleteEntry}
               onDeleteCustomer={handleDeleteCustomer}
+              onRefreshData={async () => {
+                await reloadData();
+              }}
               onShowToast={showToast}
             />
           ) : ledgerSupplier && activeBusiness ? (
