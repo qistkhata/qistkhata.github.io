@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Calculator,
   Calendar,
   Edit3,
   FileText,
@@ -133,6 +134,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
   // Installment Plan / Set Due Date modal
   const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [planKeypadOpen, setPlanKeypadOpen] = useState(true);
   const [selectedPlanId, setSelectedPlanId] = useState<string | undefined>(undefined);
   const [planMonthlyStr, setPlanMonthlyStr] = useState('');
   const [planDueDate, setPlanDueDate] = useState('');
@@ -150,6 +152,57 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
     () => computeCustomerLedger(customer, ledgerEntries, today),
     [customer, ledgerEntries, today]
   );
+
+  const installmentPlans = useMemo(
+    () => summary.activePlans.filter((p) => !p.isUdhaar),
+    [summary.activePlans]
+  );
+  const udhaarPlans = useMemo(
+    () => summary.activePlans.filter((p) => Boolean(p.isUdhaar)),
+    [summary.activePlans]
+  );
+
+  const hasInstallmentPlan =
+    installmentPlans.length > 0 ||
+    Boolean(customer.monthlyInstallment && customer.monthlyInstallment > 0);
+
+  const installmentMonthly =
+    installmentPlans.reduce((sum, p) => sum + p.monthlyAmount, 0) ||
+    customer.monthlyInstallment ||
+    0;
+
+  const installmentDueDate = useMemo(() => {
+    if (!hasInstallmentPlan) return undefined;
+    const futureDates = installmentPlans
+      .map((p) => p.nextFutureDueDate)
+      .filter((d): d is string => Boolean(d));
+    if (futureDates.length > 0) {
+      return futureDates.reduce((min, d) => (d < min ? d : min), futureDates[0]);
+    }
+    const allDates = installmentPlans
+      .map((p) => p.nextDueDate)
+      .filter((d): d is string => Boolean(d));
+    if (allDates.length > 0) {
+      return allDates.reduce((min, d) => (d < min ? d : min), allDates[0]);
+    }
+    return customer.nextDueDate || customer.firstDueDate || undefined;
+  }, [hasInstallmentPlan, installmentPlans, customer.nextDueDate, customer.firstDueDate]);
+
+  const udhaarDueDate = useMemo(() => {
+    const futureDates = udhaarPlans
+      .map((p) => p.nextFutureDueDate)
+      .filter((d): d is string => Boolean(d));
+    if (futureDates.length > 0) {
+      return futureDates.reduce((min, d) => (d < min ? d : min), futureDates[0]);
+    }
+    const allDates = udhaarPlans
+      .map((p) => p.nextDueDate)
+      .filter((d): d is string => Boolean(d));
+    if (allDates.length > 0) {
+      return allDates.reduce((min, d) => (d < min ? d : min), allDates[0]);
+    }
+    return undefined;
+  }, [udhaarPlans]);
 
   const pdfImportEligibility = useMemo(() => {
     if (isCashCustomerId(customer.id)) return null;
@@ -278,6 +331,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       (summary.activePlans.length > 0 ? summary.activePlans[0] : undefined);
     populatePlanFields(targetPlan);
     setPlanError('');
+    setPlanKeypadOpen(true);
     setPlanModalOpen(true);
   };
 
@@ -666,30 +720,33 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             {t.simpleCash.cashCustomerLockedHint}
           </div>
         ) : (
-        <div className="px-4 py-3 border-t border-[#EBF0EE] bg-white space-y-1.5 text-xs">
+        <div data-testid="customer-summary-strip" className="px-4 py-3 border-t border-[#EBF0EE] bg-white space-y-1.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <div>
                 <span className="text-[#4A5D56]">{tl.monthlyPlanLabel}: </span>
                 <strong className="font-num text-[#0F1F1A]" dir="ltr">
-                  {summary.effectiveMonthlyInstallment && summary.effectiveMonthlyInstallment > 0
-                    ? formatPKR(summary.effectiveMonthlyInstallment)
+                  {hasInstallmentPlan && installmentMonthly > 0
+                    ? formatPKR(installmentMonthly)
                     : tl.noPlanSet}
                 </strong>
               </div>
-              {summary.nextFutureDueDate ? (
+              {hasInstallmentPlan && (
                 <div>
                   <span className="text-[#4A5D56]">{tl.nextDueDateLabel}: </span>
                   <strong className="text-[#0F1F1A]">
-                    {formatDate(summary.nextFutureDueDate, lang)}
+                    {installmentDueDate ? formatDate(installmentDueDate, lang) : tl.noDueDateSet}
                   </strong>
                 </div>
-              ) : !summary.isOverdue && !summary.isDueToday ? (
+              )}
+              {udhaarDueDate && (
                 <div>
-                  <span className="text-[#4A5D56]">{tl.nextDueDateLabel}: </span>
-                  <strong className="text-[#0F1F1A]">{tl.noDueDateSet}</strong>
+                  <span className="text-[#4A5D56]">{tl.udhaarDueDateLabel}: </span>
+                  <strong className="text-[#0F1F1A]">
+                    {formatDate(udhaarDueDate, lang)}
+                  </strong>
                 </div>
-              ) : null}
+              )}
             </div>
 
             <button
@@ -698,11 +755,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
               className="min-h-[34px] px-2 text-xs font-bold text-[#0B6B4F] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
             >
               <Calendar className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {summary.computedNextDueDate || summary.effectiveMonthlyInstallment
-                  ? tl.editPlanLink
-                  : tl.setDueDateBtn}
-              </span>
+              <span>{tl.changeDueDateBtn}</span>
             </button>
           </div>
 
@@ -729,6 +782,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
               )}
               {summary.activePlans.map((plan) => {
                 const planTitle = getPlanTitle(plan);
+                const planEntry = !plan.isSavedPlan
+                  ? summary.entriesAsc.find((e) => e.id === plan.id)
+                  : undefined;
                 return (
                   <div
                     key={plan.id}
@@ -748,14 +804,23 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                         <span className="font-bold font-num text-[#DC2626]" dir="ltr">
                           {formatPKR(plan.remainingAmount)}
                         </span>
-                        {summary.activePlans.length > 1 && (
+                        {planEntry ? (
+                          <button
+                            type="button"
+                            onClick={() => openEditEntry(planEntry)}
+                            className="text-[11px] font-bold text-[#0B6B4F] hover:underline inline-flex items-center gap-0.5"
+                          >
+                            <Pencil className="w-3 h-3 shrink-0" />
+                            <span>{tl.editBillBtn}</span>
+                          </button>
+                        ) : (
                           <button
                             type="button"
                             onClick={() => openPlanEditor(plan.id)}
                             className="text-[11px] font-bold text-[#0B6B4F] hover:underline inline-flex items-center gap-0.5"
                           >
                             <Pencil className="w-3 h-3 shrink-0" />
-                            <span>{tl.editPlanLink}</span>
+                            <span>{tl.changeDueDateBtn}</span>
                           </button>
                         )}
                       </div>
@@ -775,7 +840,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                       )}
                       {plan.nextFutureDueDate && (
                         <span>
-                          {tl.nextDueDateLabel}:{' '}
+                          {plan.isUdhaar ? tl.udhaarDueDateLabel : tl.nextDueDateLabel}:{' '}
                           <strong className="text-[#0F1F1A]">
                             {formatDate(plan.nextFutureDueDate, lang)}
                           </strong>
@@ -1352,11 +1417,11 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
 
       {/* Installment Plan / Set Due Date Modal */}
       {planModalOpen && (
-        <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+        <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 overflow-y-auto">
           <div
             role="dialog"
             aria-modal="true"
-            className="w-full sm:max-w-md max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-xl overflow-hidden"
+            className="w-full sm:max-w-md max-h-[96dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-xl overflow-hidden my-auto"
           >
             <div className="px-5 py-3 border-b border-[#EBF0EE] flex items-center justify-between shrink-0">
               <h3 className="text-base font-bold text-[#0F1F1A]">
@@ -1413,6 +1478,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                     placeholder="500"
                     onFocusField={() => {
                       planReplaceNextRef.current = true;
+                      setPlanKeypadOpen(true);
                     }}
                     onClearField={() => {
                       planReplaceNextRef.current = false;
@@ -1455,13 +1521,52 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                     {planError}
                   </p>
                 )}
+
+                {!isUdhaarModal && (
+                  <div className="pt-1">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-[#4A5D56]">
+                        {tl.planMonthlyInputLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPlanKeypadOpen((v) => !v)}
+                        className="text-xs font-bold text-[#0B6B4F] hover:underline inline-flex items-center gap-1 py-0.5"
+                      >
+                        <Calculator className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {planKeypadOpen
+                            ? t.calculator.hideKeypadBtn
+                            : t.calculator.showKeypadBtn}
+                        </span>
+                      </button>
+                    </div>
+                    {planKeypadOpen && (
+                      <DigiCalculatorKeypad
+                        accent="green"
+                        compact
+                        desktopCompact
+                        showDesktopToggle={false}
+                        activeRawValue={planMonthlyStr}
+                        onKeyPress={(k) =>
+                          applyCalcKeyToSetter(setPlanMonthlyStr, k, planReplaceNextRef)
+                        }
+                        onRecallMemory={(valStr) => {
+                          planReplaceNextRef.current = true;
+                          setPlanMonthlyStr(valStr);
+                        }}
+                        backspaceAriaLabel={t.pin.backspaceLabel}
+                      />
+                    )}
+                  </div>
+                )}
               </div>
 
-              <div className="shrink-0 bg-white border-t border-[#EBF0EE] px-4 py-2 flex items-center gap-2.5">
+              <div className="shrink-0 bg-white border-t border-[#EBF0EE] px-4 py-2.5 flex items-center gap-2.5 z-10 shadow-[0_-2px_6px_rgba(0,0,0,0.04)]">
                 <button
                   type="submit"
                   disabled={savingPlan}
-                  className="flex-1 min-h-[44px] rounded-full bg-[#15803D] text-white font-bold text-sm hover:bg-[#166534] disabled:opacity-60"
+                  className="flex-1 min-h-[44px] rounded-full bg-[#15803D] text-white font-bold text-sm hover:bg-[#166534] disabled:opacity-60 shadow-sm"
                 >
                   {savingPlan ? t.saving : t.save}
                 </button>
@@ -1473,25 +1578,6 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                   {t.cancel}
                 </button>
               </div>
-
-              {!isUdhaarModal && (
-                <DigiCalculatorKeypad
-                  accent="green"
-                  compact
-                  desktopCompact
-                  hideKeypadLabel={t.calculator.hideKeypadBtn}
-                  showKeypadLabel={t.calculator.showKeypadBtn}
-                  activeRawValue={planMonthlyStr}
-                  onKeyPress={(k) =>
-                    applyCalcKeyToSetter(setPlanMonthlyStr, k, planReplaceNextRef)
-                  }
-                  onRecallMemory={(valStr) => {
-                    planReplaceNextRef.current = true;
-                    setPlanMonthlyStr(valStr);
-                  }}
-                  backspaceAriaLabel={t.pin.backspaceLabel}
-                />
-              )}
             </form>
           </div>
         </div>

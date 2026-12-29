@@ -307,7 +307,14 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
             className="flex-1 min-h-[46px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#0F1F1A] text-sm font-bold hover:bg-[#F7F9F8] inline-flex items-center justify-center gap-1.5"
           >
             <Edit3 className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
-            <span>{td.editBtn}</span>
+            <span>
+              {isCustomer &&
+              props.entry &&
+              (props.entry.type === 'gave_cash' ||
+                props.entry.type === 'gave_installment')
+                ? td.editBillBtn
+                : td.editBtn}
+            </span>
           </button>
 
           <button

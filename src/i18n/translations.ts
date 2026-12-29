@@ -388,10 +388,13 @@ export interface TranslationStrings {
     reminderBtn: string;
     callBtn: string;
     smsBtn: string;
+    changeDueDateBtn: string;
+    editBillBtn: string;
     editPlanLink: string;
     setDueDateBtn: string;
     monthlyPlanLabel: string;
     nextDueDateLabel: string;
+    udhaarDueDateLabel: string;
     noPlanSet: string;
     combinedPlanEven: (total: string, months: number, monthly: string) => string;
     combinedPlanWithLast: (
@@ -654,6 +657,7 @@ export interface TranslationStrings {
     balanceAfterLabel: string;
     receiptBtn: string;
     editBtn: string;
+    editBillBtn: string;
     deleteBtn: string;
     typeCashSale: string;
     typeUdhaarSale: string;
@@ -1722,10 +1726,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       reminderBtn: 'یاد دہانی',
       callBtn: 'کال',
       smsBtn: 'SMS',
+      changeDueDateBtn: 'آخری تاریخ تبدیل کریں',
+      editBillBtn: 'بل میں ترمیم',
       editPlanLink: 'ترمیم',
       setDueDateBtn: 'تاریخ مقرر کریں',
       monthlyPlanLabel: 'ماہانہ قسط',
       nextDueDateLabel: 'اگلی قسط کی تاریخ',
+      udhaarDueDateLabel: 'ادھار کی آخری تاریخ',
       noPlanSet: 'مقرر نہیں',
       combinedPlanEven: (total, months, monthly) =>
         `کل بقایا ${total} | ${months} ماہ (${months} × ${monthly})`,
@@ -1992,6 +1999,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       balanceAfterLabel: 'اس اندراج کے بعد بقایا',
       receiptBtn: 'رسید / بل',
       editBtn: 'ترمیم',
+      editBillBtn: 'بل میں ترمیم',
       deleteBtn: 'حذف',
       typeCashSale: 'نقد فروخت',
       typeUdhaarSale: 'ادھار',
@@ -3260,10 +3268,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       reminderBtn: 'Reminder',
       callBtn: 'Call',
       smsBtn: 'SMS',
+      changeDueDateBtn: 'Due date tabdeel karein',
+      editBillBtn: 'Bill edit karein',
       editPlanLink: 'Edit',
       setDueDateBtn: 'Tarikh Set Karein',
       monthlyPlanLabel: 'Mahana Qist',
       nextDueDateLabel: 'Agli Qist Ki Tarikh',
+      udhaarDueDateLabel: 'Udhaar due date',
       noPlanSet: 'Set nahi',
       combinedPlanEven: (total, months, monthly) =>
         `Kul baqaya ${total} | ${months} mahine (${months} × ${monthly})`,
@@ -3529,6 +3540,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       balanceAfterLabel: 'Is indraj ke baad baqaya',
       receiptBtn: 'Raseed / Bill',
       editBtn: 'Edit',
+      editBillBtn: 'Bill edit karein',
       deleteBtn: 'Delete',
       typeCashSale: 'Cash Farokht',
       typeUdhaarSale: 'Udhaar',
@@ -4800,10 +4812,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       reminderBtn: 'Reminder',
       callBtn: 'Call',
       smsBtn: 'SMS',
+      changeDueDateBtn: 'Change due date',
+      editBillBtn: 'Edit bill',
       editPlanLink: 'Edit',
       setDueDateBtn: 'Set Due Date',
       monthlyPlanLabel: 'Monthly Installment',
       nextDueDateLabel: 'Next Due Date',
+      udhaarDueDateLabel: 'Udhaar due date',
       noPlanSet: 'Not set',
       combinedPlanEven: (total, months, monthly) =>
         `Total balance ${total} | ${months} months (${months} × ${monthly})`,
@@ -5074,6 +5089,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       balanceAfterLabel: 'Balance after this entry',
       receiptBtn: 'Receipt / Bill',
       editBtn: 'Edit',
+      editBillBtn: 'Edit bill',
       deleteBtn: 'Delete',
       typeCashSale: 'Cash Sale',
       typeUdhaarSale: 'Udhaar',
@@ -6344,10 +6360,13 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       reminderBtn: 'یادونه',
       callBtn: 'زنګ',
       smsBtn: 'پیغام',
+      changeDueDateBtn: 'د تادیې نېټه بدلول',
+      editBillBtn: 'بل سمول',
       editPlanLink: 'بدلول',
       setDueDateBtn: 'نېټه وټاکئ',
       monthlyPlanLabel: 'میاشتنۍ قسط',
       nextDueDateLabel: 'راتلونکې نېټه',
+      udhaarDueDateLabel: 'د پور تادیې نېټه',
       noPlanSet: 'نه دی ټاکل شوی',
       combinedPlanEven: (total, months, monthly) =>
         `ټول باقي ${total} | ${months} میاشتې (${months} × ${monthly})`,
@@ -6618,6 +6637,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       balanceAfterLabel: 'له دې لیکې وروسته باقي',
       receiptBtn: 'رسید / بل',
       editBtn: 'بدلول',
+      editBillBtn: 'بل سمول',
       deleteBtn: 'لیرې کول',
       typeCashSale: 'نغد پلور',
       typeUdhaarSale: 'پور',
