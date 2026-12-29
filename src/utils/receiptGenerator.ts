@@ -658,7 +658,13 @@ export async function generateLedgerStatementImage(params: {
       ctx.textAlign = endAlign;
       ctx.fillStyle = e.runningBalance > 0 ? '#0F1F1A' : '#0B6B4F';
       ctx.font = `700 15px ${SYSTEM_NUM_FONT}`;
-      ctx.fillText(formatPKR(e.runningBalance), cols.bal, y);
+      ctx.fillText(
+        e.runningBalance < -0.001
+          ? `${formatPKR(Math.abs(e.runningBalance))} (${t.ledger.advanceBadge})`
+          : formatPKR(e.runningBalance),
+        cols.bal,
+        y
+      );
 
       let extraY = 0;
       if (e.items && e.items.length > 0) {
@@ -798,7 +804,13 @@ export async function generateCustomerListImage(params: {
     ctx.textAlign = endAlign;
     ctx.fillStyle = r.balance > 0 ? '#B91C1C' : '#0B6B4F';
     ctx.font = `700 16px ${SYSTEM_NUM_FONT}`;
-    ctx.fillText(formatPKR(r.balance), endX, y);
+    ctx.fillText(
+      r.balance < -0.001
+        ? `${formatPKR(Math.abs(r.balance))} (${t.ledger.advanceBadge})`
+        : formatPKR(r.balance),
+      endX,
+      y
+    );
 
     ctx.strokeStyle = '#EBF0EE';
     ctx.lineWidth = 1;

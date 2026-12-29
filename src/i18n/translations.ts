@@ -372,10 +372,15 @@ export interface TranslationStrings {
 
   ledger: {
     totalBalanceLabel: string;
+    advanceBalanceLabel: string;
     creditBalanceLabel: string;
     settledBadge: string;
     creditBadge: string;
+    advanceBadge: string;
     youWillGet: string;
+    youWillGive: string;
+    advanceNoReminderNeeded: string;
+    settledNoReminderNeeded: string;
     reportPdfBtn: string;
     importPdfBtn: string;
     shareImageBtn: string;
@@ -402,9 +407,11 @@ export interface TranslationStrings {
     planMonthsLeft: (months: number) => string;
     unplannedDebtLabel: string;
     planModalTitle: string;
+    udhaarDueDateModalTitle: string;
     planSelectLabel: string;
     planMonthlyInputLabel: string;
     planDueDateInputLabel: string;
+    udhaarDueDateInputLabel: string;
     planClearDueDate: string;
     overdueSinceLine: (amount: string, date: string) => string;
     dueTodayAmountLine: (amount: string) => string;
@@ -1699,10 +1706,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
 
     ledger: {
       totalBalanceLabel: 'کل بقایا (مجھے لینا ہے)',
+      advanceBalanceLabel: 'ایڈوانس / آپ نے دینا ہے',
       creditBalanceLabel: 'گاہک کا کریڈٹ (ایڈوانس جمع)',
       settledBadge: 'حساب برابر',
       creditBadge: 'کریڈٹ',
+      advanceBadge: 'ایڈوانس',
       youWillGet: 'مجھے لینا ہے',
+      youWillGive: 'آپ نے دینا ہے',
+      advanceNoReminderNeeded: 'گاہک کی ایڈوانس رقم جمع ہے — ادائیگی کی یاد دہانی کی ضرورت نہیں',
+      settledNoReminderNeeded: 'کھاتہ برابر ہے — ادائیگی کی یاد دہانی کی ضرورت نہیں',
       reportPdfBtn: 'رپورٹ (PDF)',
       importPdfBtn: 'PDF درآمد کریں',
       shareImageBtn: 'تصویر شیئر',
@@ -1727,9 +1739,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       planMonthsLeft: (months) => (months === 1 ? '1 ماہ باقی' : `${months} ماہ باقی`),
       unplannedDebtLabel: 'بغیر پلان بقایا',
       planModalTitle: 'ماہانہ قسط اور اگلی تاریخ',
+      udhaarDueDateModalTitle: 'ادائیگی کی تاریخ',
       planSelectLabel: 'پلان منتخب کریں',
       planMonthlyInputLabel: 'ماہانہ قسط (PKR)',
       planDueDateInputLabel: 'غیر ادا شدہ اقساط کی شروعاتی تاریخ',
+      udhaarDueDateInputLabel: 'ادائیگی کی تاریخ',
       planClearDueDate: 'تاریخ ختم کریں',
       overdueSinceLine: (amount, date) => `زائد المیعاد: ${amount}، ${date} سے`,
       dueTodayAmountLine: (amount) => `آج واجب الادا: ${amount}`,
@@ -1884,7 +1898,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       thisSale: 'یہ فروخت',
       paymentReceived: 'وصول شدہ رقم',
       totalDueNow: 'کل بقایا',
-      customerCredit: 'گاہک کا کریڈٹ (جمع)',
+      customerCredit: 'ایڈوانس / آپ نے دینا ہے',
       monthlyInstallmentLabel: 'ماہانہ قسط',
       remainingMonthsLabel: 'باقی مہینے',
       remainingMonthsCount: (months) => `${months} ماہ`,
@@ -2445,7 +2459,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         }
         lines.push(
           p.isCredit
-            ? `گاہک کا کریڈٹ (جمع): ${p.totalDueNow}`
+            ? `ایڈوانس / آپ نے دینا ہے: ${p.totalDueNow}`
             : `کل بقایا: ${p.totalDueNow}`
         );
         if (p.planLines && p.planLines.length > 0) {
@@ -2598,7 +2612,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       thisSale: 'یہ فروخت',
       paymentReceived: 'وصول شدہ رقم',
       totalDueNow: 'کل بقایا',
-      customerCredit: 'گاہک کا کریڈٹ (جمع)',
+      customerCredit: 'ایڈوانس / آپ نے دینا ہے',
       monthlyInstallment: 'ماہانہ قسط',
       remainingMonths: 'باقی مہینے',
       installmentPlan: 'قسط کی تفصیل',
@@ -3230,10 +3244,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
 
     ledger: {
       totalBalanceLabel: 'Kul Baqaya (Mujhe Lena Hai)',
+      advanceBalanceLabel: 'Advance / Aap ne dena hai',
       creditBalanceLabel: 'Customer Credit (Advance Jama)',
       settledBadge: 'Hisab Barabar',
       creditBadge: 'Credit',
+      advanceBadge: 'Advance',
       youWillGet: 'Lena Hai',
+      youWillGive: 'Aap ne dena hai',
+      advanceNoReminderNeeded: 'Customer ki advance raqam jama hai — reminder ki zaroorat nahi',
+      settledNoReminderNeeded: 'Khata barabar hai — reminder ki zaroorat nahi',
       reportPdfBtn: 'Report (PDF)',
       importPdfBtn: 'Import PDF',
       shareImageBtn: 'Image Share',
@@ -3258,9 +3277,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       planMonthsLeft: (months) => (months === 1 ? '1 mahina baqi' : `${months} mahine baqi`),
       unplannedDebtLabel: 'Baghair plan baqaya',
       planModalTitle: 'Mahana Qist aur Agli Tarikh',
+      udhaarDueDateModalTitle: 'Adaigi ki tareekh',
       planSelectLabel: 'Plan chunein',
       planMonthlyInputLabel: 'Mahana Qist (PKR)',
       planDueDateInputLabel: 'Ada na hui qiston ki shuru ki tarikh',
+      udhaarDueDateInputLabel: 'Adaigi ki tareekh',
       planClearDueDate: 'Tarikh hatayein',
       overdueSinceLine: (amount, date) => `Zaaid-ul-Mead: ${amount}, ${date} se`,
       dueTodayAmountLine: (amount) => `Aaj wajib-ul-ada: ${amount}`,
@@ -3415,7 +3436,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       thisSale: 'Yeh Farokht',
       paymentReceived: 'Wasooli',
       totalDueNow: 'Kul Baqaya',
-      customerCredit: 'Customer Credit (Jama)',
+      customerCredit: 'Advance / Aap ne dena hai',
       monthlyInstallmentLabel: 'Mahana Qist',
       remainingMonthsLabel: 'Baqi Mahine',
       remainingMonthsCount: (months) => `${months} mahine`,
@@ -3976,7 +3997,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         }
         lines.push(
           p.isCredit
-            ? `Customer Credit (Jama): ${p.totalDueNow}`
+            ? `Advance / Aap ne dena hai: ${p.totalDueNow}`
             : `Kul Baqaya: ${p.totalDueNow}`
         );
         if (p.planLines && p.planLines.length > 0) {
@@ -4129,7 +4150,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       thisSale: 'Yeh Farokht',
       paymentReceived: 'Wasooli',
       totalDueNow: 'Kul Baqaya',
-      customerCredit: 'Customer Credit (Jama)',
+      customerCredit: 'Advance / Aap ne dena hai',
       monthlyInstallment: 'Mahana Qist',
       remainingMonths: 'Baqi Mahine',
       installmentPlan: 'Qist ki tafseel',
@@ -4763,10 +4784,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
 
     ledger: {
       totalBalanceLabel: 'Total Balance (You will get)',
+      advanceBalanceLabel: 'Advance / You will give',
       creditBalanceLabel: 'Customer Credit (Advance)',
       settledBadge: 'Settled',
       creditBadge: 'Credit',
+      advanceBadge: 'Advance',
       youWillGet: 'You will get',
+      youWillGive: 'You will give',
+      advanceNoReminderNeeded: 'Customer has advance credit — no payment reminder needed',
+      settledNoReminderNeeded: 'Account is settled — no payment reminder needed',
       reportPdfBtn: 'Report (PDF)',
       importPdfBtn: 'Import PDF',
       shareImageBtn: 'Share Image',
@@ -4791,9 +4817,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       planMonthsLeft: (months) => (months === 1 ? '1 month left' : `${months} months left`),
       unplannedDebtLabel: 'Unplanned balance',
       planModalTitle: 'Installment Plan & Due Date',
+      udhaarDueDateModalTitle: 'Payment due date',
       planSelectLabel: 'Select Plan',
       planMonthlyInputLabel: 'Monthly Installment (PKR)',
       planDueDateInputLabel: 'Unpaid installments start from',
+      udhaarDueDateInputLabel: 'Payment due date',
       planClearDueDate: 'Clear due date',
       overdueSinceLine: (amount, date) => `Overdue: ${amount}, since ${date}`,
       dueTodayAmountLine: (amount) => `Due today: ${amount}`,
@@ -4951,7 +4979,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       thisSale: 'This sale',
       paymentReceived: 'Payment received',
       totalDueNow: 'Total balance',
-      customerCredit: 'Customer Credit',
+      customerCredit: 'Advance / You will give',
       monthlyInstallmentLabel: 'Monthly installment',
       remainingMonthsLabel: 'Remaining months',
       remainingMonthsCount: (months) =>
@@ -5514,7 +5542,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         }
         lines.push(
           p.isCredit
-            ? `Customer Credit: ${p.totalDueNow}`
+            ? `Advance / You will give: ${p.totalDueNow}`
             : `Total balance: ${p.totalDueNow}`
         );
         if (p.planLines && p.planLines.length > 0) {
@@ -5667,7 +5695,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       thisSale: 'This sale',
       paymentReceived: 'Payment received',
       totalDueNow: 'Total balance',
-      customerCredit: 'Customer Credit',
+      customerCredit: 'Advance / You will give',
       monthlyInstallment: 'Monthly installment',
       remainingMonths: 'Remaining months',
       installmentPlan: 'Installments',
@@ -6300,10 +6328,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
 
     ledger: {
       totalBalanceLabel: 'ټول باقي (تاسو به ترلاسه کوئ)',
+      advanceBalanceLabel: 'پیشګي / تاسو به ورکوئ',
       creditBalanceLabel: 'د پیرودونکي پیشګي پیسې',
       settledBadge: 'خلاص',
       creditBadge: 'پیشګي',
+      advanceBadge: 'پیشګي',
       youWillGet: 'تاسو به اخلئ',
+      youWillGive: 'تاسو به ورکوئ',
+      advanceNoReminderNeeded: 'د پیرودونکي پیشګي پیسې پرتې دي — د تادیې یادونې ته اړتیا نشته',
+      settledNoReminderNeeded: 'حساب خلاص دی — د تادیې یادونې ته اړتیا نشته',
       reportPdfBtn: 'راپور (PDF)',
       importPdfBtn: 'PDF راوړل',
       shareImageBtn: 'انځور ولېږئ',
@@ -6328,9 +6361,11 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       planMonthsLeft: (months) => (months === 1 ? '1 میاشت پاتې' : `${months} میاشتې پاتې`),
       unplannedDebtLabel: 'بې پلانه باقي',
       planModalTitle: 'د قسط پلان او نېټه',
+      udhaarDueDateModalTitle: 'د تادیې نېټه',
       planSelectLabel: 'پلان وټاکئ',
       planMonthlyInputLabel: 'میاشتنۍ قسط (PKR)',
       planDueDateInputLabel: 'پاتې قسطونه پیل کېږي له',
+      udhaarDueDateInputLabel: 'د تادیې نېټه',
       planClearDueDate: 'نېټه پاکه کړئ',
       overdueSinceLine: (amount, date) => `ناوخته: ${amount}، له ${date} څخه`,
       dueTodayAmountLine: (amount) => `د نن قسط: ${amount}`,
@@ -6488,7 +6523,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       thisSale: 'دا پلور',
       paymentReceived: 'تادیه ترلاسه شوه',
       totalDueNow: 'ټول باقي',
-      customerCredit: 'د پیرودونکي پیشګي',
+      customerCredit: 'پیشګي / تاسو به ورکوئ',
       monthlyInstallmentLabel: 'میاشتنۍ قسط',
       remainingMonthsLabel: 'پاتې میاشتې',
       remainingMonthsCount: (months) =>
@@ -7051,7 +7086,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         }
         lines.push(
           p.isCredit
-            ? `د پیرودونکي پیشګي: ${p.totalDueNow}`
+            ? `پیشګي / تاسو به ورکوئ: ${p.totalDueNow}`
             : `ټول باقي: ${p.totalDueNow}`
         );
         if (p.planLines && p.planLines.length > 0) {
@@ -7204,7 +7239,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       thisSale: 'دا پلور',
       paymentReceived: 'تادیه ترلاسه شوه',
       totalDueNow: 'ټول باقي',
-      customerCredit: 'د پیرودونکي پیشګي',
+      customerCredit: 'پیشګي / تاسو به ورکوئ',
       monthlyInstallment: 'میاشتنۍ قسط',
       remainingMonths: 'پاتې میاشتې',
       installmentPlan: 'قسطونه',

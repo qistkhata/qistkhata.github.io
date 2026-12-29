@@ -9,6 +9,7 @@ import {
   hasCalcOperator,
 } from '../utils/calcExpression';
 import { formatExactPKR, generateId, normalizeDecimal } from '../utils/formatters';
+import type { BusinessItemSuggestion } from '../utils/itemSuggestions';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
 import {
@@ -30,6 +31,7 @@ interface AddItemsSheetProps {
   lang: Language;
   accent?: 'red' | 'green';
   initialItems: EntryItem[];
+  itemSuggestions?: BusinessItemSuggestion[];
   onSave: (items: EntryItem[], applyTotalAsAmount: boolean) => void;
   onClose: () => void;
 }
@@ -48,6 +50,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   lang,
   accent = 'red',
   initialItems,
+  itemSuggestions = [],
   onSave,
   onClose,
 }) => {
@@ -70,6 +73,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     field: 'qty' | 'price';
   } | null>(null);
   const [isNameFocused, setIsNameFocused] = useState(false);
+  const [activeNameRowId, setActiveNameRowId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
   const initialSnapshotRef = useRef('');
@@ -108,6 +112,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     if (!justOpened) return;
     setError('');
     setIsNameFocused(false);
+    setActiveNameRowId(null);
     if (nameBlurTimerRef.current !== null) {
       window.clearTimeout(nameBlurTimerRef.current);
       nameBlurTimerRef.current = null;
@@ -334,6 +339,23 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     setActiveTarget({ rowId, field });
   };
 
+  const handleSelectSuggestion = (rowId: string, sug: BusinessItemSuggestion) => {
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== rowId) return r;
+        const shouldFillPrice =
+          !r.priceRaw || r.priceRaw === '0' || r.priceRaw.trim() === '';
+        return {
+          ...r,
+          name: sug.name,
+          priceRaw:
+            shouldFillPrice && sug.lastPrice > 0 ? String(sug.lastPrice) : r.priceRaw,
+        };
+      })
+    );
+    setActiveNameRowId(null);
+  };
+
   const handleAddRow = () => {
     setError('');
     const next = makeEmptyRow();
@@ -470,44 +492,87 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                 <span className="w-6 h-6 rounded-full bg-[#F1F5F3] text-[#4A5D56] text-xs font-bold font-num flex items-center justify-center shrink-0">
                   {idx + 1}
                 </span>
-                <input
-                  ref={(el) => {
-                    fieldElRefs.current[`${row.id}:name`] = el;
-                  }}
-                  type="text"
-                  dir="auto"
-                  value={row.name}
-                  onFocus={(e) => {
-                    if (nameBlurTimerRef.current !== null) {
-                      window.clearTimeout(nameBlurTimerRef.current);
-                      nameBlurTimerRef.current = null;
-                    }
-                    setActiveTarget(null);
-                    setIsNameFocused(true);
-                    const inputEl = e.currentTarget;
-                    window.requestAnimationFrame(() => scrollTargetIntoView(inputEl));
-                    window.setTimeout(() => scrollTargetIntoView(inputEl), 250);
-                  }}
-                  onBlur={() => {
-                    if (nameBlurTimerRef.current !== null) {
-                      window.clearTimeout(nameBlurTimerRef.current);
-                    }
-                    nameBlurTimerRef.current = window.setTimeout(() => {
-                      nameBlurTimerRef.current = null;
-                      setIsNameFocused(false);
-                    }, 180);
-                  }}
-                  onChange={(e) => {
-                    setError('');
-                    const val = e.target.value;
-                    setRows((prev) =>
-                      prev.map((r) => (r.id === row.id ? { ...r, name: val } : r))
+                <div className="relative flex-1 min-w-0">
+                  <input
+                    ref={(el) => {
+                      fieldElRefs.current[`${row.id}:name`] = el;
+                    }}
+                    type="text"
+                    dir="auto"
+                    value={row.name}
+                    onFocus={(e) => {
+                      if (nameBlurTimerRef.current !== null) {
+                        window.clearTimeout(nameBlurTimerRef.current);
+                        nameBlurTimerRef.current = null;
+                      }
+                      setActiveTarget(null);
+                      setActiveNameRowId(row.id);
+                      setIsNameFocused(true);
+                      const inputEl = e.currentTarget;
+                      window.requestAnimationFrame(() => scrollTargetIntoView(inputEl));
+                      window.setTimeout(() => scrollTargetIntoView(inputEl), 250);
+                    }}
+                    onBlur={() => {
+                      if (nameBlurTimerRef.current !== null) {
+                        window.clearTimeout(nameBlurTimerRef.current);
+                      }
+                      nameBlurTimerRef.current = window.setTimeout(() => {
+                        nameBlurTimerRef.current = null;
+                        setIsNameFocused(false);
+                        setActiveNameRowId(null);
+                      }, 200);
+                    }}
+                    onChange={(e) => {
+                      setError('');
+                      const val = e.target.value;
+                      setRows((prev) =>
+                        prev.map((r) => (r.id === row.id ? { ...r, name: val } : r))
+                      );
+                    }}
+                    placeholder={ti.itemNamePlaceholder}
+                    aria-label={ti.itemNameLabel}
+                    className="w-full min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-sm sm:text-base font-semibold text-[#0F1F1A] bg-[#F8FAFC] focus:bg-white focus:border-[var(--theme-primary)] focus:outline-none scroll-mt-4 scroll-mb-6"
+                  />
+                  {activeNameRowId === row.id && (() => {
+                    const query = row.name.trim().toLowerCase();
+                    if (!query || itemSuggestions.length === 0) return null;
+                    const matches = itemSuggestions
+                      .filter((s) => s.name.toLowerCase().includes(query))
+                      .slice(0, 5);
+                    if (matches.length === 0) return null;
+                    return (
+                      <div
+                        role="listbox"
+                        aria-label={ti.itemNameLabel}
+                        className="absolute top-full start-0 end-0 z-30 mt-1 max-h-48 overflow-y-auto rounded-xl bg-white border border-[#CBD5E1] shadow-lg py-1 divide-y divide-[#F1F5F3]"
+                      >
+                        {matches.map((sug) => (
+                          <button
+                            key={sug.name}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectSuggestion(row.id, sug);
+                            }}
+                            className="w-full px-3 py-2 text-start flex items-center justify-between gap-2 hover:bg-[#F0FDF4] active:bg-[#DCFCE7] transition text-sm cursor-pointer"
+                          >
+                            <span className="font-semibold text-[#0F1F1A] truncate">
+                              {sug.name}
+                            </span>
+                            {sug.lastPrice > 0 && (
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F3] text-xs font-bold font-num text-[#0B6B4F] shrink-0"
+                                dir="ltr"
+                              >
+                                {formatExactPKR(sug.lastPrice)}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
                     );
-                  }}
-                  placeholder={ti.itemNamePlaceholder}
-                  aria-label={ti.itemNameLabel}
-                  className="flex-1 min-w-0 min-h-[42px] rounded-xl border border-[#CBD5E1] px-3 text-sm sm:text-base font-semibold text-[#0F1F1A] bg-[#F8FAFC] focus:bg-white focus:border-[var(--theme-primary)] focus:outline-none scroll-mt-4 scroll-mb-6"
-                />
+                  })()}
+                </div>
                 <button
                   type="button"
                   onClick={() => handleRemoveRow(row.id)}

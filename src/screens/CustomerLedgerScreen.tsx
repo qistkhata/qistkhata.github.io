@@ -186,7 +186,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
     {
       phone: waPhone,
       customerName: customer.name,
-      totalBalance: summary.receivable,
+      totalBalance: summary.balance,
       overdueAmount: summary.overdueAmount,
       overdueSinceDate: summary.isOverdue ? summary.computedNextDueDate : undefined,
       dueTodayAmount: summary.dueTodayAmount,
@@ -245,6 +245,12 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
       ? summary.activePlans[0]
       : undefined;
 
+  const isUdhaarModal = Boolean(
+    editingPlan?.isUdhaar ||
+    (!editingPlan && summary.activePlans.length > 0 && summary.activePlans.every((p) => p.isUdhaar)) ||
+    (!editingPlan && summary.activePlans.length === 0 && (!customer.monthlyInstallment || customer.monthlyInstallment <= 0))
+  );
+
   const populatePlanFields = (plan: ActiveInstallmentPlan | undefined) => {
     planReplaceNextRef.current = true;
     if (plan) {
@@ -286,7 +292,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
     }
     setSavingPlan(true);
     try {
-      const monthlyVal = editingPlan?.isUdhaar
+      const monthlyVal = isUdhaarModal
         ? undefined
         : evalRupees(planMonthlyStr);
       await onUpdateCustomerPlan(
@@ -547,7 +553,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const isCashCustomer = isCashCustomerId(customer.id);
   const displayCustomerName = getCustomerDisplayName(customer, lang);
-  const hasBalance = !isCashCustomer && summary.receivable > 0;
+  const isAdvance = !isCashCustomer && summary.balance < -0.001;
+  const isSettled = !isCashCustomer && Math.abs(summary.balance) <= 0.001;
+  const hasBalance = !isCashCustomer && summary.balance > 0.001;
 
   return (
     <div className="space-y-4 pb-action-bar-safe">
@@ -618,23 +626,36 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
         {/* Total Balance Display */}
         <div
           className={`px-4 py-4 flex items-center justify-between gap-3 ${
-            hasBalance
-              ? 'bg-[var(--card-balance-bg)] text-[var(--card-balance-fg)]'
-              : 'bg-[var(--card-collection-bg)] text-[var(--card-collection-fg)]'
+            isAdvance
+              ? 'bg-[#ECFDF5] text-[#065F46] border-y border-[#A7F3D0]'
+              : hasBalance
+                ? 'bg-[var(--card-balance-bg)] text-[var(--card-balance-fg)]'
+                : 'bg-[var(--card-collection-bg)] text-[var(--card-collection-fg)]'
           }`}
         >
           <div>
             <p className="text-xs font-bold opacity-90">
-              {tl.totalBalanceLabel}
+              {isAdvance ? tl.advanceBalanceLabel : tl.totalBalanceLabel}
             </p>
             <p
               className="text-2xl sm:text-3xl font-extrabold font-num mt-0.5"
               dir="ltr"
             >
-              {formatPKR(isCashCustomer ? 0 : summary.receivable)}
+              {formatPKR(
+                isAdvance
+                  ? Math.abs(summary.balance)
+                  : isCashCustomer
+                    ? 0
+                    : summary.receivable
+              )}
             </p>
           </div>
-          {!hasBalance && (
+          {isAdvance && (
+            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#D1FAE5] text-[#065F46] border border-[#A7F3D0]">
+              {tl.advanceBadge}
+            </span>
+          )}
+          {isSettled && (
             <span className="text-xs font-bold text-[#1C5E36]">{tl.settledBadge}</span>
           )}
         </div>
@@ -826,18 +847,36 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             </span>
           </button>
 
-          {/* Direct synchronous <a> link for WhatsApp — NEVER disabled or blocked even when phone is empty */}
-          <a
-            href={directWaHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[54px] px-2 py-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-[#D1FAE5] flex flex-col items-center justify-center gap-1 text-[#065F46] text-center transition"
-          >
-            <MessageCircle className="w-4 h-4 shrink-0" />
-            <span className="text-[11px] font-bold leading-tight">
-              {tl.reminderBtn}
-            </span>
-          </a>
+          {/* Direct synchronous <a> link for WhatsApp — disabled for advance / settled customers */}
+          {hasBalance ? (
+            <a
+              href={directWaHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[54px] px-2 py-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-[#D1FAE5] flex flex-col items-center justify-center gap-1 text-[#065F46] text-center transition"
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span className="text-[11px] font-bold leading-tight">
+                {tl.reminderBtn}
+              </span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                onShowToast(
+                  isAdvance ? tl.advanceNoReminderNeeded : tl.settledNoReminderNeeded
+                )
+              }
+              className="min-h-[54px] px-2 py-2 rounded-xl border border-[#DDE5E1] bg-white opacity-60 cursor-not-allowed flex flex-col items-center justify-center gap-1 text-[#64748B] text-center transition"
+              title={isAdvance ? tl.advanceNoReminderNeeded : tl.settledNoReminderNeeded}
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span className="text-[11px] font-bold leading-tight">
+                {tl.reminderBtn}
+              </span>
+            </button>
+          )}
 
           {cleanCallPhone ? (
             <a
@@ -865,15 +904,33 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             </button>
           )}
 
-          <a
-            href={directSmsHref}
-            className="min-h-[54px] px-2 py-2 rounded-xl border border-[#DDE5E1] bg-white hover:bg-[#F7F9F8] flex flex-col items-center justify-center gap-1 text-[#0F1F1A] text-center transition"
-          >
-            <MessageSquare className="w-4 h-4 text-[#0B6B4F] shrink-0" />
-            <span className="text-[11px] font-bold leading-tight">
-              {tl.smsBtn}
-            </span>
-          </a>
+          {hasBalance ? (
+            <a
+              href={directSmsHref}
+              className="min-h-[54px] px-2 py-2 rounded-xl border border-[#DDE5E1] bg-white hover:bg-[#F7F9F8] flex flex-col items-center justify-center gap-1 text-[#0F1F1A] text-center transition"
+            >
+              <MessageSquare className="w-4 h-4 text-[#0B6B4F] shrink-0" />
+              <span className="text-[11px] font-bold leading-tight">
+                {tl.smsBtn}
+              </span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                onShowToast(
+                  isAdvance ? tl.advanceNoReminderNeeded : tl.settledNoReminderNeeded
+                )
+              }
+              className="min-h-[54px] px-2 py-2 rounded-xl border border-[#DDE5E1] bg-white opacity-60 cursor-not-allowed flex flex-col items-center justify-center gap-1 text-[#64748B] text-center transition"
+              title={isAdvance ? tl.advanceNoReminderNeeded : tl.settledNoReminderNeeded}
+            >
+              <MessageSquare className="w-4 h-4 shrink-0" />
+              <span className="text-[11px] font-bold leading-tight">
+                {tl.smsBtn}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Import PDF button — shown ONLY for empty (Case 2) or opening-only (Case 3) customers */}
@@ -1016,14 +1073,27 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                         {formatDate(entry.date, lang)}
                       </p>
                       <p className="text-[11px] font-semibold text-[#4A5D56] leading-snug">
-                        {tl.runningBalanceLabel}:{' '}
+                        {entry.runningBalance < -0.001
+                          ? `${tl.advanceBalanceLabel}: `
+                          : `${tl.runningBalanceLabel}: `}
                         <span
                           data-testid="ledger-row-balance"
-                          className="font-num text-[#0F1F1A]"
+                          className={`font-num ${
+                            entry.runningBalance < -0.001
+                              ? 'text-[#065F46] font-bold'
+                              : 'text-[#0F1F1A]'
+                          }`}
                           dir="ltr"
                         >
-                          {formatPKR(Math.max(0, entry.runningBalance))}
+                          {entry.runningBalance < -0.001
+                            ? formatPKR(Math.abs(entry.runningBalance))
+                            : formatPKR(entry.runningBalance)}
                         </span>
+                        {entry.runningBalance < -0.001 && (
+                          <span className="ms-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+                            {tl.advanceBadge}
+                          </span>
+                        )}
                       </p>
                       {(itemsSummary || hasNote) && (
                         <p
@@ -1248,8 +1318,15 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                   <td className="py-2 px-2 text-end font-num" dir="ltr">
                     {e.type === 'got' ? formatExactPKR(e.amount) : '—'}
                   </td>
-                  <td className="py-2 px-2 text-end font-bold font-num" dir="ltr">
-                    {formatPKR(Math.max(0, e.runningBalance))}
+                  <td
+                    className={`py-2 px-2 text-end font-bold font-num ${
+                      e.runningBalance < -0.001 ? 'text-[#0B6B4F]' : ''
+                    }`}
+                    dir="ltr"
+                  >
+                    {e.runningBalance < -0.001
+                      ? `${formatPKR(Math.abs(e.runningBalance))} (${tl.advanceBadge})`
+                      : formatPKR(e.runningBalance)}
                   </td>
                 </tr>
               );
@@ -1258,10 +1335,15 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
           <tfoot>
             <tr className="border-t-2 border-[#0F1F1A] bg-[#F7F9F8]">
               <td colSpan={4} className="py-2.5 px-2 font-bold text-base">
-                {tl.totalDueNowLabel}
+                {isAdvance ? tl.advanceBalanceLabel : tl.totalDueNowLabel}
               </td>
-              <td className="py-2.5 px-2 text-end font-bold font-num text-base text-[#B91C1C]" dir="ltr">
-                {formatPKR(summary.receivable)}
+              <td
+                className={`py-2.5 px-2 text-end font-bold font-num text-base ${
+                  isAdvance ? 'text-[#0B6B4F]' : 'text-[#B91C1C]'
+                }`}
+                dir="ltr"
+              >
+                {formatPKR(isAdvance ? Math.abs(summary.balance) : summary.receivable)}
               </td>
             </tr>
           </tfoot>
@@ -1277,7 +1359,9 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
             className="w-full sm:max-w-md max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-xl overflow-hidden"
           >
             <div className="px-5 py-3 border-b border-[#EBF0EE] flex items-center justify-between shrink-0">
-              <h3 className="text-base font-bold text-[#0F1F1A]">{tl.planModalTitle}</h3>
+              <h3 className="text-base font-bold text-[#0F1F1A]">
+                {isUdhaarModal ? tl.udhaarDueDateModalTitle : tl.planModalTitle}
+              </h3>
               <button
                 type="button"
                 onClick={requestClosePlan}
@@ -1319,7 +1403,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                   </div>
                 )}
 
-                {!editingPlan?.isUdhaar && (
+                {!isUdhaarModal && (
                   <CalcAmountBox
                     variant="compact"
                     accent="green"
@@ -1341,7 +1425,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-bold text-[#4A5D56]">
-                      {tl.planDueDateInputLabel}
+                      {isUdhaarModal ? tl.udhaarDueDateInputLabel : tl.planDueDateInputLabel}
                     </label>
                     {planDueDate && (
                       <button
@@ -1390,7 +1474,7 @@ export const CustomerLedgerScreen: React.FC<CustomerLedgerScreenProps> = ({
                 </button>
               </div>
 
-              {!editingPlan?.isUdhaar && (
+              {!isUdhaarModal && (
                 <DigiCalculatorKeypad
                   accent="green"
                   compact

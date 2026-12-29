@@ -179,7 +179,7 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
           name: displayName,
           phone: customer.phone,
           nextDueDate: summary.computedNextDueDate,
-          balance: summary.receivable,
+          balance: summary.balance,
         })),
       });
       await shareOrDownloadImage(
@@ -318,7 +318,9 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
           {filteredAndSorted.map(({ customer, isCashCustomer, displayName, summary }, rowIdx) => {
             const avatar = getAvatarColor(displayName || customer.id);
             const initial = getCustomerInitial(displayName);
-            const hasBalance = !isCashCustomer && summary.receivable > 0;
+            const hasBalance = !isCashCustomer && summary.balance > 0.001;
+            const isAdvance = !isCashCustomer && summary.balance < -0.001;
+            const isSettled = !isCashCustomer && Math.abs(summary.balance) <= 0.001;
             const hasMonthly = Boolean(
               hasBalance &&
                 summary.effectiveMonthlyInstallment &&
@@ -396,11 +398,21 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                     }`}
                     dir="ltr"
                   >
-                    {formatPKR(summary.receivable)}
+                    {formatPKR(
+                      isAdvance
+                        ? Math.abs(summary.balance)
+                        : isCashCustomer
+                          ? 0
+                          : summary.receivable
+                    )}
                   </p>
                   <p
                     className={`text-[11px] font-semibold mt-0.5 leading-snug ${
-                      hasBalance ? 'text-[#64748B]' : 'text-[#0B6B4F]'
+                      hasBalance
+                        ? 'text-[#64748B]'
+                        : isAdvance
+                          ? 'text-[#0B6B4F] font-bold'
+                          : 'text-[#0B6B4F]'
                     }`}
                     dir={hasMonthly ? 'ltr' : undefined}
                   >
@@ -408,7 +420,9 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                       ? tc.monthlyShort(formatPKR(summary.effectiveMonthlyInstallment!))
                       : hasBalance
                         ? t.ledger.youWillGet
-                        : tc.settledLabel}
+                        : isAdvance
+                          ? t.ledger.advanceBalanceLabel
+                          : tc.settledLabel}
                   </p>
                 </div>
               </button>
@@ -470,8 +484,15 @@ export const CustomersScreen: React.FC<CustomersScreenProps> = ({
                     ? formatDate(summary.nextFutureDueDate, lang)
                     : t.noneDash}
                 </td>
-                <td className="py-2 px-2 text-end font-bold font-num" dir="ltr">
-                  {formatPKR(summary.receivable)}
+                <td
+                  className={`py-2 px-2 text-end font-bold font-num ${
+                    summary.balance < -0.001 ? 'text-[#0B6B4F]' : ''
+                  }`}
+                  dir="ltr"
+                >
+                  {summary.balance < -0.001
+                    ? `${formatPKR(Math.abs(summary.balance))} (${t.ledger.advanceBadge})`
+                    : formatPKR(summary.balance)}
                 </td>
               </tr>
             ))}

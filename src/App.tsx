@@ -138,6 +138,7 @@ import {
   exportSnapshotToCsv,
 } from './utils/csv';
 import { type ParsedDigiKhataImport } from './utils/digikhataImport';
+import { extractBusinessItemSuggestions } from './utils/itemSuggestions';
 import {
   type BillSummaryParams,
   addMonthsISO,
@@ -470,6 +471,10 @@ export default function App() {
     if (!activeBusiness) return [];
     return activeSnapshot.ledgerEntries.filter((e) => e.businessId === activeBusiness.id);
   }, [activeSnapshot.ledgerEntries, activeBusiness]);
+
+  const businessItemSuggestions = useMemo(() => {
+    return extractBusinessItemSuggestions(businessEntries, activeBusiness?.id);
+  }, [businessEntries, activeBusiness?.id]);
 
   const businessSuppliers = useMemo(() => {
     if (!activeBusiness) return [];
@@ -2429,6 +2434,7 @@ export default function App() {
               onOpenSuppliers={() => handleSelectTab('suppliers')}
               onOpenCalculator={() => handleSelectTab('calculator')}
               onOpenWallet={() => handleSelectTab('wallet')}
+              onOpenReports={() => handleSelectTab('reports')}
               onOpenLedger={(custId) => setLedgerCustomerId(custId)}
               onQuickGotForCustomer={(custId) => setGotTargetCustomerId(custId)}
             />
@@ -2656,6 +2662,7 @@ export default function App() {
           walletLinkEnabled={walletLinkEnabled}
           walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
+          itemSuggestions={businessItemSuggestions}
           onSaveEntries={handleSaveLedgerEntries}
           onClose={() => setGaveTargetCustomerId(null)}
         />
@@ -2675,6 +2682,7 @@ export default function App() {
           walletLinkEnabled={walletLinkEnabled}
           walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
+          itemSuggestions={businessItemSuggestions}
           editingEntry={editingSaleContext.entry}
           linkedAdvanceEntry={editingSaleContext.linkedAdvanceEntry}
           initialWalletAccountId={editingSaleContext.initialWalletAccountId}
@@ -2718,6 +2726,7 @@ export default function App() {
           walletLinkEnabled={walletLinkEnabled}
           walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
+          itemSuggestions={businessItemSuggestions}
           externallySelectedCustomerId={simpleBillReturnCustomerId}
           onConsumeExternalCustomer={() => setSimpleBillReturnCustomerId(null)}
           externalModalOpen={customerModal.open}

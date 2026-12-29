@@ -58,6 +58,7 @@ import {
   useBackHandler,
 } from '../utils/backNavigation';
 import { AddItemsSheet } from './AddItemsSheet';
+import type { BusinessItemSuggestion } from '../utils/itemSuggestions';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
 import { DiscardChangesModal } from './DiscardChangesModal';
@@ -75,6 +76,7 @@ interface SimpleCashBillSheetProps {
   walletLinkEnabled?: boolean;
   walletAccounts?: WalletAccount[];
   defaultWalletAccountId?: string;
+  itemSuggestions?: BusinessItemSuggestion[];
   /** Newly created customer ID passed back from CustomerFormModal */
   externallySelectedCustomerId?: string | null;
   onConsumeExternalCustomer?: () => void;
@@ -104,6 +106,7 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
   walletLinkEnabled = false,
   walletAccounts = [],
   defaultWalletAccountId,
+  itemSuggestions = [],
   externallySelectedCustomerId,
   onConsumeExternalCustomer,
   externalModalOpen = false,
@@ -1118,6 +1121,7 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
         lang={lang}
         accent="green"
         initialItems={items}
+        itemSuggestions={itemSuggestions}
         onSave={(nextItems, applyTotalAsAmount) => {
           setItems(nextItems);
           if (applyTotalAsAmount) {

@@ -56,6 +56,7 @@ import {
   isValidAppDateISO,
 } from '../utils/localDate';
 import { AddItemsSheet } from './AddItemsSheet';
+import type { BusinessItemSuggestion } from '../utils/itemSuggestions';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
 import { ItemsTotalMismatchModal } from './ItemsTotalMismatchModal';
@@ -79,6 +80,7 @@ interface IGaveSheetProps {
   walletLinkEnabled?: boolean;
   walletAccounts?: WalletAccount[];
   defaultWalletAccountId?: string;
+  itemSuggestions?: BusinessItemSuggestion[];
   editingEntry?: (LedgerEntry & { balanceBefore?: number }) | null;
   linkedAdvanceEntry?: LedgerEntry | null;
   initialWalletAccountId?: string | null;
@@ -114,6 +116,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   walletLinkEnabled = false,
   walletAccounts = [],
   defaultWalletAccountId,
+  itemSuggestions = [],
   editingEntry = null,
   linkedAdvanceEntry = null,
   initialWalletAccountId,
@@ -1189,15 +1192,28 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
           {hasItemsMismatch && (
             <div
               role="status"
-              className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#B45309] flex items-start gap-2 leading-snug"
+              className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-2.5 text-xs font-semibold text-[#B45309] space-y-2 leading-snug"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
-              <span>
-                {t.itemsSheet.mismatchInline(
-                  formatExactPKR(amount),
-                  formatExactPKR(itemsTotal)
-                )}
-              </span>
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
+                <span className="flex-1">
+                  {t.itemsSheet.mismatchInline(
+                    formatExactPKR(amount),
+                    formatExactPKR(itemsTotal)
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAmountRaw(String(itemsTotal));
+                  replaceNextRef.current = true;
+                  setActiveField('amount');
+                }}
+                className="w-full min-h-[36px] px-3 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition"
+              >
+                <span>{t.itemsSheet.useTotalBtn(formatExactPKR(itemsTotal))}</span>
+              </button>
             </div>
           )}
 
@@ -1853,6 +1869,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         lang={lang}
         accent="red"
         initialItems={items}
+        itemSuggestions={itemSuggestions}
         onSave={(nextItems, applyTotalAsAmount) => {
           setItems(nextItems);
           if (applyTotalAsAmount) {

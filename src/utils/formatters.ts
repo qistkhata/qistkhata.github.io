@@ -443,6 +443,97 @@ export function buildWhatsAppReminderMessage(
   const t = getTranslations(lang);
   const todayLocal = normalizeLocalDateISO(params.todayISO, getLocalTodayISO());
   const displayShopName = params.shopName?.trim() || t.appDefaultName;
+
+  // Never ask an advance customer (or settled customer) to pay!
+  if (params.totalBalance < -0.001) {
+    const advAmount = formatPKR(Math.abs(params.totalBalance));
+    if (lang === 'ur') {
+      return [
+        'السلام علیکم',
+        params.customerName,
+        '',
+        'کھاتہ کی تفصیل / ایڈوانس رقم',
+        `آپ کی ایڈوانس رقم ہمارے پاس جمع ہے: ${advAmount}`,
+        'آپ پر فی الحال کوئی رقم واجب الادا نہیں ہے۔ شکریہ',
+        displayShopName,
+        params.shopPhone,
+      ].filter(Boolean).join('\n');
+    } else if (lang === 'ps') {
+      return [
+        'سلامونه',
+        params.customerName,
+        '',
+        'د حساب جزئیات / پیشګي پیسې',
+        `ستاسو پیشګي پیسې موږ سره پرتې دي: ${advAmount}`,
+        'تاسو باندې اوس مهال هېڅ تادیه نشته. مننه',
+        displayShopName,
+        params.shopPhone,
+      ].filter(Boolean).join('\n');
+    } else if (lang === 'roman') {
+      return [
+        'Assalam-o-Alaikum',
+        params.customerName,
+        '',
+        'Khata details / Advance raqam',
+        `Aap ki advance raqam hamare paas jama hai: ${advAmount}`,
+        'Aap par filhal koi adaigi wajib nahi hai. Shukriya',
+        displayShopName,
+        params.shopPhone,
+      ].filter(Boolean).join('\n');
+    } else {
+      return [
+        'Assalam-o-Alaikum',
+        params.customerName,
+        '',
+        'Ledger update / Advance credit',
+        `Your advance credit with us is: ${advAmount}`,
+        'No payment is currently due. Thank you for your business.',
+        displayShopName,
+        params.shopPhone,
+      ].filter(Boolean).join('\n');
+    }
+  }
+
+  if (Math.abs(params.totalBalance) <= 0.001) {
+    if (lang === 'ur') {
+      return [
+        'السلام علیکم',
+        params.customerName,
+        '',
+        'آپ کا کھاتہ مکمل برابر ہے اور کوئی رقم واجب الادا نہیں ہے۔ شکریہ',
+        displayShopName,
+        params.shopPhone,
+      ].filter(Boolean).join('\n');
+    } else if (lang === 'ps') {
+      return [
+        'سلامونه',
+        params.customerName,
+        '',
+        'ستاسو حساب خلاص دی او هېڅ پیسې نه دي پاتې. مننه',
+        displayShopName,
+        params.shopPhone,
+      ].filter(Boolean).join('\n');
+    } else if (lang === 'roman') {
+      return [
+        'Assalam-o-Alaikum',
+        params.customerName,
+        '',
+        'Aap ka khata barabar hai aur koi raqam wajib-ul-ada nahi hai. Shukriya',
+        displayShopName,
+        params.shopPhone,
+      ].filter(Boolean).join('\n');
+    } else {
+      return [
+        'Assalam-o-Alaikum',
+        params.customerName,
+        '',
+        'Your account is fully settled with zero balance. Thank you',
+        displayShopName,
+        params.shopPhone,
+      ].filter(Boolean).join('\n');
+    }
+  }
+
   const overdueVal =
     params.overdueAmount && params.overdueAmount > 0 ? Math.round(params.overdueAmount) : 0;
   const dueTodayVal =
@@ -696,6 +787,12 @@ export interface CustomerLedgerSummary {
   entriesDesc: ComputedLedgerEntry[];
   balance: number;
   receivable: number;
+  /** True when balance is negative (customer has an advance credit) */
+  isAdvance: boolean;
+  /** Positive amount of advance credit (Math.abs(balance) when balance < 0, else 0) */
+  advanceAmount: number;
+  /** True strictly when balance is exactly zero */
+  isSettled: boolean;
   totalGaveInstallment: number;
   totalGaveCash: number;
   totalGot: number;
@@ -861,6 +958,9 @@ export function computeCustomerLedger(
   const entriesDesc = [...entriesAsc].reverse();
   const balance = running;
   const receivable = Math.max(0, balance);
+  const isAdvance = balance < -0.001;
+  const advanceAmount = isAdvance ? Math.abs(balance) : 0;
+  const isSettled = Math.abs(balance) <= 0.001;
   const lastEntry = entriesAsc[entriesAsc.length - 1];
   const lastActivityDate = lastEntry?.date;
   const lastActivityAt = lastEntry?.createdAt || customer.updatedAt || customer.createdAt;
@@ -933,10 +1033,18 @@ export function computeCustomerLedger(
       );
     } else {
       // Determine the start of the active positive-balance cycle so settled history
-      // does not bleed into new plans.
+      // does not bleed into new plans, while cleanly carrying forward advance credits.
       let cycleStartIdx = 0;
       for (let i = entriesAsc.length - 1; i >= 0; i--) {
-        if (entriesAsc[i].runningBalance <= 0) {
+        const e = entriesAsc[i];
+        if (Math.abs(e.runningBalance) < 0.001) {
+          cycleStartIdx = i + 1;
+          break;
+        }
+        if (
+          e.runningBalance < 0 &&
+          (e.type === 'got' || i === 0 || entriesAsc[i - 1].runningBalance >= 0)
+        ) {
           cycleStartIdx = i + 1;
           break;
         }
@@ -1315,6 +1423,9 @@ export function computeCustomerLedger(
     entriesDesc,
     balance,
     receivable,
+    isAdvance,
+    advanceAmount,
+    isSettled,
     totalGaveInstallment,
     totalGaveCash,
     totalGot,

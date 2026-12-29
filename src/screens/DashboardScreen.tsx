@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BarChart3,
   Building2,
   Calculator,
   CloudUpload,
@@ -68,6 +69,7 @@ interface DashboardScreenProps {
   onOpenSuppliers: () => void;
   onOpenCalculator: () => void;
   onOpenWallet: () => void;
+  onOpenReports?: () => void;
   onOpenLedger: (customerId: string) => void;
   onQuickGotForCustomer: (customerId: string) => void;
 }
@@ -96,6 +98,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onOpenSuppliers,
   onOpenCalculator,
   onOpenWallet,
+  onOpenReports,
   onOpenLedger,
   onQuickGotForCustomer,
 }) => {
@@ -326,53 +329,126 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </div>
         </div>
 
-        {/* Compact Pill Action Row inside Hero Card */}
-        {getBusinessShopType(activeBusiness) === 'cash_simple' && onOpenNewBill && (
+        {/* Quick Action Icon Cards Grid: New Bill, Add Customer, Calculator, Suppliers, Wallet, Reports */}
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-2.5 pt-1">
           <button
             type="button"
             onClick={onOpenNewBill}
-            className="w-full min-h-[50px] px-4 py-2.5 rounded-xl bg-[var(--hero-btn-primary-bg)] text-[var(--hero-btn-primary-fg)] text-base font-extrabold hover:bg-[var(--hero-btn-primary-hover)] active:scale-[0.99] transition inline-flex items-center justify-center gap-2 [box-shadow:var(--hero-btn-primary-shadow)]"
+            className="relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-[var(--hero-btn-sec-bg)] hover:bg-[var(--hero-btn-sec-hover)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] active:scale-[0.97] transition text-center group min-h-[74px] sm:min-h-[82px] shadow-2xs cursor-pointer"
           >
-            <Receipt className="w-5 h-5 shrink-0" />
-            <span>{t.simpleCash.newBillBtn}</span>
+            <kbd
+              dir="ltr"
+              aria-hidden="true"
+              className="hidden lg:inline-flex absolute top-1.5 end-1.5 px-1 py-0.2 text-[9px] font-bold font-num rounded border border-[var(--hero-btn-sec-border)] text-[var(--hero-label)] bg-white/70 leading-none"
+            >
+              N
+            </kbd>
+            <div className="w-8 h-8 rounded-full bg-[var(--hero-bg)] flex items-center justify-center mb-1 group-hover:scale-105 transition shrink-0">
+              <Receipt className="w-4 h-4 text-[var(--theme-primary)]" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-bold leading-tight line-clamp-1">
+              {t.simpleCash.newBillBtn}
+            </span>
           </button>
-        )}
 
-        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onOpenAddCustomer}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--hero-btn-primary-bg)] text-[var(--hero-btn-primary-fg)] text-xs font-bold hover:bg-[var(--hero-btn-primary-hover)] active:scale-[0.98] transition inline-flex items-center gap-1.5 [box-shadow:var(--hero-btn-primary-shadow)]"
+            className="relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-[var(--hero-btn-sec-bg)] hover:bg-[var(--hero-btn-sec-hover)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] active:scale-[0.97] transition text-center group min-h-[74px] sm:min-h-[82px] shadow-2xs cursor-pointer"
           >
-            <UserPlus className="w-3.5 h-3.5 shrink-0" />
-            <span>{td.addNewCustomer}</span>
+            <kbd
+              dir="ltr"
+              aria-hidden="true"
+              className="hidden lg:inline-flex absolute top-1.5 end-1.5 px-1 py-0.2 text-[9px] font-bold font-num rounded border border-[var(--hero-btn-sec-border)] text-[var(--hero-label)] bg-white/70 leading-none"
+            >
+              N
+            </kbd>
+            <div className="w-8 h-8 rounded-full bg-[var(--hero-bg)] flex items-center justify-center mb-1 group-hover:scale-105 transition shrink-0">
+              <UserPlus className="w-4 h-4 text-[var(--theme-primary)]" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-bold leading-tight line-clamp-1">
+              {td.addNewCustomer}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={onOpenCalculator}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--hero-btn-sec-bg)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] text-xs font-bold hover:bg-[var(--hero-btn-sec-hover)] active:scale-[0.98] transition inline-flex items-center gap-1.5"
+            className="relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-[var(--hero-btn-sec-bg)] hover:bg-[var(--hero-btn-sec-hover)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] active:scale-[0.97] transition text-center group min-h-[74px] sm:min-h-[82px] shadow-2xs cursor-pointer"
           >
-            <Calculator className="w-3.5 h-3.5 shrink-0" />
-            <span>{td.billCalculatorBtn}</span>
+            <kbd
+              dir="ltr"
+              aria-hidden="true"
+              className="hidden lg:inline-flex absolute top-1.5 end-1.5 px-1 py-0.2 text-[9px] font-bold font-num rounded border border-[var(--hero-btn-sec-border)] text-[var(--hero-label)] bg-white/70 leading-none"
+            >
+              K
+            </kbd>
+            <div className="w-8 h-8 rounded-full bg-[var(--hero-bg)] flex items-center justify-center mb-1 group-hover:scale-105 transition shrink-0">
+              <Calculator className="w-4 h-4 text-[var(--theme-primary)]" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-bold leading-tight line-clamp-1">
+              {t.nav.calculator}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={onOpenSuppliers}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--hero-btn-sec-bg)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] text-xs font-bold hover:bg-[var(--hero-btn-sec-hover)] active:scale-[0.98] transition inline-flex items-center gap-1.5"
+            className="relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-[var(--hero-btn-sec-bg)] hover:bg-[var(--hero-btn-sec-hover)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] active:scale-[0.97] transition text-center group min-h-[74px] sm:min-h-[82px] shadow-2xs cursor-pointer"
           >
-            <Truck className="w-3.5 h-3.5 shrink-0" />
-            <span>{td.suppliersBtn}</span>
+            <kbd
+              dir="ltr"
+              aria-hidden="true"
+              className="hidden lg:inline-flex absolute top-1.5 end-1.5 px-1 py-0.2 text-[9px] font-bold font-num rounded border border-[var(--hero-btn-sec-border)] text-[var(--hero-label)] bg-white/70 leading-none"
+            >
+              S
+            </kbd>
+            <div className="w-8 h-8 rounded-full bg-[var(--hero-bg)] flex items-center justify-center mb-1 group-hover:scale-105 transition shrink-0">
+              <Truck className="w-4 h-4 text-[var(--theme-primary)]" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-bold leading-tight line-clamp-1">
+              {t.nav.suppliers}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={onOpenWallet}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--hero-btn-sec-bg)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] text-xs font-bold hover:bg-[var(--hero-btn-sec-hover)] active:scale-[0.98] transition inline-flex items-center gap-1.5"
+            className="relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-[var(--hero-btn-sec-bg)] hover:bg-[var(--hero-btn-sec-hover)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] active:scale-[0.97] transition text-center group min-h-[74px] sm:min-h-[82px] shadow-2xs cursor-pointer"
           >
-            <Wallet className="w-3.5 h-3.5 shrink-0" />
-            <span>{t.nav.wallet}</span>
+            <kbd
+              dir="ltr"
+              aria-hidden="true"
+              className="hidden lg:inline-flex absolute top-1.5 end-1.5 px-1 py-0.2 text-[9px] font-bold font-num rounded border border-[var(--hero-btn-sec-border)] text-[var(--hero-label)] bg-white/70 leading-none"
+            >
+              W
+            </kbd>
+            <div className="w-8 h-8 rounded-full bg-[var(--hero-bg)] flex items-center justify-center mb-1 group-hover:scale-105 transition shrink-0">
+              <Wallet className="w-4 h-4 text-[var(--theme-primary)]" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-bold leading-tight line-clamp-1">
+              {t.nav.wallet}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenReports}
+            className="relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-[var(--hero-btn-sec-bg)] hover:bg-[var(--hero-btn-sec-hover)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] active:scale-[0.97] transition text-center group min-h-[74px] sm:min-h-[82px] shadow-2xs cursor-pointer"
+          >
+            <kbd
+              dir="ltr"
+              aria-hidden="true"
+              className="hidden lg:inline-flex absolute top-1.5 end-1.5 px-1 py-0.2 text-[9px] font-bold font-num rounded border border-[var(--hero-btn-sec-border)] text-[var(--hero-label)] bg-white/70 leading-none"
+            >
+              P
+            </kbd>
+            <div className="w-8 h-8 rounded-full bg-[var(--hero-bg)] flex items-center justify-center mb-1 group-hover:scale-105 transition shrink-0">
+              <BarChart3 className="w-4 h-4 text-[var(--theme-primary)]" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-bold leading-tight line-clamp-1">
+              {t.nav.reports}
+            </span>
           </button>
         </div>
       </section>
