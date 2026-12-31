@@ -237,13 +237,24 @@ export const EntryDetailsModal: React.FC<EntryDetailsModalProps> = (props) => {
               <p className="text-xs font-bold text-[#4A5D56]">{td.itemsLabel}</p>
               <div className="space-y-1">
                 {items.map((item) => (
-                  <p
+                  <div
                     key={item.id}
-                    dir="auto"
-                    className="bidi-plain text-xs sm:text-sm font-semibold text-[#0F1F1A] bg-white border border-[#EBF0EE] rounded-lg px-2.5 py-1.5"
+                    className="bg-white border border-[#EBF0EE] rounded-lg px-2.5 py-1.5"
                   >
-                    {formatItemLine(item)}
-                  </p>
+                    <p
+                      dir="auto"
+                      className="bidi-plain text-xs sm:text-sm font-semibold text-[#0F1F1A]"
+                    >
+                      {formatItemLine(item)}
+                    </p>
+                    {!isCustomer &&
+                      props.entry?.type === 'purchase' &&
+                      !item.stockItemId && (
+                        <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
+                          {t.itemsSheet.notAddedToStock}
+                        </p>
+                      )}
+                  </div>
                 ))}
               </div>
             </div>

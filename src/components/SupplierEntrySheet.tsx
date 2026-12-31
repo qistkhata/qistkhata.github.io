@@ -77,11 +77,13 @@ interface SupplierEntrySheetProps {
   onSaveEntry: (
     entry: SupplierEntry,
     walletAccountId?: string | null,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    newStockItems?: StockItem[]
   ) => Promise<void>;
   onUpdateEntry?: (
     entry: SupplierEntry,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    newStockItems?: StockItem[]
   ) => Promise<void>;
   onClose: () => void;
 }
@@ -121,6 +123,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   const [items, setItems] = useState<EntryItem[]>([]);
   const [itemsSheetOpen, setItemsSheetOpen] = useState(false);
   const [pendingPriceUpdates, setPendingPriceUpdates] = useState<Record<string, number>>({});
+  const [pendingNewStockItems, setPendingNewStockItems] = useState<StockItem[]>([]);
   const [note, setNote] = useState('');
   const [noteFocused, setNoteFocused] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('cash');
@@ -174,6 +177,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     setItems(initItems);
     setItemsSheetOpen(false);
     setPendingPriceUpdates({});
+    setPendingNewStockItems([]);
     setNote(initNote);
     setNoteFocused(false);
     setMethod(initMethod);
@@ -341,6 +345,15 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
             purchasePrice,
           }))
         : undefined;
+    const referencedStockIds = new Set(
+      items.map((it) => it.stockItemId).filter((id): id is string => Boolean(id))
+    );
+    const finalizedNewStockItems =
+      isPurchase && pendingNewStockItems.length > 0
+        ? pendingNewStockItems
+            .filter((s) => referencedStockIds.has(s.id))
+            .map((s) => ({ ...s, openingQty: 0, businessId: business.id }))
+        : undefined;
 
     savingRef.current = true;
     markEnterActionHandled();
@@ -357,7 +370,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
           updatedAt: nowISO,
           deletedAt: editingEntry.deletedAt ?? null,
         };
-        await onUpdateEntry(updated, priceUpdatesArr);
+        await onUpdateEntry(updated, priceUpdatesArr, finalizedNewStockItems);
       } else {
         const entry: SupplierEntry = {
           id: generateId(isPurchase ? 'sup_pur' : 'sup_pay'),
@@ -376,7 +389,8 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
         await onSaveEntry(
           entry,
           !isPurchase && walletLinkEnabled ? selectedWalletAccountId : null,
-          priceUpdatesArr
+          priceUpdatesArr,
+          finalizedNewStockItems
         );
       }
       onClose();
@@ -818,13 +832,15 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
         lang={lang}
         accent={accent}
         mode={isPurchase ? 'purchase' : 'sale'}
+        businessId={business.id}
         initialItems={items}
+        initialNewStockItems={isPurchase ? pendingNewStockItems : []}
         stockItems={isPurchase ? stockItems : []}
         ledgerEntries={ledgerEntries}
         supplierEntries={supplierEntries}
         excludePurchaseEntryId={isEditMode ? editingEntry?.id : undefined}
         initialUpdatePriceStockIds={Object.keys(pendingPriceUpdates)}
-        onSave={(nextItems, applyTotalAsAmount, stockPriceUpdates) => {
+        onSave={(nextItems, applyTotalAsAmount, stockPriceUpdates, nextNewStockItems) => {
           setItems(nextItems);
           if (isPurchase) {
             const nextMap: Record<string, number> = {};
@@ -834,6 +850,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               }
             }
             setPendingPriceUpdates(nextMap);
+            setPendingNewStockItems(nextNewStockItems || []);
           }
           if (applyTotalAsAmount) {
             const sum = normalizeDecimal(nextItems.reduce((acc, it) => acc + it.total, 0));

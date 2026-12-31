@@ -109,6 +109,39 @@ export default defineConfig(() => {
           },
         },
       },
+      // Guard against Vite 8 @vite/client crashing with
+      // "TypeError: Cannot read properties of undefined (reading 'send')"
+      // when HMR/WebSocket is disabled in the dev environment.
+      ...(process.env.DISABLE_HMR === 'true'
+        ? [
+            {
+              name: 'disable-vite-client-ws-when-hmr-off',
+              apply: 'serve' as const,
+              transform(code: string, id: string) {
+                if (
+                  !id.includes('@vite/client') &&
+                  !id.replace(/\\/g, '/').endsWith('/vite/dist/client/client.mjs')
+                ) {
+                  return null;
+                }
+                const patched = code
+                  .replace(
+                    'ws.send(JSON.stringify(data));',
+                    'if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(data));'
+                  )
+                  .replace(
+                    'else throw new SendBeforeConnectError("send was called before connect");',
+                    'else return;'
+                  )
+                  .replace(
+                    'transport.connect(createHMRHandler(handleMessage));',
+                    '/* HMR disabled: skip WebSocket connect */'
+                  );
+                return patched === code ? null : {code: patched, map: null};
+              },
+            },
+          ]
+        : []),
     ],
     resolve: {
       alias: {
@@ -117,6 +150,7 @@ export default defineConfig(() => {
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',
+      ws: process.env.DISABLE_HMR === 'true' ? false : undefined,
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

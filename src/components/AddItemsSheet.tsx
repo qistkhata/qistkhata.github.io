@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Info,
   Package,
   Plus,
   Search,
@@ -31,7 +32,14 @@ import {
   normalizeSearchText,
 } from '../utils/formatters';
 import type { BusinessItemSuggestion } from '../utils/itemSuggestions';
-import { buildAvailableQtyMap, formatStockQty, roundStockQty } from '../utils/stock';
+import {
+  PRESET_UNITS,
+  buildAvailableQtyMap,
+  findStockItemByNameAndSize,
+  formatStockQty,
+  roundStockQty,
+} from '../utils/stock';
+import { useVisualViewportFit } from '../hooks/useVisualViewportFit';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
 import {
@@ -54,7 +62,9 @@ interface AddItemsSheetProps {
   lang: Language;
   accent?: 'red' | 'green';
   mode?: 'sale' | 'purchase';
+  businessId?: string;
   initialItems: EntryItem[];
+  initialNewStockItems?: StockItem[];
   itemSuggestions?: BusinessItemSuggestion[];
   stockItems?: StockItem[];
   ledgerEntries?: LedgerEntry[];
@@ -65,7 +75,8 @@ interface AddItemsSheetProps {
   onSave: (
     items: EntryItem[],
     applyTotalAsAmount: boolean,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    newStockItems?: StockItem[]
   ) => void;
   onClose: () => void;
 }
@@ -84,7 +95,9 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   lang,
   accent = 'red',
   mode = 'sale',
+  businessId = '',
   initialItems,
+  initialNewStockItems = [],
   itemSuggestions = [],
   stockItems = [],
   ledgerEntries = [],
@@ -118,6 +131,17 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   const [stockPickerRowId, setStockPickerRowId] = useState<string | null>(null);
   const [stockSearch, setStockSearch] = useState('');
   const stockSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const stockPickerOverlayRef = useRef<HTMLDivElement | null>(null);
+  const newItemNameInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingNewItems, setPendingNewItems] = useState<StockItem[]>([]);
+  const [createItemMode, setCreateItemMode] = useState(false);
+  const [newItemName, setNewItemName] = useState('');
+  const [newItemUnit, setNewItemUnit] = useState('pcs');
+  const [newItemIsCustomUnit, setNewItemIsCustomUnit] = useState(false);
+  const [newItemCustomUnit, setNewItemCustomUnit] = useState('');
+  const [newItemSize, setNewItemSize] = useState('');
+  const [newItemSalePrice, setNewItemSalePrice] = useState('');
+  const [newItemError, setNewItemError] = useState('');
   const [updatePriceByRowId, setUpdatePriceByRowId] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -161,6 +185,13 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     setActiveNameRowId(null);
     setStockPickerRowId(null);
     setStockSearch('');
+    setCreateItemMode(false);
+    setNewItemError('');
+    setPendingNewItems(
+      isPurchaseMode && initialNewStockItems.length > 0
+        ? initialNewStockItems.map((it) => ({ ...it }))
+        : []
+    );
     if (nameBlurTimerRef.current !== null) {
       window.clearTimeout(nameBlurTimerRef.current);
       nameBlurTimerRef.current = null;
@@ -211,7 +242,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       setDiscardOpen(false);
       replaceNextRef.current = true;
     }
-  }, [open, initialItems, isPurchaseMode, initialUpdatePriceStockIds]);
+  }, [open, initialItems, initialNewStockItems, isPurchaseMode, initialUpdatePriceStockIds]);
 
   const currentSnapshot = JSON.stringify(
     rows.map((r) => [
@@ -229,9 +260,15 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   };
 
   const handleHeaderBack = () => {
+    if (createItemMode) {
+      setCreateItemMode(false);
+      setNewItemError('');
+      return;
+    }
     if (stockPickerRowId !== null) {
       setStockPickerRowId(null);
       setStockSearch('');
+      setCreateItemMode(false);
       return;
     }
     if (activeTarget !== null) {
@@ -250,13 +287,24 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   );
 
   useBackHandler(
-    open && stockPickerRowId !== null && !discardOpen,
+    open && stockPickerRowId !== null && !createItemMode && !discardOpen,
     BACK_PRIORITY.NESTED_KEYPAD + 5,
     () => {
       setStockPickerRowId(null);
       setStockSearch('');
     }
   );
+
+  useBackHandler(
+    open && stockPickerRowId !== null && createItemMode && !discardOpen,
+    BACK_PRIORITY.NESTED_KEYPAD + 10,
+    () => {
+      setCreateItemMode(false);
+      setNewItemError('');
+    }
+  );
+
+  useVisualViewportFit(open && stockPickerRowId !== null, stockPickerOverlayRef);
 
   // Keep sheet fitted to visualViewport when the mobile on-screen keyboard opens
   useEffect(() => {
@@ -322,10 +370,37 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     };
   }, [open, activeTarget]);
 
-  const activeStockItems = useMemo(
-    () => stockItems.filter((item) => !item.deletedAt),
-    [stockItems]
+  const activeStockItems = useMemo(() => {
+    const merged: StockItem[] = [];
+    const seen = new Set<string>();
+    for (const item of stockItems) {
+      if (item.deletedAt || seen.has(item.id)) continue;
+      seen.add(item.id);
+      merged.push(item);
+    }
+    if (isPurchaseMode) {
+      for (const item of pendingNewItems) {
+        if (item.deletedAt || seen.has(item.id)) continue;
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [stockItems, pendingNewItems, isPurchaseMode]);
+
+  const pendingNewItemIds = useMemo(
+    () => new Set(pendingNewItems.map((it) => it.id)),
+    [pendingNewItems]
   );
+
+  const duplicateExistingItem = useMemo(() => {
+    if (!open || !isPurchaseMode || !createItemMode) return null;
+    if (!newItemName.trim()) return null;
+    return findStockItemByNameAndSize(activeStockItems, {
+      name: newItemName,
+      size: newItemSize,
+    });
+  }, [open, isPurchaseMode, createItemMode, activeStockItems, newItemName, newItemSize]);
 
   const stockAvailableMap = useMemo(
     () =>
@@ -367,11 +442,17 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
 
   useEffect(() => {
     if (!open || !stockPickerRowId) return;
+    if (createItemMode) {
+      const timer = window.setTimeout(() => {
+        newItemNameInputRef.current?.focus();
+      }, 40);
+      return () => window.clearTimeout(timer);
+    }
     const timer = window.setTimeout(() => {
       stockSearchInputRef.current?.focus();
     }, 40);
     return () => window.clearTimeout(timer);
-  }, [open, stockPickerRowId]);
+  }, [open, stockPickerRowId, createItemMode]);
 
   const evalToDecimal = (raw: string): number => {
     const res = evaluateCalcExpression(raw);
@@ -543,12 +624,102 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     setIsNameFocused(false);
     setStockPickerRowId(null);
     setStockSearch('');
+    setCreateItemMode(false);
+    setNewItemError('');
     // Focus qty cell so the user can type quantity (including decimals) immediately
     replaceNextRef.current = true;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
     setActiveTarget({ rowId, field: 'qty' });
+  };
+
+  const openCreateNewItemForm = () => {
+    const activeRow = stockPickerRowId
+      ? rows.find((r) => r.id === stockPickerRowId)
+      : undefined;
+    const prefill = stockSearch.trim() || activeRow?.name.trim() || '';
+    setNewItemName(prefill);
+    setNewItemUnit('pcs');
+    setNewItemIsCustomUnit(false);
+    setNewItemCustomUnit('');
+    setNewItemSize('');
+    setNewItemSalePrice('');
+    setNewItemError('');
+    setCreateItemMode(true);
+  };
+
+  const handleCreateAndLinkNewItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stockPickerRowId) return;
+    const trimmedName = newItemName.trim();
+    if (!trimmedName) {
+      setNewItemError(ti.newItemNameRequired);
+      newItemNameInputRef.current?.focus();
+      return;
+    }
+
+    const effectiveUnit = newItemIsCustomUnit
+      ? newItemCustomUnit.trim()
+      : newItemUnit.trim();
+    const parsedSale =
+      newItemSalePrice.trim() !== '' ? parseFloat(newItemSalePrice) : undefined;
+    const now = new Date().toISOString();
+    const targetRow = rows.find((r) => r.id === stockPickerRowId);
+    const existingPriceRaw = targetRow?.priceRaw?.trim() || '';
+    const existingUnitPrice = existingPriceRaw ? evalToDecimal(existingPriceRaw) : 0;
+
+    const createdItem: StockItem = {
+      id: generateId('stk'),
+      businessId,
+      name: trimmedName,
+      unit: effectiveUnit || undefined,
+      size: newItemSize.trim() || undefined,
+      openingQty: 0,
+      purchasePrice: existingPriceRaw !== '' ? existingUnitPrice : undefined,
+      salePrice:
+        typeof parsedSale === 'number' && Number.isFinite(parsedSale) && parsedSale >= 0
+          ? parsedSale
+          : undefined,
+      lowStockLimit: 5,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      restoredAt: null,
+    };
+
+    const rowId = stockPickerRowId;
+    setPendingNewItems((prev) => [createdItem, ...prev]);
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== rowId) return r;
+        return {
+          ...r,
+          stockItemId: createdItem.id,
+          name: createdItem.name,
+        };
+      })
+    );
+    setUpdatePriceByRowId((prev) => {
+      if (!prev[rowId]) return prev;
+      const next = { ...prev };
+      delete next[rowId];
+      return next;
+    });
+    setActiveNameRowId(null);
+    setIsNameFocused(false);
+    setCreateItemMode(false);
+    setNewItemError('');
+    setStockPickerRowId(null);
+    setStockSearch('');
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    const existingQtyTrimmed = targetRow?.qtyRaw?.trim() || '';
+    if (!existingQtyTrimmed || existingQtyTrimmed === '1') {
+      replaceNextRef.current = true;
+      setActiveTarget({ rowId, field: 'qty' });
+    }
   };
 
   const handleUnlinkStockItem = (rowId: string) => {
@@ -586,12 +757,20 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   const buildValidItems = (): {
     items: EntryItem[];
     stockPriceUpdates: Array<{ stockItemId: string; purchasePrice: number }>;
+    newStockItems: StockItem[];
   } => {
     const validRows = computedRows.filter(
       (r) => r.name.trim().length > 0 || r.total > 0
     );
     const items: EntryItem[] = [];
     const priceUpdatesMap = new Map<string, number>();
+    const pendingById = new Map<string, StockItem>();
+    if (isPurchaseMode) {
+      for (const s of pendingNewItems) {
+        pendingById.set(s.id, { ...s, openingQty: 0 });
+      }
+    }
+    const referencedNewIds = new Set<string>();
 
     validRows.forEach((r, idx) => {
       const qty = r.qty > 0 ? normalizeDecimal(r.qty) : 1;
@@ -606,7 +785,17 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       };
       if (r.stockItemId) {
         built.stockItemId = r.stockItemId;
-        if (isPurchaseMode && updatePriceByRowId[r.id] && r.priceRaw.trim() !== '') {
+        if (isPurchaseMode && pendingById.has(r.stockItemId)) {
+          referencedNewIds.add(r.stockItemId);
+          if (r.priceRaw.trim() !== '') {
+            const draft = pendingById.get(r.stockItemId)!;
+            pendingById.set(r.stockItemId, {
+              ...draft,
+              openingQty: 0,
+              purchasePrice: unitPrice,
+            });
+          }
+        } else if (isPurchaseMode && updatePriceByRowId[r.id] && r.priceRaw.trim() !== '') {
           priceUpdatesMap.set(r.stockItemId, unitPrice);
         }
       }
@@ -616,21 +805,36 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     const stockPriceUpdates = Array.from(priceUpdatesMap.entries()).map(
       ([stockItemId, purchasePrice]) => ({ stockItemId, purchasePrice })
     );
-    return { items, stockPriceUpdates };
+    const newStockItems = isPurchaseMode
+      ? Array.from(referencedNewIds)
+          .map((id) => pendingById.get(id))
+          .filter((item): item is StockItem => Boolean(item))
+      : [];
+    return { items, stockPriceUpdates, newStockItems };
   };
 
   const handleUseTotal = () => {
-    const { items: valid, stockPriceUpdates } = buildValidItems();
+    const { items: valid, stockPriceUpdates, newStockItems } = buildValidItems();
     if (valid.length === 0 || grandTotal <= 0) {
       setError(ti.errEmptyItems);
       return;
     }
-    onSave(valid, true, isPurchaseMode ? stockPriceUpdates : undefined);
+    onSave(
+      valid,
+      true,
+      isPurchaseMode ? stockPriceUpdates : undefined,
+      isPurchaseMode ? newStockItems : undefined
+    );
   };
 
   const handleSaveWithoutOverwrite = () => {
-    const { items: valid, stockPriceUpdates } = buildValidItems();
-    onSave(valid, false, isPurchaseMode ? stockPriceUpdates : undefined);
+    const { items: valid, stockPriceUpdates, newStockItems } = buildValidItems();
+    onSave(
+      valid,
+      false,
+      isPurchaseMode ? stockPriceUpdates : undefined,
+      isPurchaseMode ? newStockItems : undefined
+    );
   };
 
   const actionBar = (
@@ -885,7 +1089,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                     );
                   })()}
                 </div>
-                {activeStockItems.length > 0 && (
+                {(isPurchaseMode || activeStockItems.length > 0) && (
                   <button
                     type="button"
                     onClick={() => {
@@ -897,6 +1101,8 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                       setIsNameFocused(false);
                       setActiveNameRowId(null);
                       setStockSearch('');
+                      setCreateItemMode(false);
+                      setNewItemError('');
                       setStockPickerRowId(row.id);
                     }}
                     aria-label={ti.stockPickerTitle}
@@ -941,6 +1147,14 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
+                </div>
+              )}
+
+              {/* Typed supplier purchase line not linked to stock */}
+              {isPurchaseMode && !linkedStockItem && row.name.trim().length > 0 && (
+                <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-semibold text-[#64748B]">
+                  <Info className="w-3 h-3 shrink-0" />
+                  <span>{ti.notAddedToStock}</span>
                 </div>
               )}
 
@@ -1015,26 +1229,28 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                 </div>
               )}
 
-              {/* Opt-in checkbox to update saved item's purchasePrice (OFF by default) */}
-              {isPurchaseMode && linkedStockItem && (
-                <label className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#334155] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(updatePriceByRowId[row.id])}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setUpdatePriceByRowId((prev) => {
-                        const next = { ...prev };
-                        if (checked) next[row.id] = true;
-                        else delete next[row.id];
-                        return next;
-                      });
-                    }}
-                    className="w-4 h-4 rounded border-[#CBD5E1] text-[#B91C1C] focus:ring-[#B91C1C]"
-                  />
-                  <span>{ti.updatePurchasePriceLabel}</span>
-                </label>
-              )}
+              {/* Opt-in checkbox to update saved item's purchasePrice (OFF by default; hidden for brand-new unsaved items whose price is taken automatically) */}
+              {isPurchaseMode &&
+                linkedStockItem &&
+                !pendingNewItemIds.has(linkedStockItem.id) && (
+                  <label className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#334155] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(updatePriceByRowId[row.id])}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setUpdatePriceByRowId((prev) => {
+                          const next = { ...prev };
+                          if (checked) next[row.id] = true;
+                          else delete next[row.id];
+                          return next;
+                        });
+                      }}
+                      className="w-4 h-4 rounded border-[#CBD5E1] text-[#B91C1C] focus:ring-[#B91C1C]"
+                    />
+                    <span>{ti.updatePurchasePriceLabel}</span>
+                  </label>
+                )}
 
               <div className="flex items-center justify-between pt-1 border-t border-[#F1F5F3] text-xs">
                 <span className="font-semibold text-[#4A5D56]">{ti.lineTotalLabel}</span>
@@ -1098,18 +1314,33 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       {/* Searchable Stock Item Picker Overlay */}
       {stockPickerRowId && (
         <div
+          ref={stockPickerOverlayRef}
           dir={dir}
           role="dialog"
           aria-modal="true"
-          aria-label={ti.stockPickerTitle}
+          aria-label={createItemMode ? ti.newItemTitle : ti.stockPickerTitle}
           className="fixed inset-0 z-[80] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full sm:max-w-md max-h-[82dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-2xl overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-[#EBF0EE] flex items-center justify-between gap-2 shrink-0">
+          <div className="w-full sm:max-w-md max-h-full sm:max-h-[82dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-2xl overflow-hidden">
+            <div className="px-3.5 py-2 border-b border-[#EBF0EE] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <Package className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
+                {createItemMode ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateItemMode(false);
+                      setNewItemError('');
+                    }}
+                    aria-label={t.back}
+                    className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-[#4A5D56] hover:bg-[#F1F5F3] shrink-0"
+                  >
+                    <BackIcon className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <Package className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
+                )}
                 <h3 className="text-sm sm:text-base font-bold text-[#0F1F1A] truncate">
-                  {ti.stockPickerTitle}
+                  {createItemMode ? ti.newItemTitle : ti.stockPickerTitle}
                 </h3>
               </div>
               <button
@@ -1117,108 +1348,299 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                 onClick={() => {
                   setStockPickerRowId(null);
                   setStockSearch('');
+                  setCreateItemMode(false);
+                  setNewItemError('');
                 }}
                 aria-label={t.close}
-                className="min-h-[34px] min-w-[34px] rounded-lg flex items-center justify-center text-[#4A5D56] hover:bg-[#F1F5F3]"
+                className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-[#4A5D56] hover:bg-[#F1F5F3]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="px-3.5 py-2.5 border-b border-[#EBF0EE] shrink-0">
-              <div className="relative">
-                <Search className="w-4 h-4 text-[#94A3B8] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
-                <input
-                  ref={stockSearchInputRef}
-                  type="text"
-                  dir="auto"
-                  value={stockSearch}
-                  onChange={(e) => setStockSearch(e.target.value)}
-                  placeholder={ti.stockSearchPlaceholder}
-                  className="w-full min-h-[40px] rounded-xl border border-[#CBD5E1] ps-9 pe-9 text-sm text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
-                />
-                {stockSearch && (
+            {createItemMode && isPurchaseMode ? (
+              <form
+                noValidate
+                onSubmit={handleCreateAndLinkNewItem}
+                className="flex-1 min-h-0 flex flex-col"
+              >
+                <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label
+                        htmlFor="picker-new-item-name"
+                        className="text-xs font-bold text-[#0F1F1A]"
+                      >
+                        {t.stock.nameLabel}
+                      </label>
+                      {newItemError && (
+                        <span
+                          role="alert"
+                          className="text-[11px] font-bold text-[#B91C1C]"
+                        >
+                          {newItemError}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      ref={newItemNameInputRef}
+                      id="picker-new-item-name"
+                      type="text"
+                      dir="auto"
+                      value={newItemName}
+                      onChange={(e) => {
+                        setNewItemName(e.target.value);
+                        if (newItemError) setNewItemError('');
+                      }}
+                      placeholder={t.stock.namePlaceholder}
+                      className={`w-full min-h-[38px] rounded-xl border px-3 text-sm text-[#0F1F1A] focus:outline-none ${
+                        newItemError
+                          ? 'border-[#B91C1C] focus:border-[#B91C1C]'
+                          : 'border-[#CBD5E1] focus:border-[var(--theme-primary)]'
+                      }`}
+                    />
+                  </div>
+
+                  {duplicateExistingItem && (
+                    <div
+                      role="alert"
+                      className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 flex items-start gap-1.5 text-xs text-amber-900 font-semibold">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                        <span className="leading-snug">
+                          {ti.newItemDuplicatePrompt(
+                            duplicateExistingItem.name,
+                            duplicateExistingItem.size
+                          )}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelectStockItem(stockPickerRowId, duplicateExistingItem)
+                        }
+                        className="shrink-0 min-h-[32px] px-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition"
+                      >
+                        {ti.useExistingItemBtn}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label
+                        htmlFor="picker-new-item-unit"
+                        className="block text-[11px] font-semibold text-[#4A5D56] mb-1"
+                      >
+                        {t.stock.unitLabel}
+                      </label>
+                      <select
+                        id="picker-new-item-unit"
+                        value={newItemIsCustomUnit ? 'custom' : newItemUnit}
+                        onChange={(e) => {
+                          if (e.target.value === 'custom') {
+                            setNewItemIsCustomUnit(true);
+                          } else {
+                            setNewItemIsCustomUnit(false);
+                            setNewItemUnit(e.target.value);
+                          }
+                        }}
+                        className="w-full min-h-[38px] rounded-xl border border-[#CBD5E1] px-2 text-sm bg-white text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
+                      >
+                        {PRESET_UNITS.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {t.stock.units?.[p.id] || p.labelEn}
+                          </option>
+                        ))}
+                        <option value="custom">+ {t.stock.customUnitLabel}</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="picker-new-item-size"
+                        className="block text-[11px] font-semibold text-[#4A5D56] mb-1 truncate"
+                      >
+                        {ti.newItemSizeOptional}
+                      </label>
+                      <input
+                        id="picker-new-item-size"
+                        type="text"
+                        dir="auto"
+                        value={newItemSize}
+                        onChange={(e) => setNewItemSize(e.target.value)}
+                        placeholder={t.stock.sizePlaceholder}
+                        className="w-full min-h-[38px] rounded-xl border border-[#CBD5E1] px-2.5 text-sm text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
+                      />
+                    </div>
+                  </div>
+
+                  {newItemIsCustomUnit && (
+                    <input
+                      type="text"
+                      dir="auto"
+                      value={newItemCustomUnit}
+                      onChange={(e) => setNewItemCustomUnit(e.target.value)}
+                      placeholder={t.stock.customUnitPlaceholder}
+                      className="w-full min-h-[36px] rounded-xl border border-[#CBD5E1] px-2.5 text-sm text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
+                    />
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="picker-new-item-sale-price"
+                      className="block text-[11px] font-semibold text-[#4A5D56] mb-1"
+                    >
+                      {ti.newItemSalePriceOptional}
+                    </label>
+                    <input
+                      id="picker-new-item-sale-price"
+                      type="number"
+                      step="any"
+                      min="0"
+                      inputMode="decimal"
+                      dir="ltr"
+                      value={newItemSalePrice}
+                      onChange={(e) => setNewItemSalePrice(e.target.value)}
+                      placeholder="0"
+                      className="w-full min-h-[38px] rounded-xl border border-[#CBD5E1] px-3 text-sm font-num text-left text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="shrink-0 px-3.5 py-2 pb-safe border-t border-[#EBF0EE] bg-white flex items-center justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setStockSearch('')}
-                    aria-label={t.close}
-                    className="absolute top-1/2 -translate-y-1/2 end-2 p-1 text-[#94A3B8] hover:text-[#475569]"
+                    onClick={() => {
+                      setCreateItemMode(false);
+                      setNewItemError('');
+                    }}
+                    className="min-h-[38px] px-3.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#334155] hover:bg-[#F1F5F3]"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    {t.cancel}
                   </button>
-                )}
-              </div>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#F1F5F3]">
-              {filteredStockPickerItems.length === 0 ? (
-                <div className="p-6 text-center text-sm text-[#64748B]">
-                  {ti.noStockMatches}
+                  <button
+                    type="submit"
+                    className="min-h-[38px] px-5 rounded-xl bg-[var(--theme-primary)] hover:bg-[var(--theme-primary-dark)] text-white text-sm font-bold shadow-sm transition"
+                  >
+                    {t.save}
+                  </button>
                 </div>
-              ) : (
-                filteredStockPickerItems.map((item) => {
-                  const avail = stockAvailableMap.get(item.id) ?? 0;
-                  const unitLabel = item.unit ? t.stock.units?.[item.unit] || item.unit : '';
-                  const lowLimit =
-                    typeof item.lowStockLimit === 'number' && Number.isFinite(item.lowStockLimit)
-                      ? item.lowStockLimit
-                      : 5;
-                  return (
+              </form>
+            ) : (
+              <>
+                <div className="px-3.5 py-2 border-b border-[#EBF0EE] space-y-2 shrink-0">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#94A3B8] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                    <input
+                      ref={stockSearchInputRef}
+                      type="text"
+                      dir="auto"
+                      value={stockSearch}
+                      onChange={(e) => setStockSearch(e.target.value)}
+                      placeholder={ti.stockSearchPlaceholder}
+                      className="w-full min-h-[40px] rounded-xl border border-[#CBD5E1] ps-9 pe-9 text-sm text-[#0F1F1A] focus:outline-none focus:border-[var(--theme-primary)]"
+                    />
+                    {stockSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setStockSearch('')}
+                        aria-label={t.close}
+                        className="absolute top-1/2 -translate-y-1/2 end-2 p-1 text-[#94A3B8] hover:text-[#475569]"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {isPurchaseMode && (
                     <button
-                      key={item.id}
                       type="button"
-                      onClick={() => handleSelectStockItem(stockPickerRowId, item)}
-                      className="w-full px-4 py-2.5 text-start flex items-center justify-between gap-2.5 hover:bg-[#F0FDF4] active:bg-[#DCFCE7] transition cursor-pointer"
+                      onClick={openCreateNewItemForm}
+                      className="w-full min-h-[38px] px-3 rounded-xl border border-dashed border-[var(--theme-primary)] bg-[var(--theme-primary-soft)]/50 text-[var(--theme-primary)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[var(--theme-primary-soft)] transition"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-sm font-bold text-[#0F1F1A] truncate">
-                            {item.name}
-                          </span>
-                          {item.size && (
-                            <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#334155]">
-                              {item.size}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs">
-                          <span
-                            className={`font-semibold font-num ${
-                              avail <= 0
-                                ? 'text-[#B91C1C]'
-                                : avail <= lowLimit
-                                  ? 'text-[#B45309]'
-                                  : 'text-[#15803D]'
-                            }`}
-                          >
-                            {ti.availableLabel(formatStockQty(avail), unitLabel)}
-                          </span>
-                          {item.company && (
-                            <span className="text-[#64748B] truncate">• {item.company}</span>
-                          )}
-                        </div>
-                      </div>
-                      {(() => {
-                        const displayPrice = isPurchaseMode
-                          ? item.purchasePrice
-                          : item.salePrice;
-                        if (typeof displayPrice !== 'number' || displayPrice <= 0) {
-                          return null;
-                        }
-                        return (
-                          <span
-                            className="text-xs font-extrabold font-num text-[#0B6B4F] bg-[#F1F5F3] px-2 py-1 rounded-lg shrink-0"
-                            dir="ltr"
-                          >
-                            {formatExactPKR(displayPrice)}
-                          </span>
-                        );
-                      })()}
+                      <span>{ti.newItemBtn}</span>
                     </button>
-                  );
-                })
-              )}
-            </div>
+                  )}
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#F1F5F3]">
+                  {filteredStockPickerItems.length === 0 ? (
+                    <div className="p-5 text-center space-y-3">
+                      <p className="text-sm text-[#64748B]">{ti.noStockMatches}</p>
+                    </div>
+                  ) : (
+                    filteredStockPickerItems.map((item) => {
+                      const avail = stockAvailableMap.get(item.id) ?? 0;
+                      const unitLabel = item.unit
+                        ? t.stock.units?.[item.unit] || item.unit
+                        : '';
+                      const lowLimit =
+                        typeof item.lowStockLimit === 'number' &&
+                        Number.isFinite(item.lowStockLimit)
+                          ? item.lowStockLimit
+                          : 5;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleSelectStockItem(stockPickerRowId, item)}
+                          className="w-full px-4 py-2.5 text-start flex items-center justify-between gap-2.5 hover:bg-[#F0FDF4] active:bg-[#DCFCE7] transition cursor-pointer"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-sm font-bold text-[#0F1F1A] truncate">
+                                {item.name}
+                              </span>
+                              {item.size && (
+                                <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#334155]">
+                                  {item.size}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 mt-0.5 text-xs">
+                              <span
+                                className={`font-semibold font-num ${
+                                  avail <= 0
+                                    ? 'text-[#B91C1C]'
+                                    : avail <= lowLimit
+                                      ? 'text-[#B45309]'
+                                      : 'text-[#15803D]'
+                                }`}
+                              >
+                                {ti.availableLabel(formatStockQty(avail), unitLabel)}
+                              </span>
+                              {item.company && (
+                                <span className="text-[#64748B] truncate">
+                                  • {item.company}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {(() => {
+                            const displayPrice = isPurchaseMode
+                              ? item.purchasePrice
+                              : item.salePrice;
+                            if (typeof displayPrice !== 'number' || displayPrice <= 0) {
+                              return null;
+                            }
+                            return (
+                              <span
+                                className="text-xs font-extrabold font-num text-[#0B6B4F] bg-[#F1F5F3] px-2 py-1 rounded-lg shrink-0"
+                                dir="ltr"
+                              >
+                                {formatExactPKR(displayPrice)}
+                              </span>
+                            );
+                          })()}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

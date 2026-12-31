@@ -1851,18 +1851,25 @@ export async function saveSupplierEntry(
     accountId: string | null;
     supplierName: string;
   },
-  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+  newStockItems?: StockItem[]
 ): Promise<AppSettings> {
   const db = await openDatabase();
   const nowISO = new Date().toISOString();
+  const hasNewStockItems =
+    entry.type === 'purchase' &&
+    !entry.deletedAt &&
+    Array.isArray(newStockItems) &&
+    newStockItems.length > 0;
   const hasStockUpdates =
     entry.type === 'purchase' &&
     !entry.deletedAt &&
     Array.isArray(stockPriceUpdates) &&
     stockPriceUpdates.length > 0;
-  const stores = hasStockUpdates
-    ? ['supplierEntries', 'stockItems', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta']
-    : ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'];
+  const stores =
+    hasStockUpdates || hasNewStockItems
+      ? ['supplierEntries', 'stockItems', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta']
+      : ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'];
   const tx = db.transaction(stores, 'readwrite');
   const savedEntry: SupplierEntry = {
     ...entry,
@@ -1870,6 +1877,26 @@ export async function saveSupplierEntry(
     deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
   };
   tx.objectStore('supplierEntries').put(savedEntry);
+
+  if (hasNewStockItems && newStockItems) {
+    const stockStore = tx.objectStore('stockItems');
+    for (const item of newStockItems) {
+      if (!item.id || !item.name?.trim()) continue;
+      const existingItem = await reqToPromise<StockItem | undefined>(
+        stockStore.get(item.id)
+      );
+      if (existingItem) continue;
+      stockStore.put({
+        ...item,
+        businessId: savedEntry.businessId,
+        name: item.name.trim(),
+        openingQty: 0,
+        createdAt: item.createdAt || nowISO,
+        updatedAt: nowISO,
+        deletedAt: null,
+      });
+    }
+  }
 
   if (hasStockUpdates && stockPriceUpdates) {
     const stockStore = tx.objectStore('stockItems');
@@ -1941,18 +1968,25 @@ export async function updateSupplierEntry(
     defaultAccountId?: string;
     supplierName: string;
   },
-  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+  newStockItems?: StockItem[]
 ): Promise<AppSettings> {
   const db = await openDatabase();
   const nowISO = new Date().toISOString();
+  const hasNewStockItems =
+    entry.type === 'purchase' &&
+    !entry.deletedAt &&
+    Array.isArray(newStockItems) &&
+    newStockItems.length > 0;
   const hasStockUpdates =
     entry.type === 'purchase' &&
     !entry.deletedAt &&
     Array.isArray(stockPriceUpdates) &&
     stockPriceUpdates.length > 0;
-  const stores = hasStockUpdates
-    ? ['supplierEntries', 'stockItems', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta']
-    : ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'];
+  const stores =
+    hasStockUpdates || hasNewStockItems
+      ? ['supplierEntries', 'stockItems', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta']
+      : ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'];
   const tx = db.transaction(stores, 'readwrite');
   const savedEntry: SupplierEntry = {
     ...entry,
@@ -1960,6 +1994,26 @@ export async function updateSupplierEntry(
     deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
   };
   tx.objectStore('supplierEntries').put(savedEntry);
+
+  if (hasNewStockItems && newStockItems) {
+    const stockStore = tx.objectStore('stockItems');
+    for (const item of newStockItems) {
+      if (!item.id || !item.name?.trim()) continue;
+      const existingItem = await reqToPromise<StockItem | undefined>(
+        stockStore.get(item.id)
+      );
+      if (existingItem) continue;
+      stockStore.put({
+        ...item,
+        businessId: savedEntry.businessId,
+        name: item.name.trim(),
+        openingQty: 0,
+        createdAt: item.createdAt || nowISO,
+        updatedAt: nowISO,
+        deletedAt: null,
+      });
+    }
+  }
 
   if (hasStockUpdates && stockPriceUpdates) {
     const stockStore = tx.objectStore('stockItems');

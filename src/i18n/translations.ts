@@ -649,6 +649,14 @@ export interface TranslationStrings {
     overStockWarning: (available: string, shortBy: string, unit?: string) => string;
     unlinkStockAria: string;
     updatePurchasePriceLabel: string;
+    newItemBtn: string;
+    newItemTitle: string;
+    newItemNameRequired: string;
+    newItemSizeOptional: string;
+    newItemSalePriceOptional: string;
+    newItemDuplicatePrompt: (name: string, size?: string) => string;
+    useExistingItemBtn: string;
+    notAddedToStock: string;
   };
 
   entryDetails: {
@@ -2050,6 +2058,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `صرف ${available}${unit ? ` ${unit}` : ''} دستیاب ہے (${shortBy} کم) — پھر بھی محفوظ کر سکتے ہیں۔`,
       unlinkStockAria: 'سٹاک لنک ہٹائیں',
       updatePurchasePriceLabel: 'آئٹم کی خرید قیمت اپ ڈیٹ کریں',
+      newItemBtn: '+ نیا آئٹم',
+      newItemTitle: 'نیا سٹاک آئٹم',
+      newItemNameRequired: 'آئٹم کا نام لکھیں',
+      newItemSizeOptional: 'سائز / پیک (اختیاری)',
+      newItemSalePriceOptional: 'فروخت قیمت (اختیاری)',
+      newItemDuplicatePrompt: (name, size) =>
+        `"${name}${size ? ` (${size})` : ''}" اس کاروبار میں پہلے سے موجود ہے۔`,
+      useExistingItemBtn: 'موجودہ استعمال کریں',
+      notAddedToStock: 'سٹاک میں شامل نہیں',
     },
 
     entryDetails: {
@@ -3668,6 +3685,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `Sirf ${available}${unit ? ` ${unit}` : ''} dastiyab hai (${shortBy} kam) — phir bhi save kar sakte hain.`,
       unlinkStockAria: 'Stock link hatayein',
       updatePurchasePriceLabel: 'Item ki khareed qeemat update karein',
+      newItemBtn: '+ Naya item',
+      newItemTitle: 'Naya stock item',
+      newItemNameRequired: 'Item ka naam likhein',
+      newItemSizeOptional: 'Size / pack (ikhtiyari)',
+      newItemSalePriceOptional: 'Sale qeemat (ikhtiyari)',
+      newItemDuplicatePrompt: (name, size) =>
+        `"${name}${size ? ` (${size})` : ''}" is karobar mein pehle se mojood hai.`,
+      useExistingItemBtn: 'Mojooda istemal karein',
+      notAddedToStock: 'Stock mein shamil nahi',
     },
 
     entryDetails: {
@@ -5294,6 +5320,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `Only ${available}${unit ? ` ${unit}` : ''} available (short by ${shortBy}). You can still save.`,
       unlinkStockAria: 'Unlink stock item',
       updatePurchasePriceLabel: "Update item's purchase price",
+      newItemBtn: '+ New item',
+      newItemTitle: 'New stock item',
+      newItemNameRequired: 'Enter item name',
+      newItemSizeOptional: 'Size / pack (optional)',
+      newItemSalePriceOptional: 'Sale price (optional)',
+      newItemDuplicatePrompt: (name, size) =>
+        `"${name}${size ? ` (${size})` : ''}" already exists in this business.`,
+      useExistingItemBtn: 'Use existing',
+      notAddedToStock: 'Not added to stock',
     },
 
     entryDetails: {
@@ -6919,6 +6954,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `یوازې ${available}${unit ? ` ${unit}` : ''} شته (${shortBy} کم) — بیا هم خوندي کولای شئ.`,
       unlinkStockAria: 'د سټاک تړاو لیرې کړئ',
       updatePurchasePriceLabel: 'د توکي د پیرود بیه تازه کړئ',
+      newItemBtn: '+ نوی توکی',
+      newItemTitle: 'نوی سټاک توکی',
+      newItemNameRequired: 'د توکي نوم ولیکئ',
+      newItemSizeOptional: 'سایز / پیک (اختیاري)',
+      newItemSalePriceOptional: 'د پلور بیه (اختیاري)',
+      newItemDuplicatePrompt: (name, size) =>
+        `"${name}${size ? ` (${size})` : ''}" په دې کاروبار کې مخکې له مخکې شته.`,
+      useExistingItemBtn: 'موجود وکاروئ',
+      notAddedToStock: 'په سټاک کې ندی شامل',
     },
 
     entryDetails: {

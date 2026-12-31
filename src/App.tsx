@@ -1422,7 +1422,8 @@ export default function App() {
   const handleSaveSupplierEntry = async (
     entry: SupplierEntry,
     walletAccountId?: string | null,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    newStockItems?: StockItem[]
   ) => {
     const supplierName =
       activeSnapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
@@ -1435,7 +1436,8 @@ export default function App() {
         accountId: resolvedWalletAccountId,
         supplierName,
       },
-      stockPriceUpdates
+      stockPriceUpdates,
+      newStockItems
     );
     await reloadData();
     setSupplierEntrySheet((prev) => ({
@@ -1449,7 +1451,8 @@ export default function App() {
 
   const handleUpdateSupplierEntry = async (
     entry: SupplierEntry,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    newStockItems?: StockItem[]
   ) => {
     const supplierName =
       activeSnapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
@@ -1460,7 +1463,8 @@ export default function App() {
         defaultAccountId: defaultBusinessWalletAccountId,
         supplierName,
       },
-      stockPriceUpdates
+      stockPriceUpdates,
+      newStockItems
     );
     await reloadData();
     setSupplierEntrySheet((prev) => ({

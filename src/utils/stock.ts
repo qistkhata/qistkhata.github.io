@@ -369,6 +369,36 @@ export function findDuplicateStockItem(
 }
 
 /**
+ * Checks if an active item in the business already has the same name and size
+ * (case-insensitive, whitespace-normalized). Used when creating a new item
+ * directly inside the supplier purchase stock picker.
+ */
+export function findStockItemByNameAndSize(
+  items: ReadonlyArray<StockItem>,
+  candidate: {
+    id?: string;
+    name: string;
+    size?: string;
+  }
+): StockItem | null {
+  const norm = (v?: string) => (v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const cName = norm(candidate.name);
+  if (!cName) return null;
+  const cSize = norm(candidate.size);
+
+  for (const item of items) {
+    if (item.deletedAt) continue;
+    if (candidate.id && item.id === candidate.id) continue;
+
+    if (norm(item.name) === cName && norm(item.size) === cSize) {
+      return item;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Formats numeric quantity removing trailing floating point noise while
  * preserving significant decimals (e.g. 2.5 -> '2.5', 3.0 -> '3').
  */
