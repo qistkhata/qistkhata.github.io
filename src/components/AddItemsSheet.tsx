@@ -11,7 +11,13 @@ import {
   X,
 } from 'lucide-react';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
-import type { EntryItem, Language, LedgerEntry, StockItem } from '../types/models';
+import type {
+  EntryItem,
+  Language,
+  LedgerEntry,
+  StockItem,
+  SupplierEntry,
+} from '../types/models';
 import {
   applyCalcKeyWithReplace,
   evaluateCalcExpression,
@@ -47,12 +53,20 @@ interface AddItemsSheetProps {
   open: boolean;
   lang: Language;
   accent?: 'red' | 'green';
+  mode?: 'sale' | 'purchase';
   initialItems: EntryItem[];
   itemSuggestions?: BusinessItemSuggestion[];
   stockItems?: StockItem[];
   ledgerEntries?: LedgerEntry[];
+  supplierEntries?: SupplierEntry[];
   excludeEntryId?: string;
-  onSave: (items: EntryItem[], applyTotalAsAmount: boolean) => void;
+  excludePurchaseEntryId?: string;
+  initialUpdatePriceStockIds?: string[];
+  onSave: (
+    items: EntryItem[],
+    applyTotalAsAmount: boolean,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+  ) => void;
   onClose: () => void;
 }
 
@@ -69,11 +83,15 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   open,
   lang,
   accent = 'red',
+  mode = 'sale',
   initialItems,
   itemSuggestions = [],
   stockItems = [],
   ledgerEntries = [],
+  supplierEntries = [],
   excludeEntryId,
+  excludePurchaseEntryId,
+  initialUpdatePriceStockIds = [],
   onSave,
   onClose,
 }) => {
@@ -100,9 +118,11 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   const [stockPickerRowId, setStockPickerRowId] = useState<string | null>(null);
   const [stockSearch, setStockSearch] = useState('');
   const stockSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const [updatePriceByRowId, setUpdatePriceByRowId] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
   const initialSnapshotRef = useRef('');
+  const isPurchaseMode = mode === 'purchase';
 
   const isFieldFocused = isNameFocused || activeTarget !== null;
 
@@ -157,9 +177,25 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           stockItemId: it.stockItemId || undefined,
         };
       });
+      const seededUpdatePrice: Record<string, boolean> = {};
+      if (isPurchaseMode && initialUpdatePriceStockIds.length > 0) {
+        const wanted = new Set(initialUpdatePriceStockIds);
+        for (const r of seeded) {
+          if (r.stockItemId && wanted.has(r.stockItemId)) {
+            seededUpdatePrice[r.id] = true;
+          }
+        }
+      }
       setRows(seeded);
+      setUpdatePriceByRowId(seededUpdatePrice);
       initialSnapshotRef.current = JSON.stringify(
-        seeded.map((r) => [r.name, r.qtyRaw, r.priceRaw, r.stockItemId || ''])
+        seeded.map((r) => [
+          r.name,
+          r.qtyRaw,
+          r.priceRaw,
+          r.stockItemId || '',
+          Boolean(seededUpdatePrice[r.id]),
+        ])
       );
       setActiveTarget(null);
       setDiscardOpen(false);
@@ -167,17 +203,24 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     } else {
       const first = makeEmptyRow();
       setRows([first]);
+      setUpdatePriceByRowId({});
       initialSnapshotRef.current = JSON.stringify([
-        [first.name, first.qtyRaw, first.priceRaw, first.stockItemId || ''],
+        [first.name, first.qtyRaw, first.priceRaw, first.stockItemId || '', false],
       ]);
       setActiveTarget(null);
       setDiscardOpen(false);
       replaceNextRef.current = true;
     }
-  }, [open, initialItems]);
+  }, [open, initialItems, isPurchaseMode, initialUpdatePriceStockIds]);
 
   const currentSnapshot = JSON.stringify(
-    rows.map((r) => [r.name, r.qtyRaw, r.priceRaw, r.stockItemId || ''])
+    rows.map((r) => [
+      r.name,
+      r.qtyRaw,
+      r.priceRaw,
+      r.stockItemId || '',
+      Boolean(updatePriceByRowId[r.id]),
+    ])
   );
   const isDirty = open && currentSnapshot !== initialSnapshotRef.current;
 
@@ -285,8 +328,19 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   );
 
   const stockAvailableMap = useMemo(
-    () => buildAvailableQtyMap(activeStockItems, ledgerEntries, { excludeEntryId }),
-    [activeStockItems, ledgerEntries, excludeEntryId]
+    () =>
+      buildAvailableQtyMap(activeStockItems, ledgerEntries, {
+        excludeEntryId,
+        supplierEntries,
+        excludePurchaseEntryId,
+      }),
+    [
+      activeStockItems,
+      ledgerEntries,
+      excludeEntryId,
+      supplierEntries,
+      excludePurchaseEntryId,
+    ]
   );
 
   const stockById = useMemo(() => {
@@ -460,19 +514,31 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     setRows((prev) =>
       prev.map((r) => {
         if (r.id !== rowId) return r;
-        const salePrice =
-          typeof item.salePrice === 'number' && Number.isFinite(item.salePrice) && item.salePrice > 0
-            ? String(item.salePrice)
+        const unitSourcePrice = isPurchaseMode ? item.purchasePrice : item.salePrice;
+        const formattedPrice =
+          typeof unitSourcePrice === 'number' &&
+          Number.isFinite(unitSourcePrice) &&
+          unitSourcePrice > 0
+            ? String(unitSourcePrice)
             : '';
         return {
           ...r,
           stockItemId: item.id,
           name: item.name,
-          priceRaw: salePrice,
+          priceRaw: formattedPrice,
           qtyRaw: '',
         };
       })
     );
+    // Always keep "Update item's purchase price" OFF by default when picking an item
+    if (isPurchaseMode) {
+      setUpdatePriceByRowId((prev) => {
+        if (!prev[rowId]) return prev;
+        const next = { ...prev };
+        delete next[rowId];
+        return next;
+      });
+    }
     setActiveNameRowId(null);
     setIsNameFocused(false);
     setStockPickerRowId(null);
@@ -489,6 +555,12 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     setRows((prev) =>
       prev.map((r) => (r.id === rowId ? { ...r, stockItemId: undefined } : r))
     );
+    setUpdatePriceByRowId((prev) => {
+      if (!prev[rowId]) return prev;
+      const next = { ...prev };
+      delete next[rowId];
+      return next;
+    });
   };
 
   const handleAddRow = () => {
@@ -511,39 +583,54 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     });
   };
 
-  const buildValidItems = (): EntryItem[] => {
-    return computedRows
-      .filter((r) => r.name.trim().length > 0 || r.total > 0)
-      .map((r, idx) => {
-        const qty = r.qty > 0 ? normalizeDecimal(r.qty) : 1;
-        const unitPrice = normalizeDecimal(Math.max(0, r.unitPrice));
-        const total = normalizeDecimal(Math.max(0, qty * unitPrice));
-        const built: EntryItem = {
-          id: r.id,
-          name: r.name.trim() || `#${idx + 1}`,
-          qty,
-          unitPrice,
-          total,
-        };
-        if (r.stockItemId) {
-          built.stockItemId = r.stockItemId;
+  const buildValidItems = (): {
+    items: EntryItem[];
+    stockPriceUpdates: Array<{ stockItemId: string; purchasePrice: number }>;
+  } => {
+    const validRows = computedRows.filter(
+      (r) => r.name.trim().length > 0 || r.total > 0
+    );
+    const items: EntryItem[] = [];
+    const priceUpdatesMap = new Map<string, number>();
+
+    validRows.forEach((r, idx) => {
+      const qty = r.qty > 0 ? normalizeDecimal(r.qty) : 1;
+      const unitPrice = normalizeDecimal(Math.max(0, r.unitPrice));
+      const total = normalizeDecimal(Math.max(0, qty * unitPrice));
+      const built: EntryItem = {
+        id: r.id,
+        name: r.name.trim() || `#${idx + 1}`,
+        qty,
+        unitPrice,
+        total,
+      };
+      if (r.stockItemId) {
+        built.stockItemId = r.stockItemId;
+        if (isPurchaseMode && updatePriceByRowId[r.id] && r.priceRaw.trim() !== '') {
+          priceUpdatesMap.set(r.stockItemId, unitPrice);
         }
-        return built;
-      });
+      }
+      items.push(built);
+    });
+
+    const stockPriceUpdates = Array.from(priceUpdatesMap.entries()).map(
+      ([stockItemId, purchasePrice]) => ({ stockItemId, purchasePrice })
+    );
+    return { items, stockPriceUpdates };
   };
 
   const handleUseTotal = () => {
-    const valid = buildValidItems();
+    const { items: valid, stockPriceUpdates } = buildValidItems();
     if (valid.length === 0 || grandTotal <= 0) {
       setError(ti.errEmptyItems);
       return;
     }
-    onSave(valid, true);
+    onSave(valid, true, isPurchaseMode ? stockPriceUpdates : undefined);
   };
 
   const handleSaveWithoutOverwrite = () => {
-    const valid = buildValidItems();
-    onSave(valid, false);
+    const { items: valid, stockPriceUpdates } = buildValidItems();
+    onSave(valid, false, isPurchaseMode ? stockPriceUpdates : undefined);
   };
 
   const actionBar = (
@@ -634,7 +721,9 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
               ? draftQtyByStockId.get(linkedStockItem.id) ?? 0
               : 0;
             const isOverStock =
-              linkedAvailable !== null && totalDraftQtyForLinked > linkedAvailable;
+              !isPurchaseMode &&
+              linkedAvailable !== null &&
+              totalDraftQtyForLinked > linkedAvailable;
             const shortBy = isOverStock
               ? roundStockQty(totalDraftQtyForLinked - linkedAvailable)
               : 0;
@@ -750,14 +839,22 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                                   {ti.availableLabel(formatStockQty(avail), uLabel)}
                                 </span>
                               </div>
-                              {typeof st.salePrice === 'number' && st.salePrice > 0 && (
-                                <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F3] text-xs font-bold font-num text-[#0B6B4F] shrink-0"
-                                  dir="ltr"
-                                >
-                                  {formatExactPKR(st.salePrice)}
-                                </span>
-                              )}
+                              {(() => {
+                                const displayPrice = isPurchaseMode
+                                  ? st.purchasePrice
+                                  : st.salePrice;
+                                if (typeof displayPrice !== 'number' || displayPrice <= 0) {
+                                  return null;
+                                }
+                                return (
+                                  <span
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F3] text-xs font-bold font-num text-[#0B6B4F] shrink-0"
+                                    dir="ltr"
+                                  >
+                                    {formatExactPKR(displayPrice)}
+                                  </span>
+                                );
+                              })()}
                             </button>
                           );
                         })}
@@ -901,7 +998,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                 </div>
               </div>
 
-              {/* Non-blocking over-stock warning */}
+              {/* Non-blocking over-stock warning (sales only) */}
               {isOverStock && linkedAvailable !== null && (
                 <div
                   role="alert"
@@ -916,6 +1013,27 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                     )}
                   </span>
                 </div>
+              )}
+
+              {/* Opt-in checkbox to update saved item's purchasePrice (OFF by default) */}
+              {isPurchaseMode && linkedStockItem && (
+                <label className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#334155] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(updatePriceByRowId[row.id])}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setUpdatePriceByRowId((prev) => {
+                        const next = { ...prev };
+                        if (checked) next[row.id] = true;
+                        else delete next[row.id];
+                        return next;
+                      });
+                    }}
+                    className="w-4 h-4 rounded border-[#CBD5E1] text-[#B91C1C] focus:ring-[#B91C1C]"
+                  />
+                  <span>{ti.updatePurchasePriceLabel}</span>
+                </label>
               )}
 
               <div className="flex items-center justify-between pt-1 border-t border-[#F1F5F3] text-xs">
@@ -1080,14 +1198,22 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                           )}
                         </div>
                       </div>
-                      {typeof item.salePrice === 'number' && item.salePrice > 0 && (
-                        <span
-                          className="text-xs font-extrabold font-num text-[#0B6B4F] bg-[#F1F5F3] px-2 py-1 rounded-lg shrink-0"
-                          dir="ltr"
-                        >
-                          {formatExactPKR(item.salePrice)}
-                        </span>
-                      )}
+                      {(() => {
+                        const displayPrice = isPurchaseMode
+                          ? item.purchasePrice
+                          : item.salePrice;
+                        if (typeof displayPrice !== 'number' || displayPrice <= 0) {
+                          return null;
+                        }
+                        return (
+                          <span
+                            className="text-xs font-extrabold font-num text-[#0B6B4F] bg-[#F1F5F3] px-2 py-1 rounded-lg shrink-0"
+                            dir="ltr"
+                          >
+                            {formatExactPKR(displayPrice)}
+                          </span>
+                        );
+                      })()}
                     </button>
                   );
                 })

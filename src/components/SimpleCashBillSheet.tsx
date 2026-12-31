@@ -27,6 +27,7 @@ import type {
   Language,
   LedgerEntry,
   StockItem,
+  SupplierEntry,
   WalletAccount,
 } from '../types/models';
 import {
@@ -79,6 +80,7 @@ interface SimpleCashBillSheetProps {
   defaultWalletAccountId?: string;
   itemSuggestions?: BusinessItemSuggestion[];
   stockItems?: StockItem[];
+  supplierEntries?: SupplierEntry[];
   /** Newly created customer ID passed back from CustomerFormModal */
   externallySelectedCustomerId?: string | null;
   onConsumeExternalCustomer?: () => void;
@@ -110,6 +112,7 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
   defaultWalletAccountId,
   itemSuggestions = [],
   stockItems = [],
+  supplierEntries = [],
   externallySelectedCustomerId,
   onConsumeExternalCustomer,
   externalModalOpen = false,
@@ -1127,6 +1130,7 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
         itemSuggestions={itemSuggestions}
         stockItems={stockItems}
         ledgerEntries={ledgerEntries}
+        supplierEntries={supplierEntries}
         onSave={(nextItems, applyTotalAsAmount) => {
           setItems(nextItems);
           if (applyTotalAsAmount) {

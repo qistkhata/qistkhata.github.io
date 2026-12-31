@@ -1,4 +1,4 @@
-import type { LedgerEntry, StockItem } from '../types/models';
+import type { LedgerEntry, StockItem, SupplierEntry } from '../types/models';
 
 /**
  * Standard preset units required for inventory items.
@@ -44,6 +44,16 @@ export function isStockAffectingBillEntry(entry: LedgerEntry): boolean {
 }
 
 /**
+ * Returns true if the supplier entry represents a supplier purchase whose linked
+ * line items should increase available stock.
+ * Payment entries (`payment`) and soft-deleted entries never affect stock.
+ */
+export function isStockAffectingPurchaseEntry(entry: SupplierEntry): boolean {
+  if (entry.deletedAt) return false;
+  return entry.type === 'purchase';
+}
+
+/**
  * Builds a map of stockItemId -> total sold quantity summed across all
  * non-deleted customer bill lines linked by `stockItemId`.
  * Optionally scopes to a single businessId and/or excludes one entry ID
@@ -82,6 +92,44 @@ export function buildSoldQtyMap(
 }
 
 /**
+ * Builds a map of stockItemId -> total purchased quantity summed across all
+ * non-deleted supplier purchase lines linked by `stockItemId`.
+ * Optionally scopes to a single businessId and/or excludes one purchase entry ID
+ * (used when editing an existing purchase so its own lines aren't double-counted).
+ */
+export function buildPurchasedQtyMap(
+  supplierEntries: ReadonlyArray<SupplierEntry> | undefined,
+  options?: {
+    businessId?: string;
+    excludePurchaseEntryId?: string;
+  }
+): Map<string, number> {
+  const purchasedMap = new Map<string, number>();
+  if (!supplierEntries || supplierEntries.length === 0) return purchasedMap;
+
+  const businessId = options?.businessId;
+  const excludePurchaseEntryId = options?.excludePurchaseEntryId;
+
+  for (const entry of supplierEntries) {
+    if (!isStockAffectingPurchaseEntry(entry)) continue;
+    if (businessId && entry.businessId !== businessId) continue;
+    if (excludePurchaseEntryId && entry.id === excludePurchaseEntryId) continue;
+    if (!entry.items || entry.items.length === 0) continue;
+
+    for (const line of entry.items) {
+      if (!line.stockItemId) continue;
+      const lineQty =
+        typeof line.qty === 'number' && Number.isFinite(line.qty) ? line.qty : 0;
+      if (lineQty <= 0) continue;
+      const prev = purchasedMap.get(line.stockItemId) ?? 0;
+      purchasedMap.set(line.stockItemId, roundStockQty(prev + lineQty));
+    }
+  }
+
+  return purchasedMap;
+}
+
+/**
  * Total sold quantity for a single stock item derived from non-deleted
  * customer bill lines linked by `stockItemId`.
  */
@@ -98,8 +146,24 @@ export function computeStockItemSoldQty(
 }
 
 /**
+ * Total purchased quantity for a single stock item derived from non-deleted
+ * supplier purchase lines linked by `stockItemId`.
+ */
+export function computeStockItemPurchasedQty(
+  stockItemId: string,
+  supplierEntries: ReadonlyArray<SupplierEntry> | undefined,
+  options?: {
+    businessId?: string;
+    excludePurchaseEntryId?: string;
+  }
+): number {
+  if (!stockItemId || !supplierEntries || supplierEntries.length === 0) return 0;
+  return buildPurchasedQtyMap(supplierEntries, options).get(stockItemId) ?? 0;
+}
+
+/**
  * Single source of truth for an item's current available quantity:
- *   available = openingQty (base) - sum(non-deleted linked customer bill line qty)
+ *   available = openingQty (base) + sum(non-deleted linked purchase qty) - sum(non-deleted linked sale qty)
  * NEVER store a running counter in DB so edits, deletes, and two-device sync stay exact.
  */
 export function computeStockItemQty(
@@ -107,40 +171,59 @@ export function computeStockItemQty(
   ledgerEntries?: ReadonlyArray<LedgerEntry>,
   options?: {
     excludeEntryId?: string;
+    excludePurchaseEntryId?: string;
     soldQtyOverride?: number;
+    purchasedQtyOverride?: number;
+    supplierEntries?: ReadonlyArray<SupplierEntry>;
   }
 ): number {
   const baseQty =
     typeof item.openingQty === 'number' && Number.isFinite(item.openingQty)
       ? item.openingQty
       : 0;
-  if (typeof options?.soldQtyOverride === 'number' && Number.isFinite(options.soldQtyOverride)) {
-    return roundStockQty(baseQty - options.soldQtyOverride);
-  }
-  if (!ledgerEntries) {
-    return roundStockQty(baseQty);
-  }
-  const soldQty = computeStockItemSoldQty(item.id, ledgerEntries, {
-    businessId: item.businessId,
-    excludeEntryId: options?.excludeEntryId,
-  });
-  return roundStockQty(baseQty - soldQty);
+
+  const soldQty =
+    typeof options?.soldQtyOverride === 'number' && Number.isFinite(options.soldQtyOverride)
+      ? options.soldQtyOverride
+      : ledgerEntries
+        ? computeStockItemSoldQty(item.id, ledgerEntries, {
+            businessId: item.businessId,
+            excludeEntryId: options?.excludeEntryId,
+          })
+        : 0;
+
+  const purchasedQty =
+    typeof options?.purchasedQtyOverride === 'number' &&
+    Number.isFinite(options.purchasedQtyOverride)
+      ? options.purchasedQtyOverride
+      : options?.supplierEntries
+        ? computeStockItemPurchasedQty(item.id, options.supplierEntries, {
+            businessId: item.businessId,
+            excludePurchaseEntryId: options?.excludePurchaseEntryId,
+          })
+        : 0;
+
+  return roundStockQty(baseQty + purchasedQty - soldQty);
 }
 
 /**
  * When the user edits quantity on the Stock Item form, the typed value represents
  * the new desired AVAILABLE quantity. Convert it back to the stored base `openingQty`:
- *   newOpeningQty = desiredAvailable + currentSoldQty
+ *   newOpeningQty = desiredAvailable + currentSoldQty - currentPurchasedQty
  */
 export function computeOpeningQtyForDesiredAvailable(
   desiredAvailable: number,
   stockItemId: string,
   ledgerEntries: ReadonlyArray<LedgerEntry> | undefined,
-  businessId?: string
+  businessId?: string,
+  supplierEntries?: ReadonlyArray<SupplierEntry>
 ): number {
   const cleanDesired = Number.isFinite(desiredAvailable) ? desiredAvailable : 0;
   const soldQty = computeStockItemSoldQty(stockItemId, ledgerEntries, { businessId });
-  return roundStockQty(cleanDesired + soldQty);
+  const purchasedQty = computeStockItemPurchasedQty(stockItemId, supplierEntries, {
+    businessId,
+  });
+  return roundStockQty(cleanDesired + soldQty - purchasedQty);
 }
 
 /**
@@ -151,10 +234,15 @@ export function buildAvailableQtyMap(
   ledgerEntries: ReadonlyArray<LedgerEntry> | undefined,
   options?: {
     excludeEntryId?: string;
+    supplierEntries?: ReadonlyArray<SupplierEntry>;
+    excludePurchaseEntryId?: string;
   }
 ): Map<string, number> {
   const soldMap = buildSoldQtyMap(ledgerEntries, {
     excludeEntryId: options?.excludeEntryId,
+  });
+  const purchasedMap = buildPurchasedQtyMap(options?.supplierEntries, {
+    excludePurchaseEntryId: options?.excludePurchaseEntryId,
   });
   const availMap = new Map<string, number>();
   for (const item of items) {
@@ -163,7 +251,8 @@ export function buildAvailableQtyMap(
         ? item.openingQty
         : 0;
     const soldQty = soldMap.get(item.id) ?? 0;
-    availMap.set(item.id, roundStockQty(baseQty - soldQty));
+    const purchasedQty = purchasedMap.get(item.id) ?? 0;
+    availMap.set(item.id, roundStockQty(baseQty + purchasedQty - soldQty));
   }
   return availMap;
 }
@@ -174,12 +263,13 @@ export function buildAvailableQtyMap(
 export function computeStockItemValue(
   item: StockItem,
   ledgerEntries?: ReadonlyArray<LedgerEntry>,
-  availableQtyOverride?: number
+  availableQtyOverride?: number,
+  supplierEntries?: ReadonlyArray<SupplierEntry>
 ): number {
   const qty =
     typeof availableQtyOverride === 'number' && Number.isFinite(availableQtyOverride)
       ? availableQtyOverride
-      : computeStockItemQty(item, ledgerEntries);
+      : computeStockItemQty(item, ledgerEntries, { supplierEntries });
   const purchasePrice =
     typeof item.purchasePrice === 'number' && Number.isFinite(item.purchasePrice)
       ? item.purchasePrice
@@ -192,10 +282,14 @@ export function computeStockItemValue(
  */
 export function computeBusinessTotalStockValue(
   items: ReadonlyArray<StockItem>,
-  ledgerEntries?: ReadonlyArray<LedgerEntry>
+  ledgerEntries?: ReadonlyArray<LedgerEntry>,
+  supplierEntries?: ReadonlyArray<SupplierEntry>
 ): number {
   const active = items.filter((item) => !item.deletedAt);
-  const availMap = ledgerEntries ? buildAvailableQtyMap(active, ledgerEntries) : null;
+  const availMap =
+    ledgerEntries || supplierEntries
+      ? buildAvailableQtyMap(active, ledgerEntries, { supplierEntries })
+      : null;
   let total = 0;
   for (const item of active) {
     total += computeStockItemValue(
@@ -218,12 +312,13 @@ export type StockQuantityLevel = 'normal' | 'low' | 'out';
 export function getStockQuantityLevel(
   item: StockItem,
   ledgerEntries?: ReadonlyArray<LedgerEntry>,
-  availableQtyOverride?: number
+  availableQtyOverride?: number,
+  supplierEntries?: ReadonlyArray<SupplierEntry>
 ): StockQuantityLevel {
   const qty =
     typeof availableQtyOverride === 'number' && Number.isFinite(availableQtyOverride)
       ? availableQtyOverride
-      : computeStockItemQty(item, ledgerEntries);
+      : computeStockItemQty(item, ledgerEntries, { supplierEntries });
   const limit =
     typeof item.lowStockLimit === 'number' && Number.isFinite(item.lowStockLimit)
       ? item.lowStockLimit

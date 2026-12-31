@@ -66,6 +66,7 @@ interface SupplierLedgerScreenProps {
   onBack: () => void;
   onOpenEditSupplier: (supplier: Supplier) => void;
   onOpenEntrySheet: (type: SupplierEntryType) => void;
+  onOpenEditPurchase?: (entry: SupplierEntry) => void;
   onUpdateEntry: (entry: SupplierEntry) => Promise<void>;
   onDeleteEntry: (entryId: string) => Promise<void>;
   onDeleteSupplier: (supplierId: string) => Promise<void>;
@@ -80,6 +81,7 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
   onBack,
   onOpenEditSupplier,
   onOpenEntrySheet,
+  onOpenEditPurchase,
   onUpdateEntry,
   onDeleteEntry,
   onDeleteSupplier,
@@ -183,6 +185,10 @@ export const SupplierLedgerScreen: React.FC<SupplierLedgerScreenProps> = ({
   };
 
   const openEditEntryModal = (entry: SupplierEntry) => {
+    if (entry.type === 'purchase' && onOpenEditPurchase) {
+      onOpenEditPurchase(entry);
+      return;
+    }
     editReplaceNextRef.current = true;
     const initAmt = String(normalizeDecimal(entry.amount));
     const initNote = entry.note || '';

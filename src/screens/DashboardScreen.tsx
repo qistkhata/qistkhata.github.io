@@ -164,10 +164,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const { totalStockValue, activeStockItemsCount } = useMemo(() => {
     const active = stockItems.filter((i) => !i.deletedAt);
     return {
-      totalStockValue: computeBusinessTotalStockValue(active, ledgerEntries),
+      totalStockValue: computeBusinessTotalStockValue(
+        active,
+        ledgerEntries,
+        supplierEntries
+      ),
       activeStockItemsCount: active.length,
     };
-  }, [stockItems, ledgerEntries]);
+  }, [stockItems, ledgerEntries, supplierEntries]);
 
   const [selectedYear, selectedMonthNum] = selectedMonth.split('-');
   const currentYearNum = Number(today.slice(0, 4));

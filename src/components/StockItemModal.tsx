@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, Trash2, X } from 'lucide-react';
 import { getTranslations } from '../i18n/translations';
-import type { Language, LedgerEntry, StockItem } from '../types/models';
+import type { Language, LedgerEntry, StockItem, SupplierEntry } from '../types/models';
 import { generateId } from '../utils/formatters';
 import {
   BACK_PRIORITY,
@@ -11,6 +11,7 @@ import {
 import {
   PRESET_UNITS,
   computeOpeningQtyForDesiredAvailable,
+  computeStockItemPurchasedQty,
   computeStockItemQty,
   computeStockItemSoldQty,
   findDuplicateStockItem,
@@ -25,6 +26,7 @@ interface StockItemModalProps {
   businessId: string;
   stockItems: StockItem[];
   ledgerEntries?: LedgerEntry[];
+  supplierEntries?: SupplierEntry[];
   editingItem: StockItem | null;
   onSave: (item: StockItem, isNew: boolean) => Promise<void>;
   onDelete?: (itemId: string) => Promise<void>;
@@ -37,6 +39,7 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
   businessId,
   stockItems,
   ledgerEntries = [],
+  supplierEntries = [],
   editingItem,
   onSave,
   onDelete,
@@ -108,7 +111,9 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
         setUnit(editingItem.unit || 'pcs');
       }
 
-      const availQty = computeStockItemQty(editingItem, ledgerEntries);
+      const availQty = computeStockItemQty(editingItem, ledgerEntries, {
+        supplierEntries,
+      });
       setOpeningQty(String(availQty));
       setPurchasePrice(
         typeof editingItem.purchasePrice === 'number' && Number.isFinite(editingItem.purchasePrice)
@@ -145,15 +150,22 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
     setError('');
     setDiscardOpen(false);
     setConfirmDeleteOpen(false);
-  }, [open, editingItem, ledgerEntries]);
+  }, [open, editingItem, ledgerEntries, supplierEntries]);
 
-  // Sold qty across linked non-deleted customer bills for the item being edited
+  // Sold & purchased qty across linked non-deleted customer bills & supplier purchases
   const editingSoldQty = useMemo(() => {
     if (!editingItem) return 0;
     return computeStockItemSoldQty(editingItem.id, ledgerEntries, {
       businessId: editingItem.businessId,
     });
   }, [editingItem, ledgerEntries]);
+
+  const editingPurchasedQty = useMemo(() => {
+    if (!editingItem) return 0;
+    return computeStockItemPurchasedQty(editingItem.id, supplierEntries, {
+      businessId: editingItem.businessId,
+    });
+  }, [editingItem, supplierEntries]);
 
   // visualViewport listener for keyboard handling
   useEffect(() => {
@@ -199,6 +211,7 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
       const origAvailQty = String(
         computeStockItemQty(editingItem, ledgerEntries, {
           soldQtyOverride: editingSoldQty,
+          purchasedQtyOverride: editingPurchasedQty,
         })
       );
       const origPP =
@@ -236,7 +249,9 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
     open,
     editingItem,
     editingSoldQty,
+    editingPurchasedQty,
     ledgerEntries,
+    supplierEntries,
     name,
     company,
     category,
@@ -284,7 +299,8 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
           cleanDesiredQty,
           editingItem.id,
           ledgerEntries,
-          editingItem.businessId
+          editingItem.businessId,
+          supplierEntries
         )
       : cleanDesiredQty;
     const parsedPurchase = purchasePrice.trim() !== '' ? parseFloat(purchasePrice) : undefined;
@@ -473,9 +489,18 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
                 <label htmlFor="stock-item-qty" className="block text-[11px] font-semibold text-[#4A5D56] truncate">
                   {ts.openingQtyLabel}
                 </label>
-                {editingItem && editingSoldQty > 0 && (
-                  <span className="text-[10px] font-semibold text-[#64748B] font-num shrink-0">
-                    {ts.soldQtyHint(formatStockQty(editingSoldQty))}
+                {editingItem && (editingSoldQty > 0 || editingPurchasedQty > 0) && (
+                  <span className="text-[10px] font-semibold text-[#64748B] font-num shrink-0 truncate max-w-[110px]">
+                    {[
+                      editingPurchasedQty > 0
+                        ? ts.purchasedQtyHint(formatStockQty(editingPurchasedQty))
+                        : '',
+                      editingSoldQty > 0
+                        ? ts.soldQtyHint(formatStockQty(editingSoldQty))
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 )}
               </div>

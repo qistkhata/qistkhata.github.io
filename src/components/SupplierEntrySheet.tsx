@@ -23,7 +23,9 @@ import type {
   Business,
   EntryItem,
   Language,
+  LedgerEntry,
   PaymentMethod,
+  StockItem,
   Supplier,
   SupplierEntry,
   SupplierEntryType,
@@ -68,7 +70,19 @@ interface SupplierEntrySheetProps {
   walletLinkEnabled?: boolean;
   walletAccounts?: WalletAccount[];
   defaultWalletAccountId?: string;
-  onSaveEntry: (entry: SupplierEntry, walletAccountId?: string | null) => Promise<void>;
+  stockItems?: StockItem[];
+  ledgerEntries?: LedgerEntry[];
+  supplierEntries?: SupplierEntry[];
+  editingEntry?: SupplierEntry | null;
+  onSaveEntry: (
+    entry: SupplierEntry,
+    walletAccountId?: string | null,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+  ) => Promise<void>;
+  onUpdateEntry?: (
+    entry: SupplierEntry,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+  ) => Promise<void>;
   onClose: () => void;
 }
 
@@ -84,7 +98,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   walletLinkEnabled = false,
   walletAccounts = [],
   defaultWalletAccountId,
+  stockItems = [],
+  ledgerEntries = [],
+  supplierEntries = [],
+  editingEntry = null,
   onSaveEntry,
+  onUpdateEntry,
   onClose,
 }) => {
   const t = getTranslations(lang);
@@ -96,9 +115,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   const isPurchase = type === 'purchase';
   const accent: 'red' | 'green' = isPurchase ? 'red' : 'green';
 
+  const isEditMode = Boolean(editingEntry);
+
   const [amountRaw, setAmountRaw] = useState('');
   const [items, setItems] = useState<EntryItem[]>([]);
   const [itemsSheetOpen, setItemsSheetOpen] = useState(false);
+  const [pendingPriceUpdates, setPendingPriceUpdates] = useState<Record<string, number>>({});
   const [note, setNote] = useState('');
   const [noteFocused, setNoteFocused] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('cash');
@@ -128,6 +150,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const amountFieldRef = useRef<HTMLDivElement | null>(null);
   const lastSessionKeyRef = useRef<string | null>(null);
+  const initialSnapshotRef = useRef<string>('');
   const replaceNextRef = useRef(true);
 
   useVisualViewportFit(open, sheetRef);
@@ -137,18 +160,24 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       lastSessionKeyRef.current = null;
       return;
     }
-    const sessionKey = `${supplier.id}:${type}`;
+    const sessionKey = `${supplier.id}:${type}:${editingEntry?.id ?? 'new'}`;
     if (lastSessionKeyRef.current === sessionKey) return;
     lastSessionKeyRef.current = sessionKey;
-    setAmountRaw('');
+    const initAmount = editingEntry ? String(normalizeDecimal(editingEntry.amount)) : '';
+    const initItems = editingEntry?.items ? editingEntry.items.map((it) => ({ ...it })) : [];
+    const initNote = editingEntry?.note || '';
+    const initMethod: PaymentMethod = editingEntry?.method || 'cash';
+    const initDate = editingEntry?.date || getTodayISO();
+    setAmountRaw(initAmount);
     replaceNextRef.current = true;
     setKeypadOpen(true);
-    setItems([]);
+    setItems(initItems);
     setItemsSheetOpen(false);
-    setNote('');
+    setPendingPriceUpdates({});
+    setNote(initNote);
     setNoteFocused(false);
-    setMethod('cash');
-    setDate(getTodayISO());
+    setMethod(initMethod);
+    setDate(initDate);
     setShowDatePicker(false);
     setSelectedWalletAccountId(
       walletLinkEnabled ? defaultWalletAccountId || DEFAULT_WALLET_ACCOUNT_ID : null
@@ -156,13 +185,21 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     setMismatchModalOpen(false);
     setDiscardOpen(false);
     setError('');
+    initialSnapshotRef.current = JSON.stringify({
+      amountRaw: initAmount,
+      note: initNote,
+      date: initDate,
+      method: initMethod,
+      items: initItems,
+      pendingPriceUpdates: {},
+    });
     if (
       sheetRef.current &&
       !sheetRef.current.contains(document.activeElement)
     ) {
       sheetRef.current.focus({ preventScroll: true });
     }
-  }, [open, type, supplier, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
+  }, [open, type, supplier, editingEntry, setKeypadOpen, walletLinkEnabled, defaultWalletAccountId]);
 
   // Lock background page scrolling while full-screen transaction view is open
   useEffect(() => {
@@ -188,8 +225,21 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [open, isCompactDevice, keypadOpen, keypadHeight]);
 
-  const isDirty =
-    open && (amountRaw.trim() !== '' || note.trim() !== '' || items.length > 0);
+  const isDirty = isEditMode
+    ? open &&
+      JSON.stringify({
+        amountRaw,
+        note,
+        date,
+        method,
+        items,
+        pendingPriceUpdates,
+      }) !== initialSnapshotRef.current
+    : open &&
+      (amountRaw.trim() !== '' ||
+        note.trim() !== '' ||
+        items.length > 0 ||
+        Object.keys(pendingPriceUpdates).length > 0);
 
   const requestClose = () => {
     if (saving) return;
@@ -245,7 +295,12 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   if (!open) return null;
 
   const amount = evalAmount(amountRaw);
-  const nextPayable = isPurchase ? currentPayable + amount : currentPayable - amount;
+  const basePayable = editingEntry
+    ? isPurchase
+      ? currentPayable - editingEntry.amount
+      : currentPayable + editingEntry.amount
+    : currentPayable;
+  const nextPayable = isPurchase ? basePayable + amount : basePayable - amount;
 
   const itemsTotal = normalizeDecimal(items.reduce((s, it) => s + it.total, 0));
   const hasItemsMismatch =
@@ -279,29 +334,51 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     }
 
     const nowISO = new Date().toISOString();
-    const entry: SupplierEntry = {
-      id: generateId(isPurchase ? 'sup_pur' : 'sup_pay'),
-      businessId: business.id,
-      supplierId: supplier.id,
-      type,
-      amount: finalAmount,
-      date: date || getTodayISO(),
-      note: note.trim() || undefined,
-      items: items.length > 0 ? items : undefined,
-      method: isPurchase ? undefined : method,
-      createdAt: nowISO,
-      updatedAt: nowISO,
-      deletedAt: null,
-    };
+    const priceUpdatesArr =
+      isPurchase && Object.keys(pendingPriceUpdates).length > 0
+        ? Object.entries(pendingPriceUpdates).map(([stockItemId, purchasePrice]) => ({
+            stockItemId,
+            purchasePrice,
+          }))
+        : undefined;
 
     savingRef.current = true;
     markEnterActionHandled();
     setSaving(true);
     try {
-      await onSaveEntry(
-        entry,
-        !isPurchase && walletLinkEnabled ? selectedWalletAccountId : null
-      );
+      if (isEditMode && editingEntry && onUpdateEntry) {
+        const updated: SupplierEntry = {
+          ...editingEntry,
+          amount: finalAmount,
+          date: date || editingEntry.date,
+          note: note.trim() || undefined,
+          items: items.length > 0 ? items : undefined,
+          method: isPurchase ? undefined : method,
+          updatedAt: nowISO,
+          deletedAt: editingEntry.deletedAt ?? null,
+        };
+        await onUpdateEntry(updated, priceUpdatesArr);
+      } else {
+        const entry: SupplierEntry = {
+          id: generateId(isPurchase ? 'sup_pur' : 'sup_pay'),
+          businessId: business.id,
+          supplierId: supplier.id,
+          type,
+          amount: finalAmount,
+          date: date || getTodayISO(),
+          note: note.trim() || undefined,
+          items: items.length > 0 ? items : undefined,
+          method: isPurchase ? undefined : method,
+          createdAt: nowISO,
+          updatedAt: nowISO,
+          deletedAt: null,
+        };
+        await onSaveEntry(
+          entry,
+          !isPurchase && walletLinkEnabled ? selectedWalletAccountId : null,
+          priceUpdatesArr
+        );
+      }
       onClose();
     } finally {
       savingRef.current = false;
@@ -320,9 +397,11 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     void handleSave(false);
   };
 
-  const headerTitle = isPurchase
-    ? ts.purchaseHeaderLiveTitle(formatDecimalNumber(amount), supplier.name)
-    : ts.paymentHeaderLiveTitle(formatDecimalNumber(amount), supplier.name);
+  const headerTitle = isEditMode
+    ? `${ts.editEntryTitle} · ${supplier.name}`
+    : isPurchase
+      ? ts.purchaseHeaderLiveTitle(formatDecimalNumber(amount), supplier.name)
+      : ts.paymentHeaderLiveTitle(formatDecimalNumber(amount), supplier.name);
 
   return (
     <div
@@ -621,9 +700,11 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               >
                 {saving
                   ? t.saving
-                  : isPurchase
-                    ? ts.savePurchaseBtn
-                    : ts.savePaymentBtn}
+                  : isEditMode
+                    ? t.save
+                    : isPurchase
+                      ? ts.savePurchaseBtn
+                      : ts.savePaymentBtn}
               </button>
             </div>
           )}
@@ -645,9 +726,11 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               >
                 {saving
                   ? t.saving
-                  : isPurchase
-                    ? ts.savePurchaseBtn
-                    : ts.savePaymentBtn}
+                  : isEditMode
+                    ? t.save
+                    : isPurchase
+                      ? ts.savePurchaseBtn
+                      : ts.savePaymentBtn}
               </button>
             </div>
 
@@ -734,9 +817,24 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
         open={itemsSheetOpen}
         lang={lang}
         accent={accent}
+        mode={isPurchase ? 'purchase' : 'sale'}
         initialItems={items}
-        onSave={(nextItems, applyTotalAsAmount) => {
+        stockItems={isPurchase ? stockItems : []}
+        ledgerEntries={ledgerEntries}
+        supplierEntries={supplierEntries}
+        excludePurchaseEntryId={isEditMode ? editingEntry?.id : undefined}
+        initialUpdatePriceStockIds={Object.keys(pendingPriceUpdates)}
+        onSave={(nextItems, applyTotalAsAmount, stockPriceUpdates) => {
           setItems(nextItems);
+          if (isPurchase) {
+            const nextMap: Record<string, number> = {};
+            if (stockPriceUpdates && stockPriceUpdates.length > 0) {
+              for (const upd of stockPriceUpdates) {
+                nextMap[upd.stockItemId] = upd.purchasePrice;
+              }
+            }
+            setPendingPriceUpdates(nextMap);
+          }
           if (applyTotalAsAmount) {
             const sum = normalizeDecimal(nextItems.reduce((acc, it) => acc + it.total, 0));
             if (sum > 0) {

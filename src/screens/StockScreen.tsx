@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useListArrowNavigation } from '../hooks/useListArrowNavigation';
 import { getTranslations } from '../i18n/translations';
-import type { Business, Language, LedgerEntry, StockItem } from '../types/models';
+import type { Business, Language, LedgerEntry, StockItem, SupplierEntry } from '../types/models';
 import { formatPKR, normalizeSearchText } from '../utils/formatters';
 import {
   buildAvailableQtyMap,
@@ -26,6 +26,7 @@ interface StockScreenProps {
   business: Business;
   stockItems: StockItem[];
   ledgerEntries?: LedgerEntry[];
+  supplierEntries?: SupplierEntry[];
   focusSearchTrigger?: number;
   hasOpenDialog?: boolean;
   onOpenAddItem: () => void;
@@ -39,6 +40,7 @@ export const StockScreen: React.FC<StockScreenProps> = ({
   business: _business,
   stockItems,
   ledgerEntries = [],
+  supplierEntries = [],
   focusSearchTrigger = 0,
   hasOpenDialog = false,
   onOpenAddItem,
@@ -64,10 +66,10 @@ export const StockScreen: React.FC<StockScreenProps> = ({
     return stockItems.filter((item) => !item.deletedAt);
   }, [stockItems]);
 
-  // Precomputed available quantities (base openingQty - linked non-deleted customer bill lines)
+  // Precomputed available quantities (base openingQty + linked purchases - linked sales)
   const availableQtyMap = useMemo(() => {
-    return buildAvailableQtyMap(activeItems, ledgerEntries);
-  }, [activeItems, ledgerEntries]);
+    return buildAvailableQtyMap(activeItems, ledgerEntries, { supplierEntries });
+  }, [activeItems, ledgerEntries, supplierEntries]);
 
   // Aggregated totals using available quantity
   const { totalItemsCount, totalValue, lowStockCount } = useMemo(() => {

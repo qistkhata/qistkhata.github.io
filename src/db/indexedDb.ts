@@ -1850,20 +1850,47 @@ export async function saveSupplierEntry(
     enabled: boolean;
     accountId: string | null;
     supplierName: string;
-  }
+  },
+  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
 ): Promise<AppSettings> {
   const db = await openDatabase();
   const nowISO = new Date().toISOString();
-  const tx = db.transaction(
-    ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'],
-    'readwrite'
-  );
+  const hasStockUpdates =
+    entry.type === 'purchase' &&
+    !entry.deletedAt &&
+    Array.isArray(stockPriceUpdates) &&
+    stockPriceUpdates.length > 0;
+  const stores = hasStockUpdates
+    ? ['supplierEntries', 'stockItems', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta']
+    : ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'];
+  const tx = db.transaction(stores, 'readwrite');
   const savedEntry: SupplierEntry = {
     ...entry,
     updatedAt: entry.updatedAt || nowISO,
     deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
   };
   tx.objectStore('supplierEntries').put(savedEntry);
+
+  if (hasStockUpdates && stockPriceUpdates) {
+    const stockStore = tx.objectStore('stockItems');
+    for (const upd of stockPriceUpdates) {
+      if (!upd.stockItemId || !Number.isFinite(upd.purchasePrice) || upd.purchasePrice < 0) continue;
+      const existingItem = await reqToPromise<StockItem | undefined>(
+        stockStore.get(upd.stockItemId)
+      );
+      if (
+        existingItem &&
+        !existingItem.deletedAt &&
+        existingItem.businessId === savedEntry.businessId
+      ) {
+        stockStore.put({
+          ...existingItem,
+          purchasePrice: upd.purchasePrice,
+          updatedAt: nowISO,
+        });
+      }
+    }
+  }
 
   // Only actual money paid (supplier payment) creates a Wallet Money Out entry; credit purchases create nothing.
   if (
@@ -1913,20 +1940,47 @@ export async function updateSupplierEntry(
     linkEnabled: boolean;
     defaultAccountId?: string;
     supplierName: string;
-  }
+  },
+  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
 ): Promise<AppSettings> {
   const db = await openDatabase();
   const nowISO = new Date().toISOString();
-  const tx = db.transaction(
-    ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'],
-    'readwrite'
-  );
+  const hasStockUpdates =
+    entry.type === 'purchase' &&
+    !entry.deletedAt &&
+    Array.isArray(stockPriceUpdates) &&
+    stockPriceUpdates.length > 0;
+  const stores = hasStockUpdates
+    ? ['supplierEntries', 'stockItems', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta']
+    : ['supplierEntries', 'walletAccounts', 'walletCategories', 'walletEntries', 'meta'];
+  const tx = db.transaction(stores, 'readwrite');
   const savedEntry: SupplierEntry = {
     ...entry,
     updatedAt: nowISO,
     deletedAt: entry.deletedAt === undefined ? null : entry.deletedAt,
   };
   tx.objectStore('supplierEntries').put(savedEntry);
+
+  if (hasStockUpdates && stockPriceUpdates) {
+    const stockStore = tx.objectStore('stockItems');
+    for (const upd of stockPriceUpdates) {
+      if (!upd.stockItemId || !Number.isFinite(upd.purchasePrice) || upd.purchasePrice < 0) continue;
+      const existingItem = await reqToPromise<StockItem | undefined>(
+        stockStore.get(upd.stockItemId)
+      );
+      if (
+        existingItem &&
+        !existingItem.deletedAt &&
+        existingItem.businessId === savedEntry.businessId
+      ) {
+        stockStore.put({
+          ...existingItem,
+          purchasePrice: upd.purchasePrice,
+          updatedAt: nowISO,
+        });
+      }
+    }
+  }
 
   const isPayment = !savedEntry.deletedAt && savedEntry.type === 'payment' && savedEntry.amount > 0;
   const allPaymentLinks = await findLinkedWalletEntriesInTx(

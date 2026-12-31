@@ -372,7 +372,8 @@ export default function App() {
     open: boolean;
     supplierId: string | null;
     type: SupplierEntryType;
-  }>({ open: false, supplierId: null, type: 'purchase' });
+    editingEntry?: SupplierEntry | null;
+  }>({ open: false, supplierId: null, type: 'purchase', editingEntry: null });
 
   // DigiKhata I GAVE / I GOT bottom sheets
   const [gaveTargetCustomerId, setGaveTargetCustomerId] = useState<string | null>(null);
@@ -1420,31 +1421,54 @@ export default function App() {
 
   const handleSaveSupplierEntry = async (
     entry: SupplierEntry,
-    walletAccountId?: string | null
+    walletAccountId?: string | null,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
   ) => {
     const supplierName =
       activeSnapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
     const resolvedWalletAccountId =
       walletAccountId === undefined ? defaultBusinessWalletAccountId : walletAccountId;
-    await saveSupplierEntry(entry, {
-      enabled: walletLinkEnabled && resolvedWalletAccountId !== null,
-      accountId: resolvedWalletAccountId,
-      supplierName,
-    });
+    await saveSupplierEntry(
+      entry,
+      {
+        enabled: walletLinkEnabled && resolvedWalletAccountId !== null,
+        accountId: resolvedWalletAccountId,
+        supplierName,
+      },
+      stockPriceUpdates
+    );
     await reloadData();
-    setSupplierEntrySheet((prev) => ({ ...prev, open: false, supplierId: null }));
+    setSupplierEntrySheet((prev) => ({
+      ...prev,
+      open: false,
+      supplierId: null,
+      editingEntry: null,
+    }));
     showToast(t.toasts.supplierEntrySaved);
   };
 
-  const handleUpdateSupplierEntry = async (entry: SupplierEntry) => {
+  const handleUpdateSupplierEntry = async (
+    entry: SupplierEntry,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>
+  ) => {
     const supplierName =
       activeSnapshot.suppliers.find((s) => s.id === entry.supplierId)?.name || '';
-    await updateSupplierEntry(entry, {
-      linkEnabled: walletLinkEnabled,
-      defaultAccountId: defaultBusinessWalletAccountId,
-      supplierName,
-    });
+    await updateSupplierEntry(
+      entry,
+      {
+        linkEnabled: walletLinkEnabled,
+        defaultAccountId: defaultBusinessWalletAccountId,
+        supplierName,
+      },
+      stockPriceUpdates
+    );
     await reloadData();
+    setSupplierEntrySheet((prev) => ({
+      ...prev,
+      open: false,
+      supplierId: null,
+      editingEntry: null,
+    }));
     showToast(t.toasts.supplierEntryUpdated);
   };
 
@@ -2412,6 +2436,15 @@ export default function App() {
                   open: true,
                   supplierId: ledgerSupplier.id,
                   type,
+                  editingEntry: null,
+                })
+              }
+              onOpenEditPurchase={(entry) =>
+                setSupplierEntrySheet({
+                  open: true,
+                  supplierId: ledgerSupplier.id,
+                  type: 'purchase',
+                  editingEntry: entry,
                 })
               }
               onUpdateEntry={handleUpdateSupplierEntry}
@@ -2540,6 +2573,7 @@ export default function App() {
               business={activeBusiness}
               stockItems={businessStockItems}
               ledgerEntries={businessEntries}
+              supplierEntries={businessSupplierEntries}
               focusSearchTrigger={focusStockSearchTrigger}
               hasOpenDialog={isAnyOverlayOpen}
               onOpenAddItem={() =>
@@ -2714,6 +2748,7 @@ export default function App() {
           businessId={activeBusiness.id}
           stockItems={businessStockItems}
           ledgerEntries={businessEntries}
+          supplierEntries={businessSupplierEntries}
           editingItem={stockModal.editing}
           onSave={handleSaveStockItem}
           onDelete={handleDeleteStockItem}
@@ -2733,12 +2768,18 @@ export default function App() {
           walletLinkEnabled={walletLinkEnabled}
           walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
+          stockItems={businessStockItems}
+          ledgerEntries={businessEntries}
+          supplierEntries={businessSupplierEntries}
+          editingEntry={supplierEntrySheet.editingEntry ?? null}
           onSaveEntry={handleSaveSupplierEntry}
+          onUpdateEntry={handleUpdateSupplierEntry}
           onClose={() =>
             setSupplierEntrySheet((prev) => ({
               ...prev,
               open: false,
               supplierId: null,
+              editingEntry: null,
             }))
           }
         />
@@ -2761,6 +2802,7 @@ export default function App() {
           itemSuggestions={businessItemSuggestions}
           stockItems={businessStockItems}
           ledgerEntries={businessEntries}
+          supplierEntries={businessSupplierEntries}
           onSaveEntries={handleSaveLedgerEntries}
           onClose={() => setGaveTargetCustomerId(null)}
         />
@@ -2783,6 +2825,7 @@ export default function App() {
           itemSuggestions={businessItemSuggestions}
           stockItems={businessStockItems}
           ledgerEntries={businessEntries}
+          supplierEntries={businessSupplierEntries}
           editingEntry={editingSaleContext.entry}
           linkedAdvanceEntry={editingSaleContext.linkedAdvanceEntry}
           initialWalletAccountId={editingSaleContext.initialWalletAccountId}
@@ -2828,6 +2871,7 @@ export default function App() {
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           itemSuggestions={businessItemSuggestions}
           stockItems={businessStockItems}
+          supplierEntries={businessSupplierEntries}
           externallySelectedCustomerId={simpleBillReturnCustomerId}
           onConsumeExternalCustomer={() => setSimpleBillReturnCustomerId(null)}
           externalModalOpen={customerModal.open}
