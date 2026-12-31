@@ -16,7 +16,7 @@ import {
   scrollElementIntoVisibleArea,
   useHideableKeypad,
 } from '../hooks/useHideableKeypad';
-import { useVisualViewportFit } from '../hooks/useVisualViewportFit';
+import { useIsKeyboardOpen, useVisualViewportFit } from '../hooks/useVisualViewportFit';
 import { getLanguageDir, getTranslations } from '../i18n/translations';
 import { DEFAULT_WALLET_ACCOUNT_ID } from '../db/indexedDb';
 import type {
@@ -149,6 +149,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     hideKeypad,
   } = useHideableKeypad(true);
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const amountFieldRef = useRef<HTMLDivElement | null>(null);
@@ -156,7 +157,8 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   const initialSnapshotRef = useRef<string>('');
   const replaceNextRef = useRef(true);
 
-  useVisualViewportFit(open, sheetRef);
+  useVisualViewportFit(open, dialogRef, undefined, scrollRef);
+  const isKeyboardOpen = useIsKeyboardOpen(open && isCompactDevice);
 
   useEffect(() => {
     if (!open) {
@@ -419,6 +421,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       dir={dir}
       role="dialog"
       aria-modal="true"
@@ -427,7 +430,7 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
       <div
         ref={sheetRef}
         tabIndex={-1}
-        className="relative w-full lg:max-w-4xl h-[100dvh] lg:h-auto lg:max-h-[90dvh] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl outline-none"
+        className="relative w-full lg:max-w-4xl h-full lg:h-auto lg:max-h-[90%] lg:rounded-2xl flex flex-col bg-[#F7F9F8] overflow-hidden shadow-2xl outline-none"
       >
         {/* Solid Deep Red (#B91C1C) for Purchase / Deep Green (#15803D) for Payment Paid */}
         <header
@@ -457,10 +460,10 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
           ref={scrollRef}
           style={
             isCompactDevice
-              ? { paddingBottom: keypadOpen ? keypadHeight + 20 : 88 }
+              ? { paddingBottom: keypadOpen ? keypadHeight + 20 : isKeyboardOpen ? 20 : 88 }
               : undefined
           }
-          className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-2.5"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-2.5"
         >
           {/* 1. Primary Large Amount Box */}
           <div ref={amountFieldRef}>
@@ -810,18 +813,20 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
               onEnterSubmit={handleEnterSubmit}
               enableKeyboard={!itemsSheetOpen && !mismatchModalOpen && !noteFocused && !showDatePicker && !discardOpen}
             />
-            <button
-              type="button"
-              onClick={showKeypad}
-              className={`absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap ${
-                isPurchase
-                  ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
-                  : 'bg-[#15803D] hover:bg-[#166534]'
-              }`}
-            >
-              <Calculator className="w-4 h-4 shrink-0" />
-              <span>{t.calculator.showKeypadBtn}</span>
-            </button>
+            {!isKeyboardOpen && (
+              <button
+                type="button"
+                onClick={showKeypad}
+                className={`absolute bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 min-h-[44px] px-4 rounded-full active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-lg inline-flex items-center gap-2 transition whitespace-nowrap ${
+                  isPurchase
+                    ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                    : 'bg-[#15803D] hover:bg-[#166534]'
+                }`}
+              >
+                <Calculator className="w-4 h-4 shrink-0" />
+                <span>{t.calculator.showKeypadBtn}</span>
+              </button>
+            )}
           </>
         )}
       </div>

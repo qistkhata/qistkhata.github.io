@@ -307,43 +307,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   useVisualViewportFit(open && stockPickerRowId !== null, stockPickerOverlayRef);
 
   // Keep sheet fitted to visualViewport when the mobile on-screen keyboard opens
-  useEffect(() => {
-    if (!open) return;
-    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-    const sheetEl = sheetRef.current;
-    if (!vv || !sheetEl) return;
-
-    const applyViewport = () => {
-      const el = sheetRef.current;
-      if (!el) return;
-      if (vv.height < window.innerHeight - 20) {
-        el.style.height = `${Math.round(vv.height)}px`;
-        el.style.top = `${Math.round(vv.offsetTop)}px`;
-        el.style.bottom = 'auto';
-      } else {
-        el.style.height = '';
-        el.style.top = '';
-        el.style.bottom = '';
-      }
-      const focused = document.activeElement;
-      if (focused instanceof HTMLElement && el.contains(focused) && focused.tagName === 'INPUT') {
-        scrollTargetIntoView(focused);
-      }
-    };
-
-    applyViewport();
-    vv.addEventListener('resize', applyViewport);
-    vv.addEventListener('scroll', applyViewport);
-    return () => {
-      vv.removeEventListener('resize', applyViewport);
-      vv.removeEventListener('scroll', applyViewport);
-      if (sheetEl) {
-        sheetEl.style.height = '';
-        sheetEl.style.top = '';
-        sheetEl.style.bottom = '';
-      }
-    };
-  }, [open]);
+  useVisualViewportFit(open, sheetRef, undefined, scrollRef);
 
   // Cleanup pending blur timer on unmount
   useEffect(() => {
@@ -444,12 +408,12 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     if (!open || !stockPickerRowId) return;
     if (createItemMode) {
       const timer = window.setTimeout(() => {
-        newItemNameInputRef.current?.focus();
+        newItemNameInputRef.current?.focus({ preventScroll: true });
       }, 40);
       return () => window.clearTimeout(timer);
     }
     const timer = window.setTimeout(() => {
-      stockSearchInputRef.current?.focus();
+      stockSearchInputRef.current?.focus({ preventScroll: true });
     }, 40);
     return () => window.clearTimeout(timer);
   }, [open, stockPickerRowId, createItemMode]);
@@ -1321,7 +1285,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           aria-label={createItemMode ? ti.newItemTitle : ti.stockPickerTitle}
           className="fixed inset-0 z-[80] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full sm:max-w-md max-h-full sm:max-h-[82dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-2xl overflow-hidden">
+          <div className="w-full sm:max-w-md h-[88%] max-h-[88%] sm:h-[min(560px,85%)] sm:max-h-[85%] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white border border-[#DDE5E1] shadow-2xl overflow-hidden">
             <div className="px-3.5 py-2 border-b border-[#EBF0EE] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 {createItemMode ? (
@@ -1364,7 +1328,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                 onSubmit={handleCreateAndLinkNewItem}
                 className="flex-1 min-h-0 flex flex-col"
               >
-                <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 space-y-2.5">
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <label
@@ -1565,7 +1529,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                   )}
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#F1F5F3]">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[#F1F5F3]">
                   {filteredStockPickerItems.length === 0 ? (
                     <div className="p-5 text-center space-y-3">
                       <p className="text-sm text-[#64748B]">{ti.noStockMatches}</p>
