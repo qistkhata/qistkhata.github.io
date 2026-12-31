@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   Home,
   Keyboard,
+  Package,
   RefreshCw,
   Settings,
   Truck,
@@ -31,6 +32,7 @@ import { Logo } from './components/Logo';
 import { IOSInstallBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { LicenseLockScreen } from './components/LicenseLockScreen';
 import { PinLockScreen } from './components/PinLockScreen';
+import { StockItemModal } from './components/StockItemModal';
 import { SupplierEntrySheet } from './components/SupplierEntrySheet';
 import { SupplierFormModal } from './components/SupplierFormModal';
 import {
@@ -38,6 +40,7 @@ import {
   deleteBusinessCascade,
   deleteCustomerCascade,
   deleteLedgerEntry,
+  deleteStockItem,
   deleteSupplierCascade,
   deleteSupplierEntry,
   deleteWalletAccount,
@@ -56,6 +59,7 @@ import {
   saveCustomerPlanUpdate,
   saveLedgerEntriesTransaction,
   saveSettings,
+  saveStockItem,
   saveSupplier,
   saveSupplierEntry,
   saveWalletAccount,
@@ -74,6 +78,7 @@ import { CustomersScreen } from './screens/CustomersScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { StockScreen } from './screens/StockScreen';
 import { SupplierLedgerScreen } from './screens/SupplierLedgerScreen';
 import { SuppliersScreen } from './screens/SuppliersScreen';
 import { WalletScreen } from './screens/WalletScreen';
@@ -106,6 +111,7 @@ import type {
   Language,
   LedgerEntry,
   ShopType,
+  StockItem,
   Supplier,
   SupplierEntry,
   SupplierEntryType,
@@ -177,6 +183,7 @@ const VALID_TABS: ReadonlySet<ActiveTab> = new Set<ActiveTab>([
   'dashboard',
   'customers',
   'suppliers',
+  'stock',
   'wallet',
   'calculator',
   'reports',
@@ -187,6 +194,7 @@ const NAV_SHORTCUT_KEYS: Record<ActiveTab, string> = {
   dashboard: 'H',
   customers: 'C',
   suppliers: 'S',
+  stock: 'I',
   wallet: 'W',
   calculator: 'K',
   reports: 'P',
@@ -197,6 +205,7 @@ const NAV_SHORTCUT_ACTION_TO_TAB: Partial<Record<DesktopShortcutAction, ActiveTa
   nav_dashboard: 'dashboard',
   nav_customers: 'customers',
   nav_suppliers: 'suppliers',
+  nav_stock: 'stock',
   nav_wallet: 'wallet',
   nav_calculator: 'calculator',
   nav_reports: 'reports',
@@ -253,6 +262,7 @@ export default function App() {
     ledgerEntries: [],
     suppliers: [],
     supplierEntries: [],
+    stockItems: [],
     walletAccounts: [],
     walletCategories: [],
     walletEntries: [],
@@ -350,6 +360,14 @@ export default function App() {
     initialName?: string;
   }>({ open: false, editing: null });
 
+  // Global Add/Edit Stock Item modal
+  const [stockModal, setStockModal] = useState<{
+    open: boolean;
+    editing: StockItem | null;
+  }>({ open: false, editing: null });
+
+  const [focusStockSearchTrigger, setFocusStockSearchTrigger] = useState(0);
+
   const [supplierEntrySheet, setSupplierEntrySheet] = useState<{
     open: boolean;
     supplierId: string | null;
@@ -443,6 +461,7 @@ export default function App() {
       ledgerEntries: filterActiveRecords(snapshot.ledgerEntries),
       suppliers: filterActiveRecords(snapshot.suppliers),
       supplierEntries: filterActiveRecords(snapshot.supplierEntries),
+      stockItems: filterActiveRecords(snapshot.stockItems || []),
       walletAccounts: filterActiveRecords(snapshot.walletAccounts),
       walletCategories: filterActiveRecords(snapshot.walletCategories),
       walletEntries: filterActiveRecords(snapshot.walletEntries),
@@ -485,6 +504,11 @@ export default function App() {
     if (!activeBusiness) return [];
     return activeSnapshot.supplierEntries.filter((e) => e.businessId === activeBusiness.id);
   }, [activeSnapshot.supplierEntries, activeBusiness]);
+
+  const businessStockItems = useMemo(() => {
+    if (!activeBusiness) return [];
+    return (activeSnapshot.stockItems || []).filter((s) => s.businessId === activeBusiness.id);
+  }, [activeSnapshot.stockItems, activeBusiness]);
 
   const walletLinkEnabled = activeSnapshot.settings.walletLinkBusiness !== false;
   const defaultBusinessWalletAccountId = useMemo(
@@ -1367,6 +1391,33 @@ export default function App() {
     showToast(t.toasts.supplierDeleted);
   };
 
+  // Stock item handlers
+  const handleSaveStockItem = async (item: StockItem, isNew: boolean) => {
+    const saved = await saveStockItem(item, isNew);
+    setSnapshot((prev) => {
+      const prevItems = prev.stockItems || [];
+      const exists = prevItems.some((s) => s.id === saved.id);
+      const stockItems = exists
+        ? prevItems.map((s) => (s.id === saved.id ? saved : s))
+        : [saved, ...prevItems];
+      return { ...prev, stockItems };
+    });
+    showToast(t.stock.itemSavedToast);
+  };
+
+  const handleDeleteStockItem = async (itemId: string) => {
+    await deleteStockItem(itemId);
+    setSnapshot((prev) => {
+      const prevItems = prev.stockItems || [];
+      const now = new Date().toISOString();
+      const stockItems = prevItems.map((s) =>
+        s.id === itemId ? { ...s, deletedAt: now, updatedAt: now } : s
+      );
+      return { ...prev, stockItems };
+    });
+    showToast(t.stock.itemDeletedToast);
+  };
+
   const handleSaveSupplierEntry = async (
     entry: SupplierEntry,
     walletAccountId?: string | null
@@ -1771,12 +1822,15 @@ export default function App() {
   };
 
   const handleImportCsvData = async (data: ParsedCsvBackup) => {
+    const existingStock = snapshot.stockItems || [];
+    const stockToImport = data.hasStockItems ? (data.stockItems || []) : existingStock;
     await replaceAllData({
       businesses: data.businesses,
       customers: data.customers,
       ledgerEntries: data.ledgerEntries,
       suppliers: data.suppliers,
       supplierEntries: data.supplierEntries,
+      stockItems: stockToImport,
       walletAccounts: data.walletAccounts,
       walletCategories: data.walletCategories,
       walletEntries: data.walletEntries,
@@ -1835,6 +1889,7 @@ export default function App() {
     simpleCashBillOpen ||
     customerModal.open ||
     supplierModal.open ||
+    stockModal.open ||
     businessFormModal.open ||
     businessSwitcherOpen ||
     Boolean(driveBackupsList) ||
@@ -1920,6 +1975,8 @@ export default function App() {
         setIsUserTyping(false);
         if (ctx.activeTab === 'suppliers' && !ctx.ledgerSupplier && !ctx.ledgerCustomer) {
           setFocusSupplierSearchTrigger((n) => n + 1);
+        } else if (ctx.activeTab === 'stock' && !ctx.ledgerSupplier && !ctx.ledgerCustomer) {
+          setFocusStockSearchTrigger((n) => n + 1);
         } else {
           setLedgerCustomerId(null);
           setLedgerSupplierId(null);
@@ -2040,6 +2097,7 @@ export default function App() {
     { id: 'dashboard', label: t.nav.dashboard, icon: Home },
     { id: 'customers', label: t.nav.customers, icon: Users },
     { id: 'suppliers', label: t.nav.suppliers, icon: Truck },
+    { id: 'stock', label: t.nav.stock, icon: Package },
     { id: 'wallet', label: t.nav.wallet, icon: Wallet },
     { id: 'calculator', label: t.nav.calculator, icon: Calculator },
     { id: 'reports', label: t.nav.reports, icon: BarChart3 },
@@ -2048,7 +2106,7 @@ export default function App() {
 
   // Clean 5-tab mobile bottom nav (unchanged: Home, Customers, Suppliers, Reports, Settings)
   const mobileNavItems = desktopNavItems.filter(
-    (item) => item.id !== 'calculator' && item.id !== 'wallet'
+    (item) => item.id !== 'calculator' && item.id !== 'wallet' && item.id !== 'stock'
   );
 
   const handleSelectTab = (tab: ActiveTab) => {
@@ -2432,6 +2490,8 @@ export default function App() {
               onOpenCustomersSearch={handleOpenCustomersSearch}
               onOpenCustomers={() => handleSelectTab('customers')}
               onOpenSuppliers={() => handleSelectTab('suppliers')}
+              onOpenStock={() => handleSelectTab('stock')}
+              stockItems={businessStockItems}
               onOpenCalculator={() => handleSelectTab('calculator')}
               onOpenWallet={() => handleSelectTab('wallet')}
               onOpenReports={() => handleSelectTab('reports')}
@@ -2473,6 +2533,26 @@ export default function App() {
                 })
               }
               onOpenSupplierLedger={(supId) => setLedgerSupplierId(supId)}
+            />
+          ) : activeTab === 'stock' ? (
+            <StockScreen
+              lang={lang}
+              business={activeBusiness}
+              stockItems={businessStockItems}
+              focusSearchTrigger={focusStockSearchTrigger}
+              hasOpenDialog={isAnyOverlayOpen}
+              onOpenAddItem={() =>
+                setStockModal({
+                  open: true,
+                  editing: null,
+                })
+              }
+              onOpenEditItem={(item) =>
+                setStockModal({
+                  open: true,
+                  editing: item,
+                })
+              }
             />
           ) : activeTab === 'calculator' ? (
             <CalculatorScreen
@@ -2622,6 +2702,20 @@ export default function App() {
           initialName={supplierModal.initialName}
           onSave={handleSaveSupplier}
           onClose={() => setSupplierModal({ open: false, editing: null })}
+        />
+      )}
+
+      {/* Global Add / Edit Stock Item Modal */}
+      {activeBusiness && (
+        <StockItemModal
+          open={stockModal.open}
+          lang={lang}
+          businessId={activeBusiness.id}
+          stockItems={businessStockItems}
+          editingItem={stockModal.editing}
+          onSave={handleSaveStockItem}
+          onDelete={handleDeleteStockItem}
+          onClose={() => setStockModal({ open: false, editing: null })}
         />
       )}
 

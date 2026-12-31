@@ -16,6 +16,7 @@ import type {
   LedgerEntry,
   Supplier,
   SupplierEntry,
+  StockItem,
   WalletAccount,
   WalletCategory,
   WalletEntry,
@@ -32,6 +33,7 @@ export interface NormalizedSyncPayload {
   ledgerEntries: LedgerEntry[];
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  stockItems?: StockItem[];
   walletAccounts: WalletAccount[];
   walletCategories: WalletCategory[];
   walletEntries: WalletEntry[];
@@ -75,13 +77,15 @@ export function hasBusinessData(
     ledgerEntries?: LedgerEntry[];
     suppliers?: Supplier[];
     supplierEntries?: SupplierEntry[];
+    stockItems?: StockItem[];
   }
 ): boolean {
   return Boolean(
     data.customers?.some((c) => !c.deletedAt && c.businessId === businessId) ||
       data.ledgerEntries?.some((e) => !e.deletedAt && e.businessId === businessId) ||
       data.suppliers?.some((s) => !s.deletedAt && s.businessId === businessId) ||
-      data.supplierEntries?.some((se) => !se.deletedAt && se.businessId === businessId)
+      data.supplierEntries?.some((se) => !se.deletedAt && se.businessId === businessId) ||
+      data.stockItems?.some((st) => !st.deletedAt && st.businessId === businessId)
   );
 }
 
@@ -679,12 +683,14 @@ function reviveDeletedParentsForNewEntriesInMemory(params: {
   ledgerEntries: LedgerEntry[];
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  stockItems?: StockItem[];
 }): {
   businesses: Business[];
   customers: Customer[];
   ledgerEntries: LedgerEntry[];
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  stockItems: StockItem[];
 } {
   const businessById = new Map(params.businesses.map((b) => [b.id, b]));
   const customerById = new Map(params.customers.map((c) => [c.id, c]));
@@ -744,8 +750,20 @@ function reviveDeletedParentsForNewEntriesInMemory(params: {
     }
   }
 
+  for (const item of (params.stockItems || [])) {
+    if (item.deletedAt || !item.createdAt) continue;
+
+    const business = businessById.get(item.businessId);
+    if (business?.deletedAt && isTimestampLater(item.createdAt, business.deletedAt)) {
+      recordRevive(bizRevive, business.id, business.deletedAt, item.createdAt);
+    }
+  }
+
   if (custRevive.size === 0 && supRevive.size === 0 && bizRevive.size === 0) {
-    return params;
+    return {
+      ...params,
+      stockItems: params.stockItems || [],
+    };
   }
 
   const pickMaxReviveAt = (a?: string, b?: string): string | undefined => {
@@ -825,12 +843,25 @@ function reviveDeletedParentsForNewEntriesInMemory(params: {
     return { ...se, deletedAt: null, updatedAt: reviveAt, restoredAt: nextRestoredAt };
   });
 
+  const nextStockItems = (params.stockItems || []).map((st) => {
+    if (!st.deletedAt) return st;
+    const bInfo = bizRevive.get(st.businessId);
+    let reviveAt: string | undefined;
+    if (bInfo && st.deletedAt === bInfo.deletedAt) {
+      reviveAt = pickMaxReviveAt(reviveAt, bInfo.reviveAt);
+    }
+    if (!reviveAt) return st;
+    const nextRestoredAt = pickLaterTimestamp(st.restoredAt, reviveAt) || reviveAt;
+    return { ...st, deletedAt: null, updatedAt: reviveAt, restoredAt: nextRestoredAt };
+  });
+
   return {
     businesses: nextBusinesses,
     customers: nextCustomers,
     ledgerEntries: nextLedgerEntries,
     suppliers: nextSuppliers,
     supplierEntries: nextSupplierEntries,
+    stockItems: nextStockItems,
   };
 }
 
@@ -933,12 +964,19 @@ export function mergeSyncData(
     nowISO
   );
 
+  const rawMergedStockItems = mergeCollectionById(
+    local.stockItems || [],
+    remote.stockItems || [],
+    nowISO
+  );
+
   const revived = reviveDeletedParentsForNewEntriesInMemory({
     businesses: rawMergedBusinesses,
     customers: rawMergedCustomers,
     ledgerEntries: rawMergedLedgerEntries,
     suppliers: rawMergedSuppliers,
     supplierEntries: rawMergedSupplierEntries,
+    stockItems: rawMergedStockItems,
   });
 
   const mergedBusinesses = revived.businesses;
@@ -946,6 +984,7 @@ export function mergeSyncData(
   const mergedLedgerEntries = revived.ledgerEntries;
   const mergedSuppliers = revived.suppliers;
   const mergedSupplierEntries = revived.supplierEntries;
+  const mergedStockItems = revived.stockItems;
 
   // Prevent an unused default cash account on a new device from duplicating a synced cash account
   const remoteActiveCashAccounts = (remote.walletAccounts || []).filter(
@@ -1098,6 +1137,7 @@ export function mergeSyncData(
       ledgerEntries: mergedLedgerEntries,
       suppliers: mergedSuppliers,
       supplierEntries: mergedSupplierEntries,
+      stockItems: mergedStockItems,
       walletAccounts: mergedWalletAccounts,
       walletCategories: mergedWalletCategories,
       walletEntries: mergedWalletEntries,

@@ -114,6 +114,24 @@ export interface SupplierEntry {
   restoredAt?: string | null;
 }
 
+export interface StockItem {
+  id: string;
+  businessId: string;
+  name: string; // required, only required field
+  company?: string;
+  category?: string;
+  unit?: string;
+  size?: string; // size or pack, optional
+  openingQty?: number; // decimals allowed
+  purchasePrice?: number;
+  salePrice?: number;
+  lowStockLimit?: number; // default 5
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  restoredAt?: string | null;
+}
+
 export type WalletAccountType = 'cash' | 'bank' | 'mobile' | 'other';
 
 export interface WalletAccount {
@@ -243,6 +261,7 @@ export interface AppDataSnapshot {
   ledgerEntries: LedgerEntry[];
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  stockItems?: StockItem[];
   walletAccounts: WalletAccount[];
   walletCategories: WalletCategory[];
   walletEntries: WalletEntry[];
@@ -259,6 +278,7 @@ export interface BackupPayloadV2 {
     ledgerEntries: LedgerEntry[];
     suppliers?: Supplier[];
     supplierEntries?: SupplierEntry[];
+    stockItems?: StockItem[];
     walletAccounts?: WalletAccount[];
     walletCategories?: WalletCategory[];
     walletEntries?: WalletEntry[];
@@ -326,6 +346,7 @@ export type ActiveTab =
   | 'dashboard'
   | 'customers'
   | 'suppliers'
+  | 'stock'
   | 'wallet'
   | 'calculator'
   | 'reports'

@@ -9,6 +9,7 @@ import type {
   LegacySale,
   Supplier,
   SupplierEntry,
+  StockItem,
   WalletAccount,
   WalletCategory,
   WalletEntry,
@@ -34,8 +35,8 @@ import { getLocalTodayISO, normalizeLocalDateISO } from '../utils/localDate';
 import { isCashCustomerId } from '../utils/cashCustomer';
 
 const DB_NAME = 'QistKhataDB';
-const DB_VERSION = 5;
-export const CURRENT_DB_DATA_VERSION = 8;
+const DB_VERSION = 6;
+export const CURRENT_DB_DATA_VERSION = 9;
 
 export const DEFAULT_BUSINESS_ID = 'biz_default_1';
 export const DEFAULT_WALLET_ACCOUNT_ID = 'wa_cash_default';
@@ -156,6 +157,7 @@ export interface PreMigrationSnapshot {
     ledgerEntries: LedgerEntry[];
     suppliers: Supplier[];
     supplierEntries: SupplierEntry[];
+    stockItems?: StockItem[];
     walletAccounts?: WalletAccount[];
     walletCategories?: WalletCategory[];
     walletEntries?: WalletEntry[];
@@ -280,6 +282,13 @@ function openDatabase(): Promise<IDBDatabase> {
             store.createIndex('by_linked', ['linkedType', 'linkedId'], { unique: false });
           }
         }
+      }
+
+      if (!db.objectStoreNames.contains('stockItems')) {
+        const store = db.createObjectStore('stockItems', { keyPath: 'id' });
+        store.createIndex('by_business', 'businessId', { unique: false });
+        store.createIndex('by_name', 'name', { unique: false });
+        store.createIndex('by_category', 'category', { unique: false });
       }
 
       if (!db.objectStoreNames.contains('meta')) {
@@ -545,6 +554,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
       'ledgerEntries',
       'suppliers',
       'supplierEntries',
+      'stockItems',
       'walletAccounts',
       'walletCategories',
       'walletEntries',
@@ -562,6 +572,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     ledgerEntries,
     suppliers,
     supplierEntries,
+    stockItems,
     walletAccounts,
     walletCategories,
     walletEntries,
@@ -579,6 +590,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     reqToPromise<LedgerEntry[]>(tx.objectStore('ledgerEntries').getAll()),
     reqToPromise<Supplier[]>(tx.objectStore('suppliers').getAll()),
     reqToPromise<SupplierEntry[]>(tx.objectStore('supplierEntries').getAll()),
+    reqToPromise<StockItem[]>(tx.objectStore('stockItems').getAll()),
     reqToPromise<WalletAccount[]>(tx.objectStore('walletAccounts').getAll()),
     reqToPromise<WalletCategory[]>(tx.objectStore('walletCategories').getAll()),
     reqToPromise<WalletEntry[]>(tx.objectStore('walletEntries').getAll()),
@@ -624,6 +636,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     (ledgerEntries && ledgerEntries.length > 0) ||
     (suppliers && suppliers.length > 0) ||
     (supplierEntries && supplierEntries.length > 0) ||
+    (stockItems && stockItems.length > 0) ||
     (walletAccounts && walletAccounts.length > 0) ||
     (walletEntries && walletEntries.length > 0);
 
@@ -650,6 +663,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
           ledgerEntries: ledgerEntries || [],
           suppliers: suppliers || [],
           supplierEntries: supplierEntries || [],
+          stockItems: stockItems || [],
           walletAccounts: walletAccounts || [],
           walletCategories: walletCategories || [],
           walletEntries: walletEntries || [],
@@ -815,6 +829,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
         'ledgerEntries',
         'suppliers',
         'supplierEntries',
+        'stockItems',
         'walletAccounts',
         'walletCategories',
         'walletEntries',
@@ -827,6 +842,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     const entryStore = writeTx.objectStore('ledgerEntries');
     const supStore = writeTx.objectStore('suppliers');
     const supEntryStore = writeTx.objectStore('supplierEntries');
+    const stockStore = writeTx.objectStore('stockItems');
     const wAccStore = writeTx.objectStore('walletAccounts');
     const wCatStore = writeTx.objectStore('walletCategories');
     const wEntryStore = writeTx.objectStore('walletEntries');
@@ -837,6 +853,10 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     for (const e of nextLedgerEntries) entryStore.put(e);
     for (const s of nextSuppliers) supStore.put(s);
     for (const se of nextSupplierEntries) supEntryStore.put(se);
+    const nextStockItems: StockItem[] = (stockItems || []).map((itm) =>
+      normalizeSyncFields(itm, nowISO)
+    );
+    for (const itm of nextStockItems) stockStore.put(itm);
     for (const wa of nextWalletAccounts) wAccStore.put(wa);
     for (const wc of normalizedWalletCategories) wCatStore.put(wc);
     for (const we of nextWalletEntries) wEntryStore.put(we);
@@ -863,6 +883,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
       ledgerEntries: nextLedgerEntries,
       suppliers: nextSuppliers,
       supplierEntries: nextSupplierEntries,
+      stockItems: nextStockItems,
       walletAccounts: nextWalletAccounts,
       walletCategories: normalizedWalletCategories,
       walletEntries: nextWalletEntries,
@@ -908,6 +929,7 @@ export async function getAllData(): Promise<AppDataSnapshot> {
     ledgerEntries: (ledgerEntries || []).map((e) => normalizeSyncFields(e, nowISO)),
     suppliers: (suppliers || []).map((s) => normalizeSyncFields(s, nowISO)),
     supplierEntries: (supplierEntries || []).map((se) => normalizeSyncFields(se, nowISO)),
+    stockItems: (stockItems || []).map((itm) => normalizeSyncFields(itm, nowISO)),
     walletAccounts: (walletAccounts || []).map((wa) => normalizeSyncFields(wa, nowISO)),
     walletCategories: (walletCategories || []).map((wc) => normalizeSyncFields(wc, nowISO)),
     walletEntries: (walletEntries || []).map((we) =>
@@ -1174,6 +1196,7 @@ export async function deleteBusinessCascade(
       'ledgerEntries',
       'suppliers',
       'supplierEntries',
+      'stockItems',
       'walletEntries',
       'meta',
     ],
@@ -1227,6 +1250,16 @@ export async function deleteBusinessCascade(
     }
     await deleteLinkedWalletEntriesInTx(tx, 'supplierPayment', se.id, nowISO);
     await deleteLinkedWalletEntriesInTx(tx, 'purchase', se.id, nowISO);
+  }
+
+  const stockStore = tx.objectStore('stockItems');
+  const stockItems = stockStore.indexNames.contains('by_business')
+    ? await reqToPromise<StockItem[]>(stockStore.index('by_business').getAll(businessId))
+    : (await reqToPromise<StockItem[]>(stockStore.getAll())).filter((s) => s.businessId === businessId);
+  for (const st of stockItems) {
+    if (!st.deletedAt) {
+      stockStore.put({ ...st, updatedAt: nowISO, deletedAt: nowISO });
+    }
   }
 
   const metaStore = tx.objectStore('meta');
@@ -1752,6 +1785,65 @@ export async function deleteSupplierCascade(supplierId: string): Promise<void> {
   await txDone(tx);
 }
 
+export async function saveStockItem(
+  item: StockItem,
+  incrementBackupCounter = true
+): Promise<StockItem> {
+  const db = await openDatabase();
+  const nowISO = new Date().toISOString();
+  const tx = db.transaction(['stockItems', 'meta'], 'readwrite');
+  const savedItem: StockItem = {
+    ...item,
+    updatedAt: item.updatedAt || nowISO,
+    deletedAt: item.deletedAt === undefined ? null : item.deletedAt,
+  };
+  tx.objectStore('stockItems').put(savedItem);
+
+  const metaStore = tx.objectStore('meta');
+  const existing = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
+    metaStore.get('settings')
+  );
+  const cur = { ...DEFAULT_SETTINGS, ...(existing?.value || {}) };
+  const nextSettings: AppSettings = {
+    ...cur,
+    entriesSinceLastBackup: cur.entriesSinceLastBackup + (incrementBackupCounter ? 1 : 0),
+    updatedAt: nowISO,
+    deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
+  };
+  metaStore.put({ key: 'settings', value: nextSettings });
+
+  await txDone(tx);
+  return savedItem;
+}
+
+export async function deleteStockItem(itemId: string): Promise<void> {
+  const db = await openDatabase();
+  const nowISO = new Date().toISOString();
+  const tx = db.transaction(['stockItems', 'meta'], 'readwrite');
+  const store = tx.objectStore('stockItems');
+  const existing = await reqToPromise<StockItem | undefined>(store.get(itemId));
+  if (existing && !existing.deletedAt) {
+    store.put({
+      ...existing,
+      updatedAt: nowISO,
+      deletedAt: nowISO,
+    });
+    const metaStore = tx.objectStore('meta');
+    const existingSettings = await reqToPromise<{ key: string; value: AppSettings } | undefined>(
+      metaStore.get('settings')
+    );
+    const cur = { ...DEFAULT_SETTINGS, ...(existingSettings?.value || {}) };
+    const nextSettings: AppSettings = {
+      ...cur,
+      entriesSinceLastBackup: cur.entriesSinceLastBackup + 1,
+      updatedAt: nowISO,
+      deletedAt: cur.deletedAt === undefined ? null : cur.deletedAt,
+    };
+    metaStore.put({ key: 'settings', value: nextSettings });
+  }
+  await txDone(tx);
+}
+
 export async function saveSupplierEntry(
   entry: SupplierEntry,
   walletSync?: {
@@ -2130,6 +2222,7 @@ export async function replaceAllData(data: {
   ledgerEntries: LedgerEntry[];
   suppliers?: Supplier[];
   supplierEntries?: SupplierEntry[];
+  stockItems?: StockItem[];
   walletAccounts?: WalletAccount[];
   walletCategories?: WalletCategory[];
   walletEntries?: WalletEntry[];
@@ -2144,6 +2237,7 @@ export async function replaceAllData(data: {
       'ledgerEntries',
       'suppliers',
       'supplierEntries',
+      'stockItems',
       'walletAccounts',
       'walletCategories',
       'walletEntries',
@@ -2166,6 +2260,13 @@ export async function replaceAllData(data: {
   tx.objectStore('sales').clear();
   tx.objectStore('installments').clear();
   tx.objectStore('payments').clear();
+
+  if (data.stockItems !== undefined) {
+    tx.objectStore('stockItems').clear();
+    for (const item of data.stockItems) {
+      tx.objectStore('stockItems').put(normalizeSyncFields(item, nowISO));
+    }
+  }
 
   const normalizedBusinesses = data.businesses.map((b) => normalizeSyncFields(b, nowISO));
   for (const b of normalizedBusinesses) tx.objectStore('businesses').put(b);
@@ -2268,6 +2369,7 @@ export async function saveMergedSyncSnapshot(
         ledgerEntries: merged.ledgerEntries || [],
         suppliers: merged.suppliers || [],
         supplierEntries: merged.supplierEntries || [],
+        stockItems: merged.stockItems || [],
         walletAccounts: merged.walletAccounts || [],
         walletCategories: merged.walletCategories || [],
         walletEntries: merged.walletEntries || [],
@@ -2297,6 +2399,7 @@ export async function mergeAndSaveSyncSnapshot(
       'ledgerEntries',
       'suppliers',
       'supplierEntries',
+      'stockItems',
       'walletAccounts',
       'walletCategories',
       'walletEntries',
@@ -2310,6 +2413,7 @@ export async function mergeAndSaveSyncSnapshot(
   const entryStore = tx.objectStore('ledgerEntries');
   const supStore = tx.objectStore('suppliers');
   const supEntryStore = tx.objectStore('supplierEntries');
+  const stockStore = tx.objectStore('stockItems');
   const wAccStore = tx.objectStore('walletAccounts');
   const wCatStore = tx.objectStore('walletCategories');
   const wEntryStore = tx.objectStore('walletEntries');
@@ -2321,6 +2425,7 @@ export async function mergeAndSaveSyncSnapshot(
     ledgerEntries,
     suppliers,
     supplierEntries,
+    stockItems,
     walletAccounts,
     walletCategories,
     walletEntries,
@@ -2332,6 +2437,7 @@ export async function mergeAndSaveSyncSnapshot(
     reqToPromise<LedgerEntry[]>(entryStore.getAll()),
     reqToPromise<Supplier[]>(supStore.getAll()),
     reqToPromise<SupplierEntry[]>(supEntryStore.getAll()),
+    reqToPromise<StockItem[]>(stockStore.getAll()),
     reqToPromise<WalletAccount[]>(wAccStore.getAll()),
     reqToPromise<WalletCategory[]>(wCatStore.getAll()),
     reqToPromise<WalletEntry[]>(wEntryStore.getAll()),
@@ -2358,6 +2464,7 @@ export async function mergeAndSaveSyncSnapshot(
     ledgerEntries: (ledgerEntries || []).map((e) => normalizeSyncFields(e, nowISO)),
     suppliers: (suppliers || []).map((s) => normalizeSyncFields(s, nowISO)),
     supplierEntries: (supplierEntries || []).map((se) => normalizeSyncFields(se, nowISO)),
+    stockItems: (stockItems || []).map((itm) => normalizeSyncFields(itm, nowISO)),
     walletAccounts: (walletAccounts || []).map((wa) => normalizeSyncFields(wa, nowISO)),
     walletCategories: (walletCategories || []).map((wc) => normalizeSyncFields(wc, nowISO)),
     walletEntries: (walletEntries || []).map((we) =>
@@ -2377,6 +2484,7 @@ export async function mergeAndSaveSyncSnapshot(
   let finalLedgerEntries: LedgerEntry[];
   let finalSuppliers: Supplier[];
   let finalSupplierEntries: SupplierEntry[];
+  let finalStockItems: StockItem[];
   let finalWalletAccounts: WalletAccount[];
   let finalWalletCategories: WalletCategory[];
   let finalWalletEntries: WalletEntry[];
@@ -2391,6 +2499,7 @@ export async function mergeAndSaveSyncSnapshot(
     finalLedgerEntries = merged.ledgerEntries.map((e) => normalizeSyncFields(e, nowISO));
     finalSuppliers = merged.suppliers.map((s) => normalizeSyncFields(s, nowISO));
     finalSupplierEntries = merged.supplierEntries.map((se) => normalizeSyncFields(se, nowISO));
+    finalStockItems = (merged.stockItems || []).map((itm) => normalizeSyncFields(itm, nowISO));
     finalWalletAccounts = merged.walletAccounts.map((wa) => normalizeSyncFields(wa, nowISO));
     finalWalletCategories = merged.walletCategories.map((wc) => normalizeSyncFields(wc, nowISO));
     finalWalletEntries = merged.walletEntries.map((we) =>
@@ -2408,6 +2517,7 @@ export async function mergeAndSaveSyncSnapshot(
     for (const e of finalLedgerEntries) entryStore.put(e);
     for (const s of finalSuppliers) supStore.put(s);
     for (const se of finalSupplierEntries) supEntryStore.put(se);
+    for (const itm of finalStockItems) stockStore.put(itm);
     for (const wa of finalWalletAccounts) wAccStore.put(wa);
     for (const wc of finalWalletCategories) wCatStore.put(wc);
     for (const we of finalWalletEntries) wEntryStore.put(we);
@@ -2452,6 +2562,7 @@ export async function mergeAndSaveSyncSnapshot(
     ledgerEntries: finalLedgerEntries,
     suppliers: finalSuppliers,
     supplierEntries: finalSupplierEntries,
+    stockItems: finalStockItems,
     walletAccounts: finalWalletAccounts,
     walletCategories: finalWalletCategories,
     walletEntries: finalWalletEntries,
@@ -2521,6 +2632,7 @@ export async function resetAllLocalData(): Promise<AppSettings> {
       'ledgerEntries',
       'suppliers',
       'supplierEntries',
+      'stockItems',
       'walletAccounts',
       'walletCategories',
       'walletEntries',
@@ -2537,6 +2649,7 @@ export async function resetAllLocalData(): Promise<AppSettings> {
   tx.objectStore('ledgerEntries').clear();
   tx.objectStore('suppliers').clear();
   tx.objectStore('supplierEntries').clear();
+  tx.objectStore('stockItems').clear();
   tx.objectStore('walletAccounts').clear();
   tx.objectStore('walletCategories').clear();
   tx.objectStore('walletEntries').clear();

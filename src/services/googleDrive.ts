@@ -27,6 +27,7 @@ import type {
   LedgerEntry,
   Supplier,
   SupplierEntry,
+  StockItem,
   WalletAccount,
   WalletCategory,
   WalletEntry,
@@ -557,6 +558,7 @@ export function buildBackupPayload(snapshot: AppDataSnapshot): BackupPayloadV2 {
       ledgerEntries: snapshot.ledgerEntries,
       suppliers: snapshot.suppliers || [],
       supplierEntries: snapshot.supplierEntries || [],
+      stockItems: snapshot.stockItems || [],
       walletAccounts: snapshot.walletAccounts || [],
       walletCategories: snapshot.walletCategories || [],
       walletEntries: snapshot.walletEntries || [],
@@ -587,6 +589,7 @@ export function normalizeBackupPayload(payload: BackupPayload): {
   ledgerEntries: LedgerEntry[];
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  stockItems: StockItem[];
   walletAccounts: WalletAccount[];
   walletCategories: WalletCategory[];
   walletEntries: WalletEntry[];
@@ -605,7 +608,8 @@ export function normalizeBackupPayload(payload: BackupPayload): {
       ((payload.data.customers || []).length > 0 ||
         (payload.data.ledgerEntries || []).length > 0 ||
         (payload.data.suppliers || []).length > 0 ||
-        (payload.data.supplierEntries || []).length > 0);
+        (payload.data.supplierEntries || []).length > 0 ||
+        (payload.data.stockItems || []).length > 0);
     const fallbackBiz: Business | undefined =
       businesses.find((b) => !b.deletedAt) ||
       businesses[0] ||
@@ -649,6 +653,12 @@ export function normalizeBackupPayload(payload: BackupPayload): {
         businessId: se.businessId || defaultActiveBizId,
         updatedAt: se.updatedAt || se.createdAt || fallbackNow,
         deletedAt: se.deletedAt === undefined ? null : se.deletedAt,
+      })),
+      stockItems: (payload.data.stockItems || []).map((st) => ({
+        ...st,
+        businessId: st.businessId || defaultActiveBizId,
+        updatedAt: st.updatedAt || st.createdAt || fallbackNow,
+        deletedAt: st.deletedAt === undefined ? null : st.deletedAt,
       })),
       walletAccounts: (payload.data.walletAccounts || []).map((wa) => ({
         ...wa,
@@ -723,6 +733,7 @@ export function normalizeBackupPayload(payload: BackupPayload): {
     ledgerEntries: migrated.ledgerEntries,
     suppliers: [],
     supplierEntries: [],
+    stockItems: [],
     walletAccounts: [],
     walletCategories: [],
     walletEntries: [],

@@ -101,6 +101,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
     { keyLetter: 'H', label: t.nav.dashboard },
     { keyLetter: 'C', label: t.nav.customers },
     { keyLetter: 'S', label: t.nav.suppliers },
+    { keyLetter: 'I', label: t.nav.stock },
     { keyLetter: 'W', label: t.nav.wallet },
     { keyLetter: 'K', label: t.nav.calculator },
     { keyLetter: 'P', label: t.nav.reports },

@@ -7,6 +7,7 @@ export type DesktopShortcutAction =
   | 'nav_dashboard'
   | 'nav_customers'
   | 'nav_suppliers'
+  | 'nav_stock'
   | 'nav_wallet'
   | 'nav_calculator'
   | 'nav_reports'
@@ -123,6 +124,8 @@ export function resolveDesktopShortcut(
       return ctx.hasActiveBusiness ? 'nav_customers' : null;
     case 'KeyS':
       return ctx.hasActiveBusiness ? 'nav_suppliers' : null;
+    case 'KeyI':
+      return ctx.hasActiveBusiness ? 'nav_stock' : null;
     case 'KeyK':
       return ctx.hasActiveBusiness ? 'nav_calculator' : null;
     case 'KeyP':

@@ -168,6 +168,7 @@ export interface TranslationStrings {
     dashboard: string;
     customers: string;
     suppliers: string;
+    stock: string;
     wallet: string;
     calculator: string;
     reports: string;
@@ -724,6 +725,53 @@ export interface TranslationStrings {
     profitNoteFallback: string;
     feedbackShared: string;
     feedbackDownloaded: string;
+  };
+
+  stock: {
+    title: string;
+    totalItems: (n: number) => string;
+    totalStockValue: string;
+    tabAll: string;
+    tabLowStock: string;
+    tabLowStockCount: (n: number) => string;
+    searchPlaceholder: string;
+    addItemBtn: string;
+    editItemTitle: string;
+    addItemTitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    errNameRequired: string;
+    moreDetails: string;
+    lessDetails: string;
+    companyLabel: string;
+    companyPlaceholder: string;
+    categoryLabel: string;
+    categoryPlaceholder: string;
+    unitLabel: string;
+    customUnitLabel: string;
+    customUnitPlaceholder: string;
+    sizeLabel: string;
+    sizePlaceholder: string;
+    openingQtyLabel: string;
+    purchasePriceLabel: string;
+    salePriceLabel: string;
+    lowStockLimitLabel: string;
+    lowStockLimitHint: string;
+    duplicateWarning: string;
+    deleteItemConfirmTitle: string;
+    deleteItemConfirmMessage: (name: string) => string;
+    itemSavedToast: string;
+    itemDeletedToast: string;
+    emptyStockTitle: string;
+    emptyStockBody: string;
+    emptyLowStockTitle: string;
+    emptyLowStockBody: string;
+    noSearchResults: (q: string) => string;
+    itemsCount: (n: number) => string;
+    statusNormal: string;
+    statusLow: string;
+    statusOut: string;
+    units: Record<string, string>;
   };
 
   suppliers: {
@@ -1483,6 +1531,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       dashboard: 'ہوم',
       customers: 'گاہک',
       suppliers: 'سپلائرز',
+      stock: 'سٹاک',
       wallet: 'والٹ',
       calculator: 'کیلکولیٹر',
       reports: 'رپورٹس',
@@ -2091,6 +2140,71 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'لاگت درج نہ ہونے والی فروخت منافع میں شامل نہیں ہوتیں۔',
       feedbackShared: 'ماہانہ رپورٹ تصویر شیئر کے لیے تیار ہے',
       feedbackDownloaded: 'ماہانہ رپورٹ تصویر محفوظ ہو گئی',
+    },
+
+    stock: {
+      title: 'سٹاک / انوینٹری',
+      totalItems: (n) => `کل آئٹمز (${n})`,
+      totalStockValue: 'کل سٹاک ویلیو',
+      tabAll: 'تمام آئٹمز',
+      tabLowStock: 'کم سٹاک',
+      tabLowStockCount: (n) => `کم سٹاک (${n})`,
+      searchPlaceholder: 'آئٹم کا نام، کمپنی یا کیٹیگری تلاش کریں...',
+      addItemBtn: 'نیا آئٹم شامل کریں',
+      editItemTitle: 'آئٹم تبدیل کریں',
+      addItemTitle: 'نیا آئٹم شامل کریں',
+      nameLabel: 'آئٹم کا نام *',
+      namePlaceholder: 'مثلاً: کاٹن سوٹ، شیمپو، چاول وغیرہ',
+      errNameRequired: 'براہِ کرم آئٹم کا نام درج کریں۔',
+      moreDetails: 'مزید تفصیلات (کمپنی، کیٹیگری، سائز)',
+      lessDetails: 'کم تفصیلات دکھائیں',
+      companyLabel: 'کمپنی / برانڈ',
+      companyPlaceholder: 'مثلاً: گل احمد، یونی لیور وغیرہ',
+      categoryLabel: 'کیٹیگری',
+      categoryPlaceholder: 'کیٹیگری منتخب کریں یا نئی لکھیں',
+      unitLabel: 'یونٹ',
+      customUnitLabel: 'کسٹم یونٹ',
+      customUnitPlaceholder: 'مثلاً: میٹر، پیس وغیرہ',
+      sizeLabel: 'سائز / پیک',
+      sizePlaceholder: 'مثلاً: XL، 1 کلو، 500ml وغیرہ',
+      openingQtyLabel: 'موجودہ / اوپننگ تعداد',
+      purchasePriceLabel: 'خرید قیمت',
+      salePriceLabel: 'فروخت قیمت',
+      lowStockLimitLabel: 'کم از کم الرٹ حد',
+      lowStockLimitHint: 'اس سے کم یا برابر پر الرٹ (طے شدہ: 5)',
+      duplicateWarning: 'خبردار: اس نام، کمپنی اور سائز کا آئٹم پہلے سے موجود ہے!',
+      deleteItemConfirmTitle: 'آئٹم ڈیلیٹ کریں؟',
+      deleteItemConfirmMessage: (name) => `کیا آپ واقعی "${name}" کو سٹاک سے ہٹانا چاہتے ہیں؟`,
+      itemSavedToast: 'آئٹم محفوظ ہو گیا',
+      itemDeletedToast: 'آئٹم ڈیلیٹ کر دیا گیا',
+      emptyStockTitle: 'سٹاک میں کوئی آئٹم نہیں',
+      emptyStockBody: 'اپنے کاروبار کے آئٹمز، ان کی قیمت اور موجودہ تعداد کا ریکارڈ رکھنے کے لیے "نیا آئٹم شامل کریں" پر کلک کریں۔',
+      emptyLowStockTitle: 'کوئی آئٹم کم سٹاک میں نہیں',
+      emptyLowStockBody: 'ماشاءاللہ تمام آئٹمز مناسب تعداد میں موجود ہیں۔',
+      noSearchResults: (q) => `"${q}" سے ملتا جلتا کوئی آئٹم نہیں ملا`,
+      itemsCount: (n) => `${n} آئٹمز`,
+      statusNormal: 'ٹھیک',
+      statusLow: 'کم سٹاک',
+      statusOut: 'ختم',
+      units: {
+        pcs: 'Pieces (pcs)',
+        suit: 'سوٹ (Suit)',
+        meter: 'میٹر (m)',
+        than: 'تھان (Than)',
+        yards: 'گز (yd)',
+        kg: 'کلوگرام (kg)',
+        gm: 'گرام (gm)',
+        ltr: 'لیٹر (ltr)',
+        btl: 'بوتل (btl)',
+        pkt: 'پیکٹ (pkt)',
+        box: 'ڈبہ (Box)',
+        dzn: 'درجن (dzn)',
+        bdl: 'بنڈل (bdl)',
+        bags: 'بوریاں (Bags)',
+        ctn: 'کارٹن (ctn)',
+        roll: 'رول (Roll)',
+        lbs: 'پاؤنڈ (lbs)',
+      },
     },
 
     suppliers: {
@@ -3026,6 +3140,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       dashboard: 'Home',
       customers: 'Customers',
       suppliers: 'Suppliers',
+      stock: 'Stock',
       wallet: 'Wallet',
       calculator: 'Calculator',
       reports: 'Reports',
@@ -3632,6 +3747,71 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'Bina laagat wali farokht munafa mein shamil nahi hoti.',
       feedbackShared: 'Mahana report image share ke liye tayyar hai',
       feedbackDownloaded: 'Mahana report image save ho gayi',
+    },
+
+    stock: {
+      title: 'Stock / Inventory',
+      totalItems: (n) => `Kul Items (${n})`,
+      totalStockValue: 'Kul Stock Value',
+      tabAll: 'Tamam Items',
+      tabLowStock: 'Kam Stock',
+      tabLowStockCount: (n) => `Kam Stock (${n})`,
+      searchPlaceholder: 'Item ka naam, company ya category dhoondein...',
+      addItemBtn: 'Naya Item Shamil Karein',
+      editItemTitle: 'Item Edit Karein',
+      addItemTitle: 'Naya Item Shamil Karein',
+      nameLabel: 'Item Ka Naam *',
+      namePlaceholder: 'Maslan: Cotton Suit, Shampoo, Chawal',
+      errNameRequired: 'Barah-e-karam item ka naam darj karein.',
+      moreDetails: 'Mazeed tafseelat (Company, Category, Size)',
+      lessDetails: 'Kam tafseelat dikhayein',
+      companyLabel: 'Company / Brand',
+      companyPlaceholder: 'Maslan: Gul Ahmed, Unilever waghera',
+      categoryLabel: 'Category',
+      categoryPlaceholder: 'Category chunein ya nayi likhein',
+      unitLabel: 'Unit',
+      customUnitLabel: 'Custom Unit',
+      customUnitPlaceholder: 'Maslan: Meter, Piece waghera',
+      sizeLabel: 'Size / Pack',
+      sizePlaceholder: 'Maslan: XL, 1 Kg, 500ml',
+      openingQtyLabel: 'Mojooda / Opening Quantity',
+      purchasePriceLabel: 'Khareed Qeemat',
+      salePriceLabel: 'Farokht Qeemat',
+      lowStockLimitLabel: 'Kam az kam Alert Limit',
+      lowStockLimitHint: 'Is se kam ya barabar par alert (default: 5)',
+      duplicateWarning: 'Khabardaar: Is naam, company aur size ka item pehle se mojood hai!',
+      deleteItemConfirmTitle: 'Item Delete Karein?',
+      deleteItemConfirmMessage: (name) => `Kya aap waqai "${name}" ko stock se delete karna chahte hain?`,
+      itemSavedToast: 'Item mehfooz ho gaya',
+      itemDeletedToast: 'Item delete ho gaya',
+      emptyStockTitle: 'Stock mein koi item nahi hai',
+      emptyStockBody: 'Apne karobar ke items, unki qeemat aur mojooda tadad ka hisab rakhne ke liye "Naya Item Shamil Karein" par click karein.',
+      emptyLowStockTitle: 'Koi item kam stock mein nahi hai',
+      emptyLowStockBody: 'MashaAllah tamam items munasib tadad mein mojood hain.',
+      noSearchResults: (q) => `"${q}" se milta koi item nahi mila`,
+      itemsCount: (n) => `${n} items`,
+      statusNormal: 'Theek',
+      statusLow: 'Kam Stock',
+      statusOut: 'Khatam',
+      units: {
+        pcs: 'Pieces (pcs)',
+        suit: 'Suit',
+        meter: 'Meter (m)',
+        than: 'Than',
+        yards: 'Yards (yd)',
+        kg: 'Kilogram (kg)',
+        gm: 'Gram (gm)',
+        ltr: 'Litre (ltr)',
+        btl: 'Bottles (btl)',
+        pkt: 'Packet (pkt)',
+        box: 'Box',
+        dzn: 'Dozen (dzn)',
+        bdl: 'Bundle (bdl)',
+        bags: 'Bags',
+        ctn: 'Carton (ctn)',
+        roll: 'Roll',
+        lbs: 'Pound (lbs)',
+      },
     },
 
     suppliers: {
@@ -4568,6 +4748,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       dashboard: 'Home',
       customers: 'Customers',
       suppliers: 'Suppliers',
+      stock: 'Stock',
       wallet: 'Wallet',
       calculator: 'Calculator',
       reports: 'Reports',
@@ -5182,6 +5363,71 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'Sales without a cost price entered are excluded from profit calculations.',
       feedbackShared: 'Monthly report image ready to share',
       feedbackDownloaded: 'Monthly report image saved',
+    },
+
+    stock: {
+      title: 'Stock / Inventory',
+      totalItems: (n) => `Total Items (${n})`,
+      totalStockValue: 'Total Stock Value',
+      tabAll: 'All Items',
+      tabLowStock: 'Low Stock',
+      tabLowStockCount: (n) => `Low Stock (${n})`,
+      searchPlaceholder: 'Search by item name, company, or category...',
+      addItemBtn: 'Add Item',
+      editItemTitle: 'Edit Item',
+      addItemTitle: 'Add New Item',
+      nameLabel: 'Item Name *',
+      namePlaceholder: 'e.g. Cotton Suit, Shampoo, Rice',
+      errNameRequired: 'Please enter item name.',
+      moreDetails: 'More details (Company, Category, Size)',
+      lessDetails: 'Less details',
+      companyLabel: 'Company / Brand',
+      companyPlaceholder: 'e.g. Gul Ahmed, Unilever',
+      categoryLabel: 'Category',
+      categoryPlaceholder: 'Select category or type new',
+      unitLabel: 'Unit',
+      customUnitLabel: 'Custom Unit',
+      customUnitPlaceholder: 'e.g. Meter, Piece',
+      sizeLabel: 'Size / Pack',
+      sizePlaceholder: 'e.g. XL, 1 Kg, 500ml',
+      openingQtyLabel: 'Current / Opening Quantity',
+      purchasePriceLabel: 'Purchase Price',
+      salePriceLabel: 'Sale Price',
+      lowStockLimitLabel: 'Low Stock Alert Limit',
+      lowStockLimitHint: 'Alert at or below this (default: 5)',
+      duplicateWarning: 'Notice: An item with this exact name, company, and size already exists!',
+      deleteItemConfirmTitle: 'Delete Item?',
+      deleteItemConfirmMessage: (name) => `Are you sure you want to remove "${name}" from stock?`,
+      itemSavedToast: 'Item saved successfully',
+      itemDeletedToast: 'Item deleted from stock',
+      emptyStockTitle: 'No items in stock',
+      emptyStockBody: 'Keep track of your inventory, costs, selling prices, and quantities by adding your first item.',
+      emptyLowStockTitle: 'No low stock items',
+      emptyLowStockBody: 'All inventory items are currently above their alert thresholds.',
+      noSearchResults: (q) => `No stock items match "${q}"`,
+      itemsCount: (n) => `${n} items`,
+      statusNormal: 'Normal',
+      statusLow: 'Low Stock',
+      statusOut: 'Out of Stock',
+      units: {
+        pcs: 'Pieces (pcs)',
+        suit: 'Suit',
+        meter: 'Meter (m)',
+        than: 'Than',
+        yards: 'Yards (yd)',
+        kg: 'Kilogram (kg)',
+        gm: 'Gram (gm)',
+        ltr: 'Litre (ltr)',
+        btl: 'Bottles (btl)',
+        pkt: 'Packet (pkt)',
+        box: 'Box',
+        dzn: 'Dozen (dzn)',
+        bdl: 'Bundle (bdl)',
+        bags: 'Bags',
+        ctn: 'Carton (ctn)',
+        roll: 'Roll',
+        lbs: 'Pound (lbs)',
+      },
     },
 
     suppliers: {
@@ -6116,6 +6362,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       dashboard: 'کور',
       customers: 'پیرودونکي',
       suppliers: 'سوداګر',
+      stock: 'سټاک',
       wallet: 'بټوه',
       calculator: 'کیلکولیټر',
       reports: 'راپورونه',
@@ -6730,6 +6977,71 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'هغه پلورنه چې د اخیستلو بیه یې نه وي لیکل شوې د ګټې په حساب کې نه راځي.',
       feedbackShared: 'د راپور انځور د لېږلو لپاره چمتو دی',
       feedbackDownloaded: 'د راپور انځور خوندي شو',
+    },
+
+    stock: {
+      title: 'سټاک / انوینټري',
+      totalItems: (n) => `ټول جنسونه (${n})`,
+      totalStockValue: 'د سټاک ټول ارزښت',
+      tabAll: 'ټول جنسونه',
+      tabLowStock: 'کم سټاک',
+      tabLowStockCount: (n) => `کم سټاک (${n})`,
+      searchPlaceholder: 'د توکي نوم، شرکت یا کټګورۍ وپلټئ...',
+      addItemBtn: 'نوی جنس اضافه کړئ',
+      editItemTitle: 'جنس سمول',
+      addItemTitle: 'نوی جنس اضافه کړئ',
+      nameLabel: 'د توکي نوم *',
+      namePlaceholder: 'لکه: کاټن سوټ، شیمپو، وریجې',
+      errNameRequired: 'مهرباني وکړئ د توکي نوم ولیکئ.',
+      moreDetails: 'نور معلومات (شرکت، کټګوري، سایز)',
+      lessDetails: 'لږ معلومات ښکاره کړئ',
+      companyLabel: 'شرکت / نښه',
+      companyPlaceholder: 'لکه: ګل احمد، یونی لیور',
+      categoryLabel: 'کټګوري',
+      categoryPlaceholder: 'کټګوري وټاکئ یا نوې ولیکئ',
+      unitLabel: 'واحد',
+      customUnitLabel: 'ځانګړی واحد',
+      customUnitPlaceholder: 'لکه: متر، دانې او نور',
+      sizeLabel: 'سایز / بسته',
+      sizePlaceholder: 'لکه: XL، 1 کیلو، 500ml',
+      openingQtyLabel: 'موجوده / پرانیستې شمېره',
+      purchasePriceLabel: 'د پیرودلو بیه',
+      salePriceLabel: 'د خرڅلاو بیه',
+      lowStockLimitLabel: 'د کم سټاک خبرداري حد',
+      lowStockLimitHint: 'له دې کم یا مساوي کې خبرداری (اصلي: 5)',
+      duplicateWarning: 'خبرداری: په همدې نوم، شرکت او سایز سره جنس دمخه شتون لري!',
+      deleteItemConfirmTitle: 'جنس ړنګول؟',
+      deleteItemConfirmMessage: (name) => `ایا تاسو ډاډه یاست چې "${name}" له سټاک څخه ړنګ کړئ؟`,
+      itemSavedToast: 'جنس په بریالیتوب سره خوندي شو',
+      itemDeletedToast: 'جنس له سټاک څخه ړنګ شو',
+      emptyStockTitle: 'په سټاک کې هیڅ جنس نشته',
+      emptyStockBody: 'د خپلو سوداګریزو توکو، نرخونو او موجود مقدار ثبتولو لپاره "نوی جنس اضافه کړئ" وټاکئ.',
+      emptyLowStockTitle: 'هیڅ جنس کم سټاک نه دی',
+      emptyLowStockBody: 'ماشاءالله ټول اجناس په مناسب مقدار کې شتون لري.',
+      noSearchResults: (q) => `له "${q}" سره سمون خوري هیڅ جنس ونه موندل شو`,
+      itemsCount: (n) => `${n} توکي`,
+      statusNormal: 'سم',
+      statusLow: 'کم سټاک',
+      statusOut: 'ختم',
+      units: {
+        pcs: 'Pieces (pcs)',
+        suit: 'سوٹ (Suit)',
+        meter: 'میتر (m)',
+        than: 'تان (Than)',
+        yards: 'ګز (yd)',
+        kg: 'کیلوګرام (kg)',
+        gm: 'ګرام (gm)',
+        ltr: 'لیتر (ltr)',
+        btl: 'بوتل (btl)',
+        pkt: 'پاکټ (pkt)',
+        box: 'بکس (Box)',
+        dzn: 'درجن (dzn)',
+        bdl: 'بنډل (bdl)',
+        bags: 'بورۍ (Bags)',
+        ctn: 'کارټن (ctn)',
+        roll: 'رول (Roll)',
+        lbs: 'پاونډ (lbs)',
+      },
     },
 
     suppliers: {

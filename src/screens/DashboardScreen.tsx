@@ -6,6 +6,7 @@ import {
   Calculator,
   CloudUpload,
   MessageCircle,
+  Package,
   Receipt,
   RefreshCw,
   Search,
@@ -27,6 +28,7 @@ import type {
   Customer,
   Language,
   LedgerEntry,
+  StockItem,
   Supplier,
   SupplierEntry,
 } from '../types/models';
@@ -43,6 +45,7 @@ import {
   getCustomerWhatsAppPhone,
   useLocalTodayISO,
 } from '../utils/formatters';
+import { computeBusinessTotalStockValue } from '../utils/stock';
 import { getBusinessShopType, isCashCustomerId } from '../utils/cashCustomer';
 
 interface DashboardScreenProps {
@@ -53,6 +56,7 @@ interface DashboardScreenProps {
   ledgerEntries: LedgerEntry[];
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  stockItems?: StockItem[];
   allCustomers: Customer[];
   allLedgerEntries: LedgerEntry[];
   settings: AppSettings;
@@ -67,6 +71,7 @@ interface DashboardScreenProps {
   onOpenCustomersSearch: () => void;
   onOpenCustomers: () => void;
   onOpenSuppliers: () => void;
+  onOpenStock?: () => void;
   onOpenCalculator: () => void;
   onOpenWallet: () => void;
   onOpenReports?: () => void;
@@ -82,6 +87,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   ledgerEntries,
   suppliers,
   supplierEntries,
+  stockItems = [],
   allCustomers,
   allLedgerEntries,
   settings,
@@ -96,6 +102,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onOpenCustomersSearch,
   onOpenCustomers,
   onOpenSuppliers,
+  onOpenStock,
   onOpenCalculator,
   onOpenWallet,
   onOpenReports,
@@ -153,6 +160,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       overdueTotal: financial.overdueTotal,
     };
   }, [enrichedCustomers, financial.dueTodayTotal, financial.overdueTotal]);
+
+  const { totalStockValue, activeStockItemsCount } = useMemo(() => {
+    const active = stockItems.filter((i) => !i.deletedAt);
+    return {
+      totalStockValue: computeBusinessTotalStockValue(active),
+      activeStockItemsCount: active.length,
+    };
+  }, [stockItems]);
 
   const [selectedYear, selectedMonthNum] = selectedMonth.split('-');
   const currentYearNum = Number(today.slice(0, 4));
@@ -410,6 +425,28 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               {t.nav.suppliers}
             </span>
           </button>
+
+          {onOpenStock && (
+            <button
+              type="button"
+              onClick={onOpenStock}
+              className="relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl bg-[var(--hero-btn-sec-bg)] hover:bg-[var(--hero-btn-sec-hover)] border border-[var(--hero-btn-sec-border)] text-[var(--hero-btn-sec-fg)] active:scale-[0.97] transition text-center group min-h-[74px] sm:min-h-[82px] shadow-2xs cursor-pointer"
+            >
+              <kbd
+                dir="ltr"
+                aria-hidden="true"
+                className="hidden lg:inline-flex absolute top-1.5 end-1.5 px-1 py-0.2 text-[9px] font-bold font-num rounded border border-[var(--hero-btn-sec-border)] text-[var(--hero-label)] bg-white/70 leading-none"
+              >
+                I
+              </kbd>
+              <div className="w-8 h-8 rounded-full bg-[var(--hero-bg)] flex items-center justify-center mb-1 group-hover:scale-105 transition shrink-0">
+                <Package className="w-4 h-4 text-[var(--theme-primary)]" />
+              </div>
+              <span className="text-[11px] sm:text-xs font-bold leading-tight line-clamp-1">
+                {t.nav.stock}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -756,6 +793,28 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             {td.suppliersWithBalance(financial.suppliersWithPayableCount)}
           </p>
         </button>
+
+        {/* Stock (Inventory) Card */}
+        {onOpenStock && (
+          <button
+            type="button"
+            onClick={onOpenStock}
+            className="text-start rounded-2xl bg-[var(--card-balance-bg)] border border-[var(--card-balance-border)] text-[var(--card-balance-fg)] hover:brightness-[0.98] transition p-3 sm:p-4 min-w-0 flex flex-col justify-start"
+          >
+            <p className="text-xs font-bold leading-snug break-words opacity-90">
+              {t.stock.title}
+            </p>
+            <p
+              className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
+              dir="ltr"
+            >
+              {formatPKR(totalStockValue)}
+            </p>
+            <p className="mt-1 text-xs leading-snug break-words opacity-85">
+              {t.stock.itemsCount(activeStockItemsCount)}
+            </p>
+          </button>
+        )}
 
         {/* Due Today (Always amber across themes) */}
         <div className="rounded-2xl bg-[var(--card-due-today-bg)] border border-[var(--card-due-today-border)] text-[var(--card-due-today-fg)] p-3 sm:p-4 min-w-0">

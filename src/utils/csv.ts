@@ -19,6 +19,7 @@ import type {
   LegacyPayment,
   LegacySale,
   PaymentMethod,
+  StockItem,
   Supplier,
   SupplierEntry,
   SupplierEntryType,
@@ -258,6 +259,36 @@ export function exportSnapshotToCsv(snapshot: AppDataSnapshot): string {
     );
   }
 
+  const stockItems = filterActiveRecords(snapshot.stockItems || []);
+  if (stockItems.length > 0) {
+    lines.push(rowToLine(['STOCK_SECTION', 'ITEMS']));
+    for (const st of stockItems) {
+      lines.push(
+        rowToLine([
+          'STOCK_ITEM',
+          st.id,
+          st.businessId,
+          '',
+          '',
+          st.name,
+          st.company || '',
+          st.category || '',
+          st.unit || '',
+          st.size || '',
+          '',
+          st.openingQty !== undefined ? st.openingQty : '',
+          st.purchasePrice !== undefined ? st.purchasePrice : '',
+          st.salePrice !== undefined ? st.salePrice : '',
+          st.lowStockLimit !== undefined ? st.lowStockLimit : '',
+          '',
+          '',
+          '',
+          st.createdAt,
+        ], st.restoredAt)
+      );
+    }
+  }
+
   const walletAccounts = filterActiveRecords(snapshot.walletAccounts || []);
   const walletCategories = filterActiveRecords(snapshot.walletCategories || []);
   const walletEntries = filterActiveRecords(snapshot.walletEntries || []);
@@ -483,6 +514,8 @@ export interface ParsedCsvBackup {
   ledgerEntries: LedgerEntry[];
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  stockItems?: StockItem[];
+  hasStockItems?: boolean;
   walletAccounts: WalletAccount[];
   walletCategories: WalletCategory[];
   walletEntries: WalletEntry[];
@@ -518,6 +551,8 @@ export function parseCsvBackup(
     const ledgerEntries: LedgerEntry[] = [];
     const suppliers: Supplier[] = [];
     const supplierEntries: SupplierEntry[] = [];
+    const stockItems: StockItem[] = [];
+    let hasStockItems = false;
     const walletAccounts: WalletAccount[] = [];
     const walletCategories: WalletCategory[] = [];
     const walletEntries: WalletEntry[] = [];
@@ -526,6 +561,10 @@ export function parseCsvBackup(
       const r = rows[i];
       const type = (r[0] || '').trim().toUpperCase();
       if (type === 'WALLET_SECTION') continue;
+      if (type === 'STOCK_SECTION') {
+        hasStockItems = true;
+        continue;
+      }
       const id = (r[1] || '').trim();
       if (!id) continue;
       const restoredAt = (r[RESTORED_AT_COL] || '').trim() || undefined;
@@ -734,6 +773,42 @@ export function parseCsvBackup(
           deletedAt: null,
           ...(restoredAt ? { restoredAt } : {}),
         });
+      } else if (type === 'STOCK_ITEM') {
+        hasStockItems = true;
+        const openingQty =
+          r[11] !== '' && r[11] !== undefined && !Number.isNaN(Number(r[11]))
+            ? Number(r[11])
+            : undefined;
+        const purchasePrice =
+          r[12] !== '' && r[12] !== undefined && !Number.isNaN(Number(r[12]))
+            ? Number(r[12])
+            : undefined;
+        const salePrice =
+          r[13] !== '' && r[13] !== undefined && !Number.isNaN(Number(r[13]))
+            ? Number(r[13])
+            : undefined;
+        const lowStockLimit =
+          r[14] !== '' && r[14] !== undefined && !Number.isNaN(Number(r[14]))
+            ? Number(r[14])
+            : 5;
+
+        stockItems.push({
+          id,
+          businessId: r[2] || '',
+          name: r[5] || '',
+          company: r[6] || undefined,
+          category: r[7] || undefined,
+          unit: r[8] || undefined,
+          size: r[9] || undefined,
+          openingQty,
+          purchasePrice,
+          salePrice,
+          lowStockLimit,
+          createdAt: r[18] || nowISO,
+          updatedAt: r[18] || nowISO,
+          deletedAt: null,
+          ...(restoredAt ? { restoredAt } : {}),
+        });
       }
     }
 
@@ -765,6 +840,10 @@ export function parseCsvBackup(
       ...se,
       businessId: se.businessId || defaultBizId,
     }));
+    const normalizedStockItems = stockItems.map((st) => ({
+      ...st,
+      businessId: st.businessId || defaultBizId,
+    }));
 
     return {
       businesses,
@@ -772,6 +851,8 @@ export function parseCsvBackup(
       ledgerEntries: normalizedEntries,
       suppliers: normalizedSuppliers,
       supplierEntries: normalizedSupplierEntries,
+      stockItems: normalizedStockItems,
+      hasStockItems,
       walletAccounts,
       walletCategories,
       walletEntries,
@@ -875,6 +956,8 @@ export function parseCsvBackup(
     ledgerEntries: migrated.ledgerEntries,
     suppliers: [],
     supplierEntries: [],
+    stockItems: [],
+    hasStockItems: false,
     walletAccounts: [],
     walletCategories: [],
     walletEntries: [],
