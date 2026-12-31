@@ -12,11 +12,10 @@ import {
 } from 'lucide-react';
 import { useListArrowNavigation } from '../hooks/useListArrowNavigation';
 import { getTranslations } from '../i18n/translations';
-import type { Business, Language, StockItem } from '../types/models';
+import type { Business, Language, LedgerEntry, StockItem } from '../types/models';
 import { formatPKR, normalizeSearchText } from '../utils/formatters';
 import {
-  computeBusinessTotalStockValue,
-  computeStockItemQty,
+  buildAvailableQtyMap,
   computeStockItemValue,
   formatStockQty,
   getStockQuantityLevel,
@@ -26,6 +25,7 @@ interface StockScreenProps {
   lang: Language;
   business: Business;
   stockItems: StockItem[];
+  ledgerEntries?: LedgerEntry[];
   focusSearchTrigger?: number;
   hasOpenDialog?: boolean;
   onOpenAddItem: () => void;
@@ -38,6 +38,7 @@ export const StockScreen: React.FC<StockScreenProps> = ({
   lang,
   business: _business,
   stockItems,
+  ledgerEntries = [],
   focusSearchTrigger = 0,
   hasOpenDialog = false,
   onOpenAddItem,
@@ -63,14 +64,21 @@ export const StockScreen: React.FC<StockScreenProps> = ({
     return stockItems.filter((item) => !item.deletedAt);
   }, [stockItems]);
 
-  // Aggregated totals
+  // Precomputed available quantities (base openingQty - linked non-deleted customer bill lines)
+  const availableQtyMap = useMemo(() => {
+    return buildAvailableQtyMap(activeItems, ledgerEntries);
+  }, [activeItems, ledgerEntries]);
+
+  // Aggregated totals using available quantity
   const { totalItemsCount, totalValue, lowStockCount } = useMemo(() => {
     const totalItemsCount = activeItems.length;
-    const totalValue = computeBusinessTotalStockValue(activeItems);
-
+    let totalValue = 0;
     let lowCount = 0;
+
     for (const item of activeItems) {
-      const level = getStockQuantityLevel(item);
+      const availQty = availableQtyMap.get(item.id) ?? 0;
+      totalValue += computeStockItemValue(item, undefined, availQty);
+      const level = getStockQuantityLevel(item, undefined, availQty);
       if (level === 'low' || level === 'out') {
         lowCount += 1;
       }
@@ -81,16 +89,17 @@ export const StockScreen: React.FC<StockScreenProps> = ({
       totalValue,
       lowStockCount: lowCount,
     };
-  }, [activeItems]);
+  }, [activeItems, availableQtyMap]);
 
   // Filtered rows
   const filteredItems = useMemo(() => {
     const q = normalizeSearchText(search);
 
     return activeItems.filter((item) => {
-      // Low stock tab filter
+      // Low stock tab filter based on available quantity
       if (activeTab === 'low') {
-        const level = getStockQuantityLevel(item);
+        const availQty = availableQtyMap.get(item.id) ?? 0;
+        const level = getStockQuantityLevel(item, undefined, availQty);
         if (level === 'normal') return false;
       }
 
@@ -106,7 +115,7 @@ export const StockScreen: React.FC<StockScreenProps> = ({
 
       return matchName || matchCompany || matchCategory;
     });
-  }, [activeItems, activeTab, search]);
+  }, [activeItems, activeTab, search, availableQtyMap]);
 
   // Keyboard arrow navigation
   const { setRowRef, onSearchKeyDown, onRowKeyDown } = useListArrowNavigation({
@@ -310,9 +319,9 @@ export const StockScreen: React.FC<StockScreenProps> = ({
 
         {/* List of Stock Item Cards */}
         {filteredItems.map((item, index) => {
-          const qty = computeStockItemQty(item);
-          const level = getStockQuantityLevel(item);
-          const itemVal = computeStockItemValue(item);
+          const qty = availableQtyMap.get(item.id) ?? 0;
+          const level = getStockQuantityLevel(item, undefined, qty);
+          const itemVal = computeStockItemValue(item, undefined, qty);
           const unitLabel = item.unit ? (ts.units?.[item.unit] || item.unit) : '';
 
           // Status badge config

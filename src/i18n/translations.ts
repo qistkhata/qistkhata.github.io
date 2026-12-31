@@ -641,6 +641,13 @@ export interface TranslationStrings {
     mismatchBody: (entered: string, itemsTotal: string) => string;
     useItemsTotalBtn: (itemsTotal: string) => string;
     saveAnywayBtn: string;
+    pickFromStockBtn: string;
+    stockPickerTitle: string;
+    stockSearchPlaceholder: string;
+    noStockMatches: string;
+    availableLabel: (qty: string, unit?: string) => string;
+    overStockWarning: (available: string, shortBy: string, unit?: string) => string;
+    unlinkStockAria: string;
   };
 
   entryDetails: {
@@ -757,6 +764,7 @@ export interface TranslationStrings {
     salePriceLabel: string;
     lowStockLimitLabel: string;
     lowStockLimitHint: string;
+    soldQtyHint: (sold: string) => string;
     duplicateWarning: string;
     deleteItemConfirmTitle: string;
     deleteItemConfirmMessage: (name: string) => string;
@@ -2031,6 +2039,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `آپ نے رقم ${entered} درج کی ہے جبکہ آئٹمز کا کل ${itemsTotal} ہے۔ کیا آپ اسے ایسے ہی محفوظ کرنا چاہتے ہیں؟`,
       useItemsTotalBtn: (itemsTotal) => `آئٹمز کا کل استعمال کریں (${itemsTotal})`,
       saveAnywayBtn: 'ایسے ہی محفوظ کریں',
+      pickFromStockBtn: 'سٹاک',
+      stockPickerTitle: 'سٹاک سے آئٹم منتخب کریں',
+      stockSearchPlaceholder: 'نام، کمپنی، سائز یا کیٹیگری تلاش کریں...',
+      noStockMatches: 'اس تلاش سے کوئی سٹاک آئٹم نہیں ملا۔',
+      availableLabel: (qty, unit) => `دستیاب: ${qty}${unit ? ` ${unit}` : ''}`,
+      overStockWarning: (available, shortBy, unit) =>
+        `صرف ${available}${unit ? ` ${unit}` : ''} دستیاب ہے (${shortBy} کم) — پھر بھی محفوظ کر سکتے ہیں۔`,
+      unlinkStockAria: 'سٹاک لنک ہٹائیں',
     },
 
     entryDetails: {
@@ -2172,6 +2188,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       salePriceLabel: 'فروخت قیمت',
       lowStockLimitLabel: 'کم از کم الرٹ حد',
       lowStockLimitHint: 'اس سے کم یا برابر پر الرٹ (طے شدہ: 5)',
+      soldQtyHint: (sold) => `بلوں میں فروخت: ${sold}`,
       duplicateWarning: 'خبردار: اس نام، کمپنی اور سائز کا آئٹم پہلے سے موجود ہے!',
       deleteItemConfirmTitle: 'آئٹم ڈیلیٹ کریں؟',
       deleteItemConfirmMessage: (name) => `کیا آپ واقعی "${name}" کو سٹاک سے ہٹانا چاہتے ہیں؟`,
@@ -3638,6 +3655,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `Aap ne raqam ${entered} darj ki hai jabke items ka kul ${itemsTotal} hai. Kya aap aise hi save karna chahte hain?`,
       useItemsTotalBtn: (itemsTotal) => `Items ka kul istemal karein (${itemsTotal})`,
       saveAnywayBtn: 'Aise hi save karein',
+      pickFromStockBtn: 'Stock',
+      stockPickerTitle: 'Stock se item chunein',
+      stockSearchPlaceholder: 'Naam, company, size ya category talash karein...',
+      noStockMatches: 'Is talash se koi stock item nahi mila.',
+      availableLabel: (qty, unit) => `Dastiyab: ${qty}${unit ? ` ${unit}` : ''}`,
+      overStockWarning: (available, shortBy, unit) =>
+        `Sirf ${available}${unit ? ` ${unit}` : ''} dastiyab hai (${shortBy} kam) — phir bhi save kar sakte hain.`,
+      unlinkStockAria: 'Stock link hatayein',
     },
 
     entryDetails: {
@@ -3779,6 +3804,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       salePriceLabel: 'Farokht Qeemat',
       lowStockLimitLabel: 'Kam az kam Alert Limit',
       lowStockLimitHint: 'Is se kam ya barabar par alert (default: 5)',
+      soldQtyHint: (sold) => `Bilon mein farokht: ${sold}`,
       duplicateWarning: 'Khabardaar: Is naam, company aur size ka item pehle se mojood hai!',
       deleteItemConfirmTitle: 'Item Delete Karein?',
       deleteItemConfirmMessage: (name) => `Kya aap waqai "${name}" ko stock se delete karna chahte hain?`,
@@ -5253,6 +5279,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `You entered ${entered}, but the items total is ${itemsTotal}. Do you want to save it anyway?`,
       useItemsTotalBtn: (itemsTotal) => `Use items total (${itemsTotal})`,
       saveAnywayBtn: 'Save anyway',
+      pickFromStockBtn: 'Stock',
+      stockPickerTitle: 'Pick item from stock',
+      stockSearchPlaceholder: 'Search name, company, size or category...',
+      noStockMatches: 'No matching stock items found.',
+      availableLabel: (qty, unit) => `Available: ${qty}${unit ? ` ${unit}` : ''}`,
+      overStockWarning: (available, shortBy, unit) =>
+        `Only ${available}${unit ? ` ${unit}` : ''} available (short by ${shortBy}). You can still save.`,
+      unlinkStockAria: 'Unlink stock item',
     },
 
     entryDetails: {
@@ -5395,6 +5429,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       salePriceLabel: 'Sale Price',
       lowStockLimitLabel: 'Low Stock Alert Limit',
       lowStockLimitHint: 'Alert at or below this (default: 5)',
+      soldQtyHint: (sold) => `Sold in bills: ${sold}`,
       duplicateWarning: 'Notice: An item with this exact name, company, and size already exists!',
       deleteItemConfirmTitle: 'Delete Item?',
       deleteItemConfirmMessage: (name) => `Are you sure you want to remove "${name}" from stock?`,
@@ -6867,6 +6902,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `تاسو ${entered} لیکلي، خو د توکو مجموعه ${itemsTotal} ده. آیا بیا هم خوندي شي؟`,
       useItemsTotalBtn: (itemsTotal) => `د توکو مجموعه وکاروئ (${itemsTotal})`,
       saveAnywayBtn: 'بیا هم خوندي کړئ',
+      pickFromStockBtn: 'سټاک',
+      stockPickerTitle: 'له سټاک څخه توکی وټاکئ',
+      stockSearchPlaceholder: 'نوم، شرکت، سایز یا کټګوري ولټوئ...',
+      noStockMatches: 'کوم برابر سټاک توکی ونه موندل شو.',
+      availableLabel: (qty, unit) => `شته: ${qty}${unit ? ` ${unit}` : ''}`,
+      overStockWarning: (available, shortBy, unit) =>
+        `یوازې ${available}${unit ? ` ${unit}` : ''} شته (${shortBy} کم) — بیا هم خوندي کولای شئ.`,
+      unlinkStockAria: 'د سټاک تړاو لیرې کړئ',
     },
 
     entryDetails: {
@@ -7009,6 +7052,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       salePriceLabel: 'د خرڅلاو بیه',
       lowStockLimitLabel: 'د کم سټاک خبرداري حد',
       lowStockLimitHint: 'له دې کم یا مساوي کې خبرداری (اصلي: 5)',
+      soldQtyHint: (sold) => `په بلونو کې پلورل شوي: ${sold}`,
       duplicateWarning: 'خبرداری: په همدې نوم، شرکت او سایز سره جنس دمخه شتون لري!',
       deleteItemConfirmTitle: 'جنس ړنګول؟',
       deleteItemConfirmMessage: (name) => `ایا تاسو ډاډه یاست چې "${name}" له سټاک څخه ړنګ کړئ؟`,

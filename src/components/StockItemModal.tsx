@@ -1,14 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, Trash2, X } from 'lucide-react';
 import { getTranslations } from '../i18n/translations';
-import type { Language, StockItem } from '../types/models';
+import type { Language, LedgerEntry, StockItem } from '../types/models';
 import { generateId } from '../utils/formatters';
 import {
   BACK_PRIORITY,
   handleBackOrCloseWithDirty,
   useBackHandler,
 } from '../utils/backNavigation';
-import { PRESET_UNITS, findDuplicateStockItem } from '../utils/stock';
+import {
+  PRESET_UNITS,
+  computeOpeningQtyForDesiredAvailable,
+  computeStockItemQty,
+  computeStockItemSoldQty,
+  findDuplicateStockItem,
+  formatStockQty,
+} from '../utils/stock';
 import { ConfirmModal } from './ConfirmModal';
 import { DiscardChangesModal } from './DiscardChangesModal';
 
@@ -17,6 +24,7 @@ interface StockItemModalProps {
   lang: Language;
   businessId: string;
   stockItems: StockItem[];
+  ledgerEntries?: LedgerEntry[];
   editingItem: StockItem | null;
   onSave: (item: StockItem, isNew: boolean) => Promise<void>;
   onDelete?: (itemId: string) => Promise<void>;
@@ -28,6 +36,7 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
   lang,
   businessId,
   stockItems,
+  ledgerEntries = [],
   editingItem,
   onSave,
   onDelete,
@@ -99,11 +108,8 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
         setUnit(editingItem.unit || 'pcs');
       }
 
-      setOpeningQty(
-        typeof editingItem.openingQty === 'number' && Number.isFinite(editingItem.openingQty)
-          ? String(editingItem.openingQty)
-          : ''
-      );
+      const availQty = computeStockItemQty(editingItem, ledgerEntries);
+      setOpeningQty(String(availQty));
       setPurchasePrice(
         typeof editingItem.purchasePrice === 'number' && Number.isFinite(editingItem.purchasePrice)
           ? String(editingItem.purchasePrice)
@@ -139,7 +145,15 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
     setError('');
     setDiscardOpen(false);
     setConfirmDeleteOpen(false);
-  }, [open, editingItem]);
+  }, [open, editingItem, ledgerEntries]);
+
+  // Sold qty across linked non-deleted customer bills for the item being edited
+  const editingSoldQty = useMemo(() => {
+    if (!editingItem) return 0;
+    return computeStockItemSoldQty(editingItem.id, ledgerEntries, {
+      businessId: editingItem.businessId,
+    });
+  }, [editingItem, ledgerEntries]);
 
   // visualViewport listener for keyboard handling
   useEffect(() => {
@@ -182,8 +196,11 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
   const isDirty = useMemo(() => {
     if (!open) return false;
     if (editingItem) {
-      const origQty =
-        typeof editingItem.openingQty === 'number' ? String(editingItem.openingQty) : '';
+      const origAvailQty = String(
+        computeStockItemQty(editingItem, ledgerEntries, {
+          soldQtyOverride: editingSoldQty,
+        })
+      );
       const origPP =
         typeof editingItem.purchasePrice === 'number' ? String(editingItem.purchasePrice) : '';
       const origSP =
@@ -198,7 +215,7 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
         category !== (editingItem.category || '') ||
         size !== (editingItem.size || '') ||
         effectiveUnit !== (editingItem.unit || 'pcs') ||
-        openingQty !== origQty ||
+        openingQty !== origAvailQty ||
         purchasePrice !== origPP ||
         salePrice !== origSP ||
         lowStockLimit !== origLimit
@@ -218,6 +235,8 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
   }, [
     open,
     editingItem,
+    editingSoldQty,
+    ledgerEntries,
     name,
     company,
     category,
@@ -259,6 +278,15 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
 
     const effectiveUnit = isCustomUnit ? customUnit.trim() : unit.trim();
     const parsedQty = openingQty.trim() !== '' ? parseFloat(openingQty) : 0;
+    const cleanDesiredQty = Number.isFinite(parsedQty) ? parsedQty : 0;
+    const storedOpeningQty = editingItem
+      ? computeOpeningQtyForDesiredAvailable(
+          cleanDesiredQty,
+          editingItem.id,
+          ledgerEntries,
+          editingItem.businessId
+        )
+      : cleanDesiredQty;
     const parsedPurchase = purchasePrice.trim() !== '' ? parseFloat(purchasePrice) : undefined;
     const parsedSale = salePrice.trim() !== '' ? parseFloat(salePrice) : undefined;
     const parsedLimit = lowStockLimit.trim() !== '' ? parseFloat(lowStockLimit) : 5;
@@ -272,7 +300,7 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
       category: category.trim() || undefined,
       unit: effectiveUnit || undefined,
       size: size.trim() || undefined,
-      openingQty: Number.isFinite(parsedQty) ? parsedQty : 0,
+      openingQty: storedOpeningQty,
       purchasePrice:
         typeof parsedPurchase === 'number' && Number.isFinite(parsedPurchase)
           ? parsedPurchase
@@ -441,9 +469,16 @@ export const StockItemModal: React.FC<StockItemModalProps> = ({
           {/* 2. Quantity + Unit (ONE ROW) */}
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="stock-item-qty" className="block text-[11px] font-semibold text-[#4A5D56] mb-1">
-                {ts.openingQtyLabel}
-              </label>
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <label htmlFor="stock-item-qty" className="block text-[11px] font-semibold text-[#4A5D56] truncate">
+                  {ts.openingQtyLabel}
+                </label>
+                {editingItem && editingSoldQty > 0 && (
+                  <span className="text-[10px] font-semibold text-[#64748B] font-num shrink-0">
+                    {ts.soldQtyHint(formatStockQty(editingSoldQty))}
+                  </span>
+                )}
+              </div>
               <input
                 id="stock-item-qty"
                 type="number"

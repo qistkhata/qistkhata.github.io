@@ -26,6 +26,7 @@ import type {
   EntryItem,
   Language,
   LedgerEntry,
+  StockItem,
   WalletAccount,
 } from '../types/models';
 import {
@@ -81,6 +82,8 @@ interface IGaveSheetProps {
   walletAccounts?: WalletAccount[];
   defaultWalletAccountId?: string;
   itemSuggestions?: BusinessItemSuggestion[];
+  stockItems?: StockItem[];
+  ledgerEntries?: LedgerEntry[];
   editingEntry?: (LedgerEntry & { balanceBefore?: number }) | null;
   linkedAdvanceEntry?: LedgerEntry | null;
   initialWalletAccountId?: string | null;
@@ -117,6 +120,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   walletAccounts = [],
   defaultWalletAccountId,
   itemSuggestions = [],
+  stockItems = [],
+  ledgerEntries = [],
   editingEntry = null,
   linkedAdvanceEntry = null,
   initialWalletAccountId,
@@ -1870,6 +1875,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         accent="red"
         initialItems={items}
         itemSuggestions={itemSuggestions}
+        stockItems={stockItems}
+        ledgerEntries={ledgerEntries}
+        excludeEntryId={isEditMode ? editingEntry?.id : undefined}
         onSave={(nextItems, applyTotalAsAmount) => {
           setItems(nextItems);
           if (applyTotalAsAmount) {

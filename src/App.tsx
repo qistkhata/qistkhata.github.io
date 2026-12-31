@@ -2539,6 +2539,7 @@ export default function App() {
               lang={lang}
               business={activeBusiness}
               stockItems={businessStockItems}
+              ledgerEntries={businessEntries}
               focusSearchTrigger={focusStockSearchTrigger}
               hasOpenDialog={isAnyOverlayOpen}
               onOpenAddItem={() =>
@@ -2712,6 +2713,7 @@ export default function App() {
           lang={lang}
           businessId={activeBusiness.id}
           stockItems={businessStockItems}
+          ledgerEntries={businessEntries}
           editingItem={stockModal.editing}
           onSave={handleSaveStockItem}
           onDelete={handleDeleteStockItem}
@@ -2757,6 +2759,8 @@ export default function App() {
           walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           itemSuggestions={businessItemSuggestions}
+          stockItems={businessStockItems}
+          ledgerEntries={businessEntries}
           onSaveEntries={handleSaveLedgerEntries}
           onClose={() => setGaveTargetCustomerId(null)}
         />
@@ -2777,6 +2781,8 @@ export default function App() {
           walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           itemSuggestions={businessItemSuggestions}
+          stockItems={businessStockItems}
+          ledgerEntries={businessEntries}
           editingEntry={editingSaleContext.entry}
           linkedAdvanceEntry={editingSaleContext.linkedAdvanceEntry}
           initialWalletAccountId={editingSaleContext.initialWalletAccountId}
@@ -2821,6 +2827,7 @@ export default function App() {
           walletAccounts={activeSnapshot.walletAccounts}
           defaultWalletAccountId={defaultBusinessWalletAccountId}
           itemSuggestions={businessItemSuggestions}
+          stockItems={businessStockItems}
           externallySelectedCustomerId={simpleBillReturnCustomerId}
           onConsumeExternalCustomer={() => setSimpleBillReturnCustomerId(null)}
           externalModalOpen={customerModal.open}

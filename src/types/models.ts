@@ -53,6 +53,7 @@ export interface EntryItem {
   qty: number;
   unitPrice: number;
   total: number;
+  stockItemId?: string;
 }
 
 export interface LedgerEntry {
