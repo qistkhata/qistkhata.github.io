@@ -1851,7 +1851,7 @@ export async function saveSupplierEntry(
     accountId: string | null;
     supplierName: string;
   },
-  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice?: number; salePrice?: number }>,
   newStockItems?: StockItem[]
 ): Promise<AppSettings> {
   const db = await openDatabase();
@@ -1901,7 +1901,16 @@ export async function saveSupplierEntry(
   if (hasStockUpdates && stockPriceUpdates) {
     const stockStore = tx.objectStore('stockItems');
     for (const upd of stockPriceUpdates) {
-      if (!upd.stockItemId || !Number.isFinite(upd.purchasePrice) || upd.purchasePrice < 0) continue;
+      if (!upd.stockItemId) continue;
+      const hasValidPurchase =
+        typeof upd.purchasePrice === 'number' &&
+        Number.isFinite(upd.purchasePrice) &&
+        upd.purchasePrice >= 0;
+      const hasValidSale =
+        typeof upd.salePrice === 'number' &&
+        Number.isFinite(upd.salePrice) &&
+        upd.salePrice > 0;
+      if (!hasValidPurchase && !hasValidSale) continue;
       const existingItem = await reqToPromise<StockItem | undefined>(
         stockStore.get(upd.stockItemId)
       );
@@ -1910,11 +1919,20 @@ export async function saveSupplierEntry(
         !existingItem.deletedAt &&
         existingItem.businessId === savedEntry.businessId
       ) {
-        stockStore.put({
-          ...existingItem,
-          purchasePrice: upd.purchasePrice,
-          updatedAt: nowISO,
-        });
+        const nextItem: StockItem = { ...existingItem };
+        let changed = false;
+        if (hasValidPurchase && existingItem.purchasePrice !== upd.purchasePrice) {
+          nextItem.purchasePrice = upd.purchasePrice;
+          changed = true;
+        }
+        if (hasValidSale && existingItem.salePrice !== upd.salePrice) {
+          nextItem.salePrice = upd.salePrice;
+          changed = true;
+        }
+        if (changed) {
+          nextItem.updatedAt = nowISO;
+          stockStore.put(nextItem);
+        }
       }
     }
   }
@@ -1968,7 +1986,7 @@ export async function updateSupplierEntry(
     defaultAccountId?: string;
     supplierName: string;
   },
-  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+  stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice?: number; salePrice?: number }>,
   newStockItems?: StockItem[]
 ): Promise<AppSettings> {
   const db = await openDatabase();
@@ -2018,7 +2036,16 @@ export async function updateSupplierEntry(
   if (hasStockUpdates && stockPriceUpdates) {
     const stockStore = tx.objectStore('stockItems');
     for (const upd of stockPriceUpdates) {
-      if (!upd.stockItemId || !Number.isFinite(upd.purchasePrice) || upd.purchasePrice < 0) continue;
+      if (!upd.stockItemId) continue;
+      const hasValidPurchase =
+        typeof upd.purchasePrice === 'number' &&
+        Number.isFinite(upd.purchasePrice) &&
+        upd.purchasePrice >= 0;
+      const hasValidSale =
+        typeof upd.salePrice === 'number' &&
+        Number.isFinite(upd.salePrice) &&
+        upd.salePrice > 0;
+      if (!hasValidPurchase && !hasValidSale) continue;
       const existingItem = await reqToPromise<StockItem | undefined>(
         stockStore.get(upd.stockItemId)
       );
@@ -2027,11 +2054,20 @@ export async function updateSupplierEntry(
         !existingItem.deletedAt &&
         existingItem.businessId === savedEntry.businessId
       ) {
-        stockStore.put({
-          ...existingItem,
-          purchasePrice: upd.purchasePrice,
-          updatedAt: nowISO,
-        });
+        const nextItem: StockItem = { ...existingItem };
+        let changed = false;
+        if (hasValidPurchase && existingItem.purchasePrice !== upd.purchasePrice) {
+          nextItem.purchasePrice = upd.purchasePrice;
+          changed = true;
+        }
+        if (hasValidSale && existingItem.salePrice !== upd.salePrice) {
+          nextItem.salePrice = upd.salePrice;
+          changed = true;
+        }
+        if (changed) {
+          nextItem.updatedAt = nowISO;
+          stockStore.put(nextItem);
+        }
       }
     }
   }

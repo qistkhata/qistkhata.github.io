@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Boxes,
+  Building2,
   CheckCircle2,
   Package,
   PackagePlus,
   Plus,
   Search,
   Tag,
+  TrendingDown,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { useListArrowNavigation } from '../hooks/useListArrowNavigation';
@@ -16,6 +19,7 @@ import type { Business, Language, LedgerEntry, StockItem, SupplierEntry } from '
 import { formatPKR, normalizeSearchText } from '../utils/formatters';
 import {
   buildAvailableQtyMap,
+  computeExpectedStockProfit,
   computeStockItemValue,
   formatStockQty,
   getStockQuantityLevel,
@@ -27,6 +31,12 @@ interface StockScreenProps {
   stockItems: StockItem[];
   ledgerEntries?: LedgerEntry[];
   supplierEntries?: SupplierEntry[];
+  allBusinesses?: Business[];
+  allStockItems?: StockItem[];
+  allLedgerEntries?: LedgerEntry[];
+  allSupplierEntries?: SupplierEntry[];
+  showAllBusinesses?: boolean;
+  onToggleAllBusinesses?: (value: boolean) => void;
   focusSearchTrigger?: number;
   hasOpenDialog?: boolean;
   onOpenAddItem: () => void;
@@ -41,6 +51,12 @@ export const StockScreen: React.FC<StockScreenProps> = ({
   stockItems,
   ledgerEntries = [],
   supplierEntries = [],
+  allBusinesses = [],
+  allStockItems,
+  allLedgerEntries,
+  allSupplierEntries,
+  showAllBusinesses,
+  onToggleAllBusinesses,
   focusSearchTrigger = 0,
   hasOpenDialog = false,
   onOpenAddItem,
@@ -48,10 +64,35 @@ export const StockScreen: React.FC<StockScreenProps> = ({
 }) => {
   const t = getTranslations(lang);
   const ts = t.stock;
+  const tb = t.business;
 
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<StockTab>('all');
+  const [localShowAllBusinesses, setLocalShowAllBusinesses] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isAllChecked =
+    typeof showAllBusinesses === 'boolean' ? showAllBusinesses : localShowAllBusinesses;
+  const setAllChecked = (val: boolean) => {
+    if (onToggleAllBusinesses) onToggleAllBusinesses(val);
+    else setLocalShowAllBusinesses(val);
+  };
+  const isAllBusinessesScope = allBusinesses.length > 1 && isAllChecked;
+
+  const businessNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const b of allBusinesses) {
+      map.set(b.id, b.name);
+    }
+    return map;
+  }, [allBusinesses]);
+
+  const scopedStockItems =
+    isAllBusinessesScope && allStockItems ? allStockItems : stockItems;
+  const scopedLedgerEntries =
+    isAllBusinessesScope && allLedgerEntries ? allLedgerEntries : ledgerEntries;
+  const scopedSupplierEntries =
+    isAllBusinessesScope && allSupplierEntries ? allSupplierEntries : supplierEntries;
 
   useEffect(() => {
     if (focusSearchTrigger > 0) {
@@ -61,15 +102,22 @@ export const StockScreen: React.FC<StockScreenProps> = ({
     }
   }, [focusSearchTrigger]);
 
-  // Active (non-deleted) items for this business
+  // Active (non-deleted) items for selected business (or all businesses when checked)
   const activeItems = useMemo(() => {
-    return stockItems.filter((item) => !item.deletedAt);
-  }, [stockItems]);
+    return scopedStockItems.filter((item) => !item.deletedAt);
+  }, [scopedStockItems]);
 
   // Precomputed available quantities (base openingQty + linked purchases - linked sales)
   const availableQtyMap = useMemo(() => {
-    return buildAvailableQtyMap(activeItems, ledgerEntries, { supplierEntries });
-  }, [activeItems, ledgerEntries, supplierEntries]);
+    return buildAvailableQtyMap(activeItems, scopedLedgerEntries, {
+      supplierEntries: scopedSupplierEntries,
+    });
+  }, [activeItems, scopedLedgerEntries, scopedSupplierEntries]);
+
+  // Separate Expected Profit summary (NEVER added to actual profit)
+  const expectedProfitSummary = useMemo(() => {
+    return computeExpectedStockProfit(activeItems, availableQtyMap);
+  }, [activeItems, availableQtyMap]);
 
   // Aggregated totals using available quantity
   const { totalItemsCount, totalValue, lowStockCount } = useMemo(() => {
@@ -198,6 +246,122 @@ export const StockScreen: React.FC<StockScreenProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Optional "All businesses" toggle when > 1 business */}
+        {allBusinesses.length > 1 && (
+          <div className="mt-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <div className="flex items-center gap-2 min-w-0">
+                <Building2 className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
+                <span className="text-xs sm:text-sm font-bold text-[#0F172A]">
+                  {tb.allBusinessesToggle}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={isAllChecked}
+                onChange={(e) => setAllChecked(e.target.checked)}
+                className="w-5 h-5 accent-[var(--theme-primary)] shrink-0"
+              />
+            </label>
+          </div>
+        )}
+
+        {/* Separate Expected Profit Box (never added to actual profit) */}
+        <section
+          data-testid="stock-expected-profit-box"
+          className={`mt-3 rounded-2xl border-2 border-dashed p-3.5 sm:p-4 space-y-2.5 ${
+            expectedProfitSummary.expectedProfit < 0
+              ? 'bg-[#FEF2F2] border-[#FCA5A5]'
+              : 'bg-[#EEF2FF] border-[#C7D2FE]'
+          }`}
+        >
+          <div className="flex items-start gap-2">
+            {expectedProfitSummary.expectedProfit < 0 ? (
+              <TrendingDown className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5" />
+            ) : (
+              <TrendingUp className="w-4 h-4 text-[#3730A3] shrink-0 mt-0.5" />
+            )}
+            <div className="min-w-0 flex-1">
+              <h2
+                className={`text-xs sm:text-sm font-bold leading-snug ${
+                  expectedProfitSummary.expectedProfit < 0
+                    ? 'text-[#991B1B]'
+                    : 'text-[#1E1B4B]'
+                }`}
+              >
+                {ts.expectedProfitBoxTitle}
+              </h2>
+              <p
+                className={`text-[11px] mt-0.5 ${
+                  expectedProfitSummary.expectedProfit < 0
+                    ? 'text-[#991B1B]/80'
+                    : 'text-[#3730A3]/80'
+                }`}
+              >
+                {ts.expectedProfitSeparateNote}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <div className="rounded-xl bg-white/85 border border-black/5 p-2.5 min-w-0">
+              <p className="text-[11px] font-semibold text-[#475569] leading-snug">
+                {expectedProfitSummary.expectedProfit < 0
+                  ? ts.expectedLossLabel
+                  : ts.expectedProfitLabel}
+              </p>
+              <p
+                data-testid="stock-expected-profit-value"
+                dir="ltr"
+                className={`text-base sm:text-lg font-extrabold font-num mt-0.5 break-words ${
+                  expectedProfitSummary.expectedProfit < 0
+                    ? 'text-[#B91C1C]'
+                    : expectedProfitSummary.includedItemsCount > 0
+                    ? 'text-[#312E81]'
+                    : 'text-[#64748B]'
+                }`}
+              >
+                {expectedProfitSummary.includedItemsCount > 0
+                  ? formatPKR(expectedProfitSummary.expectedProfit)
+                  : '—'}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-white/85 border border-black/5 p-2.5 min-w-0">
+              <p className="text-[11px] font-semibold text-[#475569] leading-snug">
+                {ts.stockValueAtSalePriceLabel}
+              </p>
+              <p
+                data-testid="stock-value-at-sale-price"
+                dir="ltr"
+                className="text-base sm:text-lg font-extrabold font-num text-[#0F172A] mt-0.5 break-words"
+              >
+                {formatPKR(expectedProfitSummary.stockValueAtSalePrice)}
+              </p>
+            </div>
+          </div>
+
+          {expectedProfitSummary.includedItemsCount === 0 && (
+            <p className="text-[11px] text-[#475569]">{ts.noExpectedProfitItems}</p>
+          )}
+          {expectedProfitSummary.skippedMissingPriceCount > 0 && (
+            <p
+              data-testid="stock-expected-skipped-note"
+              className="text-[11px] font-semibold text-[#92400E]"
+            >
+              {ts.skippedMissingPriceNote(expectedProfitSummary.skippedMissingPriceCount)}
+            </p>
+          )}
+          {expectedProfitSummary.lossItemsCount > 0 && (
+            <p
+              data-testid="stock-expected-loss-count"
+              className="text-[11px] font-semibold text-[#B91C1C]"
+            >
+              {ts.lossItemsCountNote(expectedProfitSummary.lossItemsCount)}
+            </p>
+          )}
+        </section>
       </div>
 
       {/* Search Bar & Tabs */}
@@ -325,6 +489,11 @@ export const StockScreen: React.FC<StockScreenProps> = ({
           const level = getStockQuantityLevel(item, undefined, qty);
           const itemVal = computeStockItemValue(item, undefined, qty);
           const unitLabel = item.unit ? (ts.units?.[item.unit] || item.unit) : '';
+          const isLossItem = expectedProfitSummary.lossItemIds.has(item.id);
+          const itemExpectedProfit = expectedProfitSummary.itemExpectedProfitMap.get(item.id);
+          const itemBizName = isAllBusinessesScope
+            ? businessNameMap.get(item.businessId)
+            : undefined;
 
           // Status badge config
           let statusBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -344,7 +513,9 @@ export const StockScreen: React.FC<StockScreenProps> = ({
               type="button"
               onClick={() => onOpenEditItem(item)}
               onKeyDown={onRowKeyDown(index)}
-              className="w-full p-4 rounded-2xl bg-white border text-left transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs hover:border-[var(--theme-primary)] hover:shadow-md border-[#E2E8F0] focus:outline-none focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20"
+              className={`w-full p-4 rounded-2xl bg-white border text-left transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs hover:border-[var(--theme-primary)] hover:shadow-md focus:outline-none focus:border-[var(--theme-primary)] focus:ring-2 focus:ring-[var(--theme-primary)]/20 ${
+                isLossItem ? 'border-[#FCA5A5]' : 'border-[#E2E8F0]'
+              }`}
             >
               {/* Item Info Left Side */}
               <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -378,6 +549,23 @@ export const StockScreen: React.FC<StockScreenProps> = ({
                     >
                       {statusText}
                     </span>
+
+                    {/* Loss Badge when sale price < purchase price and qty > 0 */}
+                    {isLossItem && (
+                      <span
+                        data-testid={`stock-loss-badge-${item.id}`}
+                        className="text-[11px] font-bold px-2 py-0.5 rounded-full border bg-red-100 text-red-700 border-red-300"
+                      >
+                        {ts.lossBadgeLabel}
+                      </span>
+                    )}
+
+                    {/* Business label when viewing all businesses */}
+                    {itemBizName && (
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569]">
+                        {itemBizName}
+                      </span>
+                    )}
                   </div>
 
                   {/* Company & Size & Category subline */}
@@ -408,7 +596,7 @@ export const StockScreen: React.FC<StockScreenProps> = ({
                   </div>
 
                   {/* Pricing info */}
-                  <div className="flex items-center gap-3 mt-2 text-xs font-num">
+                  <div className="flex flex-wrap items-center gap-3 mt-2 text-xs font-num">
                     {typeof item.purchasePrice === 'number' && (
                       <span className="text-[#64748B]">
                         {ts.purchasePriceLabel}:{' '}
@@ -423,6 +611,11 @@ export const StockScreen: React.FC<StockScreenProps> = ({
                         <strong className="text-[var(--theme-primary-dark)] font-bold">
                           {formatPKR(item.salePrice)}
                         </strong>
+                      </span>
+                    )}
+                    {isLossItem && typeof itemExpectedProfit === 'number' && (
+                      <span className="font-bold text-[#B91C1C]">
+                        {ts.lossPerItemNote(formatPKR(Math.abs(itemExpectedProfit)))}
                       </span>
                     )}
                   </div>

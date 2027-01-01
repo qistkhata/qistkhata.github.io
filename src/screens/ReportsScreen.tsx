@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Building2,
   FileText,
   Image as ImageIcon,
   MessageCircle,
@@ -44,6 +45,13 @@ interface ReportsScreenProps {
   ledgerEntries: LedgerEntry[];
   suppliers: Supplier[];
   supplierEntries: SupplierEntry[];
+  allBusinesses?: Business[];
+  allCustomers?: Customer[];
+  allLedgerEntries?: LedgerEntry[];
+  allSuppliers?: Supplier[];
+  allSupplierEntries?: SupplierEntry[];
+  showAllBusinesses?: boolean;
+  onToggleAllBusinesses?: (value: boolean) => void;
   onOpenLedger: (customerId: string) => void;
   onOpenSupplierLedger: (supplierId: string) => void;
   onShowToast: (text: string, isError?: boolean) => void;
@@ -56,16 +64,43 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   ledgerEntries,
   suppliers,
   supplierEntries,
+  allBusinesses = [],
+  allCustomers,
+  allLedgerEntries,
+  allSuppliers,
+  allSupplierEntries,
+  showAllBusinesses,
+  onToggleAllBusinesses,
   onOpenLedger,
   onOpenSupplierLedger,
   onShowToast,
 }) => {
   const t = getTranslations(lang);
   const tr = t.reports;
+  const tb = t.business;
 
   const today = useLocalTodayISO();
   const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
+  const [profitPeriod, setProfitPeriod] = useState<'month' | 'all'>('month');
+  const [localShowAllBusinesses, setLocalShowAllBusinesses] = useState(false);
   const [sharingImage, setSharingImage] = useState(false);
+
+  const isAllChecked =
+    typeof showAllBusinesses === 'boolean' ? showAllBusinesses : localShowAllBusinesses;
+  const setAllChecked = (val: boolean) => {
+    if (onToggleAllBusinesses) onToggleAllBusinesses(val);
+    else setLocalShowAllBusinesses(val);
+  };
+  const isAllBusinessesScope = allBusinesses.length > 1 && isAllChecked;
+
+  const scopedCustomers =
+    isAllBusinessesScope && allCustomers ? allCustomers : customers;
+  const scopedLedgerEntries =
+    isAllBusinessesScope && allLedgerEntries ? allLedgerEntries : ledgerEntries;
+  const scopedSuppliers =
+    isAllBusinessesScope && allSuppliers ? allSuppliers : suppliers;
+  const scopedSupplierEntries =
+    isAllBusinessesScope && allSupplierEntries ? allSupplierEntries : supplierEntries;
 
   const enrichedCustomers = useMemo(
     () =>
@@ -88,14 +123,21 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   const financial = useMemo(
     () =>
       computeFinancialSummary({
-        customers,
-        ledgerEntries,
-        suppliers,
-        supplierEntries,
+        customers: scopedCustomers,
+        ledgerEntries: scopedLedgerEntries,
+        suppliers: scopedSuppliers,
+        supplierEntries: scopedSupplierEntries,
         selectedMonth,
         todayISO: today,
       }),
-    [customers, ledgerEntries, suppliers, supplierEntries, selectedMonth, today]
+    [
+      scopedCustomers,
+      scopedLedgerEntries,
+      scopedSuppliers,
+      scopedSupplierEntries,
+      selectedMonth,
+      today,
+    ]
   );
 
   const monthlyStats = useMemo(() => {
@@ -293,76 +335,159 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         </div>
       </div>
 
-      {/* Monthly Profit & Sales vs Purchases */}
+      {/* Optional "All businesses" toggle when > 1 business */}
+      {allBusinesses.length > 1 && (
+        <div className="no-print rounded-2xl bg-white border border-[var(--theme-border)] px-4 py-3">
+          <label className="flex items-center justify-between gap-3 cursor-pointer">
+            <div className="flex items-center gap-2 min-w-0">
+              <Building2 className="w-4 h-4 text-[var(--theme-primary)] shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-[var(--theme-text)]">
+                {tb.allBusinessesToggle}
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={isAllChecked}
+              onChange={(e) => setAllChecked(e.target.checked)}
+              className="w-5 h-5 accent-[var(--theme-primary)] shrink-0"
+            />
+          </label>
+        </div>
+      )}
+
+      {/* Actual Profit & Sales vs Purchases */}
       <section className="no-print rounded-2xl bg-white border border-[var(--theme-border)] p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <TrendingUp className="w-5 h-5 text-[var(--theme-primary)] shrink-0" />
             <h2 className="text-base font-bold text-[var(--theme-text)]">
               {tr.monthlyProfitTitle}
             </h2>
           </div>
-          <span className="text-xs font-semibold text-[var(--theme-text-muted)]">
-            {selectedMonthLabel}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div
-            className={`rounded-xl p-4 border ${
-              financial.salesWithCostInMonth > 0 && financial.monthlyProfit < 0
-                ? 'bg-[var(--card-overdue-bg)] border-[var(--card-overdue-border)] text-[var(--card-overdue-fg)]'
-                : 'bg-[var(--card-profit-bg)] border-[var(--card-profit-border)] text-[var(--card-profit-fg)]'
-            }`}
-          >
-            <p className="text-xs font-bold opacity-90">
-              {tr.monthlyProfitLabel}
-            </p>
-            <p
-              className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
-              dir="ltr"
+          <div className="flex items-center gap-2">
+            <div
+              role="group"
+              aria-label={tr.monthlyProfitTitle}
+              className="inline-flex rounded-xl border border-[#CBD5E1] bg-white p-0.5"
             >
-              {financial.salesWithCostInMonth > 0
-                ? formatPKR(financial.monthlyProfit)
-                : '—'}
-            </p>
-            <p className="mt-1 text-[11px] leading-snug opacity-85">
-              {tr.kpiProfitExplain}
-            </p>
-            {financial.salesWithoutCostInMonth > 0 ? (
-              <p className="mt-1 text-[11px] leading-snug font-semibold text-[#7A4B00]">
-                {tr.costNotEnteredForSales(financial.salesWithoutCostInMonth)}
-              </p>
-            ) : financial.salesWithCostInMonth === 0 ? (
-              <p className="mt-1 text-[11px] leading-snug opacity-80">
-                {tr.noCostSalesYet}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="rounded-xl bg-[var(--card-sales-bg)] border border-[var(--card-sales-border)] text-[var(--card-sales-fg)] p-4">
-            <p className="text-xs font-bold opacity-90">{tr.monthSalesLabel}</p>
-            <p
-              className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
-              dir="ltr"
-            >
-              {formatPKR(financial.monthSales)}
-            </p>
-            <p className="mt-1 text-[11px] leading-snug opacity-85">
-              {tr.kpiSalesExplain}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-[var(--card-purchases-bg)] border border-[var(--card-purchases-border)] text-[var(--card-purchases-fg)] p-4">
-            <p className="text-xs font-bold opacity-90">{tr.monthPurchasesLabel}</p>
-            <p
-              className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
-              dir="ltr"
-            >
-              {formatPKR(financial.monthPurchases)}
-            </p>
+              <button
+                type="button"
+                onClick={() => setProfitPeriod('month')}
+                aria-pressed={profitPeriod === 'month'}
+                data-testid="reports-period-month"
+                className={`min-h-[34px] px-2.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                  profitPeriod === 'month'
+                    ? 'bg-[var(--theme-primary)] text-white'
+                    : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
+                }`}
+              >
+                {tr.periodThisMonth}
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfitPeriod('all')}
+                aria-pressed={profitPeriod === 'all'}
+                data-testid="reports-period-all"
+                className={`min-h-[34px] px-2.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                  profitPeriod === 'all'
+                    ? 'bg-[var(--theme-primary)] text-white'
+                    : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
+                }`}
+              >
+                {tr.periodAllTime}
+              </button>
+            </div>
+            {profitPeriod === 'month' && (
+              <span className="text-xs font-semibold text-[var(--theme-text-muted)]">
+                {selectedMonthLabel}
+              </span>
+            )}
           </div>
         </div>
+
+        {(() => {
+          const isMonth = profitPeriod === 'month';
+          const periodProfit = isMonth ? financial.monthTotalProfit : financial.allTimeTotalProfit;
+          const periodWithCost = isMonth
+            ? financial.salesWithCostInMonth
+            : financial.allTimeSalesWithCostCount;
+          const periodWithoutCostAmount = isMonth
+            ? financial.monthSalesWithoutCostAmount
+            : financial.allTimeSalesWithoutCostAmount;
+          const periodSales = isMonth ? financial.monthSales : financial.allTimeSales;
+          const periodPurchases = isMonth ? financial.monthPurchases : financial.allTimePurchases;
+          const isLoss = periodWithCost > 0 && periodProfit < 0;
+
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div
+                data-testid="reports-profit-card"
+                className={`rounded-xl p-4 border ${
+                  isLoss
+                    ? 'bg-[var(--card-overdue-bg)] border-[var(--card-overdue-border)] text-[var(--card-overdue-fg)]'
+                    : 'bg-[var(--card-profit-bg)] border-[var(--card-profit-border)] text-[var(--card-profit-fg)]'
+                }`}
+              >
+                <p className="text-xs font-bold opacity-90">
+                  {tr.totalProfitBeforeExpensesLabel}
+                </p>
+                <p
+                  className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
+                  dir="ltr"
+                  data-testid="reports-profit-value"
+                >
+                  {periodWithCost > 0 ? formatPKR(periodProfit) : '—'}
+                </p>
+                {periodWithoutCostAmount > 0 ? (
+                  <p
+                    data-testid="reports-sales-without-cost"
+                    className="mt-1 text-[11px] leading-snug font-semibold text-[#7A4B00]"
+                  >
+                    {tr.salesWithoutCostAmountLine(formatPKR(periodWithoutCostAmount))}
+                  </p>
+                ) : periodWithCost === 0 ? (
+                  <p className="mt-1 text-[11px] leading-snug opacity-80">
+                    {tr.noCostSalesPeriod}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="rounded-xl bg-[var(--card-sales-bg)] border border-[var(--card-sales-border)] text-[var(--card-sales-fg)] p-4">
+                <p className="text-xs font-bold opacity-90">
+                  {isMonth ? tr.monthSalesLabel : tr.totalSalesPeriodLabel}
+                </p>
+                <p
+                  className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
+                  dir="ltr"
+                  data-testid="reports-sales-value"
+                >
+                  {formatPKR(periodSales)}
+                </p>
+                <p className="mt-1 text-[11px] leading-snug opacity-85">
+                  {isMonth ? tr.kpiSalesExplain : tr.periodAllTime}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[var(--card-purchases-bg)] border border-[var(--card-purchases-border)] text-[var(--card-purchases-fg)] p-4">
+                <p className="text-xs font-bold opacity-90">
+                  {isMonth ? tr.monthPurchasesLabel : tr.totalPurchasesPeriodLabel}
+                </p>
+                <p
+                  className="text-xl sm:text-2xl font-extrabold font-num mt-1 truncate"
+                  dir="ltr"
+                  data-testid="reports-purchases-value"
+                >
+                  {formatPKR(periodPurchases)}
+                </p>
+                {!isMonth && (
+                  <p className="mt-1 text-[11px] leading-snug opacity-85">
+                    {tr.periodAllTime}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="pt-3 border-t border-[var(--theme-divider)] space-y-2 text-sm">
           <div className="flex items-center justify-between gap-2">
@@ -398,9 +523,17 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             </span>
           </div>
           <p className="text-xs text-[#4A5D56] pt-1">{tr.profitNoteMarkup}</p>
-          {financial.salesWithoutCostInMonth > 0 && (
+          {(profitPeriod === 'month'
+            ? financial.monthSalesWithoutCostAmount
+            : financial.allTimeSalesWithoutCostAmount) > 0 && (
             <p className="text-xs font-semibold text-[#B45309]">
-              {tr.salesWithoutCostExcluded(financial.salesWithoutCostInMonth)}
+              {tr.salesWithoutCostAmountLine(
+                formatPKR(
+                  profitPeriod === 'month'
+                    ? financial.monthSalesWithoutCostAmount
+                    : financial.allTimeSalesWithoutCostAmount
+                )
+              )}
             </p>
           )}
         </div>

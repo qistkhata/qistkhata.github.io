@@ -285,6 +285,7 @@ export default function App() {
   });
   const [isUserTyping, setIsUserTyping] = useState(false);
   const [hasOpenDialog, setHasOpenDialog] = useState(false);
+  const [showAllBusinesses, setShowAllBusinesses] = useState(false);
 
   useEffect(() => subscribeSwUpdateState(setSwUpdateState), []);
 
@@ -1422,7 +1423,7 @@ export default function App() {
   const handleSaveSupplierEntry = async (
     entry: SupplierEntry,
     walletAccountId?: string | null,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice?: number; salePrice?: number }>,
     newStockItems?: StockItem[]
   ) => {
     const supplierName =
@@ -1451,7 +1452,7 @@ export default function App() {
 
   const handleUpdateSupplierEntry = async (
     entry: SupplierEntry,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice?: number; salePrice?: number }>,
     newStockItems?: StockItem[]
   ) => {
     const supplierName =
@@ -2307,12 +2308,12 @@ export default function App() {
               </span>
             </div>
 
-            {/* Language Switcher (Urdu / Roman / EN) + Compact Install on Mobile */}
+            {/* Language Dropdown Button + Compact Install on Mobile */}
             <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-2 shrink-0">
               <LanguageSwitcher
                 value={lang}
                 onChange={handleChangeLanguage}
-                variant="topbar"
+                variant="dropdown"
               />
               <div className="lg:hidden">
                 <PWAInstallButton lang={lang} variant="compact" />
@@ -2513,6 +2514,11 @@ export default function App() {
               supplierEntries={businessSupplierEntries}
               allCustomers={activeSnapshot.customers}
               allLedgerEntries={activeSnapshot.ledgerEntries}
+              allSuppliers={activeSnapshot.suppliers}
+              allSupplierEntries={activeSnapshot.supplierEntries}
+              allStockItems={activeSnapshot.stockItems || []}
+              showAllBusinesses={showAllBusinesses}
+              onToggleAllBusinesses={setShowAllBusinesses}
               settings={activeSnapshot.settings}
               backupBusy={backupBusy}
               isOnline={isOnline}
@@ -2578,6 +2584,12 @@ export default function App() {
               stockItems={businessStockItems}
               ledgerEntries={businessEntries}
               supplierEntries={businessSupplierEntries}
+              allBusinesses={activeSnapshot.businesses}
+              allStockItems={activeSnapshot.stockItems || []}
+              allLedgerEntries={activeSnapshot.ledgerEntries}
+              allSupplierEntries={activeSnapshot.supplierEntries}
+              showAllBusinesses={showAllBusinesses}
+              onToggleAllBusinesses={setShowAllBusinesses}
               focusSearchTrigger={focusStockSearchTrigger}
               hasOpenDialog={isAnyOverlayOpen}
               onOpenAddItem={() =>
@@ -2614,6 +2626,13 @@ export default function App() {
               ledgerEntries={businessEntries}
               suppliers={businessSuppliers}
               supplierEntries={businessSupplierEntries}
+              allBusinesses={activeSnapshot.businesses}
+              allCustomers={activeSnapshot.customers}
+              allLedgerEntries={activeSnapshot.ledgerEntries}
+              allSuppliers={activeSnapshot.suppliers}
+              allSupplierEntries={activeSnapshot.supplierEntries}
+              showAllBusinesses={showAllBusinesses}
+              onToggleAllBusinesses={setShowAllBusinesses}
               onOpenLedger={(custId) => setLedgerCustomerId(custId)}
               onOpenSupplierLedger={(supId) => setLedgerSupplierId(supId)}
               onShowToast={showToast}

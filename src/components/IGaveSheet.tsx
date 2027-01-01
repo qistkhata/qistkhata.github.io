@@ -58,6 +58,10 @@ import {
   isValidAppDateISO,
 } from '../utils/localDate';
 import { AddItemsSheet } from './AddItemsSheet';
+import {
+  computeBillItemsTotalCost,
+  getBillItemsCostSignature,
+} from '../utils/stock';
 import type { BusinessItemSuggestion } from '../utils/itemSuggestions';
 import { CalcAmountBox } from './CalcAmountBox';
 import { DigiCalculatorKeypad, type DigiKeypadKey } from './DigiCalculatorKeypad';
@@ -169,6 +173,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   const [saving, setSaving] = useState(false);
   const initialMonthlyRef = useRef('');
   const editInitialSnapshotRef = useRef('');
+  const costManuallyEditedRef = useRef(false);
+  const initialItemsCostSigRef = useRef('');
   const isEditMode = Boolean(editingEntry);
   const isImportedEdit = Boolean(
     editingEntry &&
@@ -264,6 +270,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
 
       setAmountRaw(initAmt);
       setCostRaw(initCost);
+      costManuallyEditedRef.current = false;
+      initialItemsCostSigRef.current = getBillItemsCostSignature(initItems);
       setItems(initItems);
       setItemsSheetOpen(false);
       setNote(initNote);
@@ -299,6 +307,8 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     } else {
       setAmountRaw('');
       setCostRaw('');
+      costManuallyEditedRef.current = false;
+      initialItemsCostSigRef.current = '';
       setItems([]);
       setItemsSheetOpen(false);
       setNote('');
@@ -434,7 +444,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
   };
 
   const amount = evalToAmount(amountRaw);
-  const costPrice = evalToRupees(costRaw);
+  const costPrice = evalToAmount(costRaw);
   const advance = evalToRupees(advanceRaw);
   const monthly = evalToRupees(monthlyRaw);
   const itemsTotal = useMemo(
@@ -516,6 +526,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         return;
       }
 
+      if (activeField === 'cost') {
+        costManuallyEditedRef.current = true;
+      }
       const setter = getSetter(activeField);
       const replaceNow = replaceNextRef.current;
       replaceNextRef.current = false;
@@ -581,7 +594,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
     setError('');
     // Evaluate all fields cleanly before saving
     const finalAmount = evalToAmount(amountRaw);
-    const finalCost = evalToRupees(costRaw);
+    const finalCost = evalToAmount(costRaw);
     const finalAdvance = evalToRupees(advanceRaw);
     const finalMonthly = evalToRupees(monthlyRaw);
 
@@ -1455,6 +1468,7 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
                   placeholder="0"
                   onFocusField={() => focusNumericField('cost')}
                   onClearField={() => {
+                    costManuallyEditedRef.current = true;
                     setCostRaw('');
                     focusNumericField('cost');
                     replaceNextRef.current = false;
@@ -1783,6 +1797,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               onKeyPress={handleKeypadPress}
               onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
+                if (activeField === 'cost') {
+                  costManuallyEditedRef.current = true;
+                }
                 replaceNextRef.current = true;
                 getSetter(activeField)(valStr);
               }}
@@ -1825,6 +1842,9 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
               onKeyPress={handleKeypadPress}
               onEnterSubmit={handleEnterSubmit}
               onRecallMemory={(valStr) => {
+                if (activeField === 'cost') {
+                  costManuallyEditedRef.current = true;
+                }
                 replaceNextRef.current = true;
                 getSetter(activeField)(valStr);
               }}
@@ -1887,6 +1907,13 @@ export const IGaveSheet: React.FC<IGaveSheetProps> = ({
         excludeEntryId={isEditMode ? editingEntry?.id : undefined}
         onSave={(nextItems, applyTotalAsAmount) => {
           setItems(nextItems);
+          if (!costManuallyEditedRef.current) {
+            const nextSig = getBillItemsCostSignature(nextItems);
+            if (!isEditMode || nextSig !== initialItemsCostSigRef.current) {
+              const autoCost = computeBillItemsTotalCost(nextItems);
+              setCostRaw(autoCost !== undefined ? String(autoCost) : '');
+            }
+          }
           if (applyTotalAsAmount) {
             const sum = normalizeDecimal(nextItems.reduce((acc, it) => acc + it.total, 0));
             if (sum > 0) {

@@ -54,7 +54,9 @@ interface DraftItemRow {
   name: string;
   qtyRaw: string;
   priceRaw: string;
+  salePriceRaw: string;
   stockItemId?: string;
+  unitCost?: number;
 }
 
 interface AddItemsSheetProps {
@@ -72,10 +74,11 @@ interface AddItemsSheetProps {
   excludeEntryId?: string;
   excludePurchaseEntryId?: string;
   initialUpdatePriceStockIds?: string[];
+  initialSalePriceUpdates?: Record<string, number>;
   onSave: (
     items: EntryItem[],
     applyTotalAsAmount: boolean,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice?: number; salePrice?: number }>,
     newStockItems?: StockItem[]
   ) => void;
   onClose: () => void;
@@ -87,6 +90,7 @@ function makeEmptyRow(): DraftItemRow {
     name: '',
     qtyRaw: '1',
     priceRaw: '',
+    salePriceRaw: '',
   };
 }
 
@@ -105,6 +109,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   excludeEntryId,
   excludePurchaseEntryId,
   initialUpdatePriceStockIds = [],
+  initialSalePriceUpdates = {},
   onSave,
   onClose,
 }) => {
@@ -124,7 +129,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   const [rows, setRows] = useState<DraftItemRow[]>([]);
   const [activeTarget, setActiveTarget] = useState<{
     rowId: string;
-    field: 'qty' | 'price';
+    field: 'qty' | 'price' | 'salePrice';
   } | null>(null);
   const [isNameFocused, setIsNameFocused] = useState(false);
   const [activeNameRowId, setActiveNameRowId] = useState<string | null>(null);
@@ -197,15 +202,44 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       nameBlurTimerRef.current = null;
     }
     if (initialItems && initialItems.length > 0) {
+      const stockLookup = new Map<string, StockItem>();
+      if (isPurchaseMode) {
+        for (const s of stockItems) {
+          if (!s.deletedAt) stockLookup.set(s.id, s);
+        }
+        for (const s of initialNewStockItems) {
+          if (!s.deletedAt) stockLookup.set(s.id, s);
+        }
+      }
       const seeded: DraftItemRow[] = initialItems.map((it) => {
         const cleanQty = normalizeDecimal(it.qty);
         const cleanPrice = normalizeDecimal(it.unitPrice);
+        let salePriceRaw = '';
+        if (isPurchaseMode && it.stockItemId) {
+          const overrideSale = initialSalePriceUpdates[it.stockItemId];
+          const existingSale = stockLookup.get(it.stockItemId)?.salePrice;
+          if (typeof overrideSale === 'number' && Number.isFinite(overrideSale) && overrideSale > 0) {
+            salePriceRaw = String(overrideSale);
+          } else if (typeof existingSale === 'number' && Number.isFinite(existingSale) && existingSale > 0) {
+            salePriceRaw = String(existingSale);
+          }
+        }
         return {
           id: it.id || generateId('itm'),
           name: it.name || '',
           qtyRaw: cleanQty > 0 ? String(cleanQty) : '1',
           priceRaw: cleanPrice > 0 ? String(cleanPrice) : '',
+          salePriceRaw,
           stockItemId: it.stockItemId || undefined,
+          // Preserve ONLY already-saved unitCost snapshot; never backfill from today's stock price.
+          unitCost:
+            !isPurchaseMode &&
+            it.stockItemId &&
+            typeof it.unitCost === 'number' &&
+            Number.isFinite(it.unitCost) &&
+            it.unitCost > 0
+              ? it.unitCost
+              : undefined,
         };
       });
       const seededUpdatePrice: Record<string, boolean> = {};
@@ -224,6 +258,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           r.name,
           r.qtyRaw,
           r.priceRaw,
+          r.salePriceRaw,
           r.stockItemId || '',
           Boolean(seededUpdatePrice[r.id]),
         ])
@@ -236,19 +271,28 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       setRows([first]);
       setUpdatePriceByRowId({});
       initialSnapshotRef.current = JSON.stringify([
-        [first.name, first.qtyRaw, first.priceRaw, first.stockItemId || '', false],
+        [first.name, first.qtyRaw, first.priceRaw, first.salePriceRaw, first.stockItemId || '', false],
       ]);
       setActiveTarget(null);
       setDiscardOpen(false);
       replaceNextRef.current = true;
     }
-  }, [open, initialItems, initialNewStockItems, isPurchaseMode, initialUpdatePriceStockIds]);
+  }, [
+    open,
+    initialItems,
+    initialNewStockItems,
+    stockItems,
+    isPurchaseMode,
+    initialUpdatePriceStockIds,
+    initialSalePriceUpdates,
+  ]);
 
   const currentSnapshot = JSON.stringify(
     rows.map((r) => [
       r.name,
       r.qtyRaw,
       r.priceRaw,
+      r.salePriceRaw,
       r.stockItemId || '',
       Boolean(updatePriceByRowId[r.id]),
     ])
@@ -427,11 +471,13 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     return rows.map((row) => {
       const qty = evalToDecimal(row.qtyRaw);
       const unitPrice = evalToDecimal(row.priceRaw);
+      const salePrice = evalToDecimal(row.salePriceRaw);
       const total = normalizeDecimal(qty * unitPrice);
       return {
         ...row,
         qty,
         unitPrice,
+        salePrice,
         total,
       };
     });
@@ -456,24 +502,34 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
   // ALL HOOKS ARE ABOVE THIS RETURN
   if (!open) return null;
 
-  const updateRowRaw = (rowId: string, field: 'qtyRaw' | 'priceRaw', updater: (prev: string) => string) => {
+  const updateRowRaw = (
+    rowId: string,
+    field: 'qtyRaw' | 'priceRaw' | 'salePriceRaw',
+    updater: (prev: string) => string
+  ) => {
     setError('');
     setRows((prev) =>
       prev.map((r) => (r.id === rowId ? { ...r, [field]: updater(r[field]) } : r))
     );
   };
 
+  const getRawKeyForField = (field: 'qty' | 'price' | 'salePrice'): 'qtyRaw' | 'priceRaw' | 'salePriceRaw' => {
+    if (field === 'qty') return 'qtyRaw';
+    if (field === 'salePrice') return 'salePriceRaw';
+    return 'priceRaw';
+  };
+
   const activeRawValue = (() => {
     if (!activeTarget) return '';
     const row = rows.find((r) => r.id === activeTarget.rowId);
     if (!row) return '';
-    return activeTarget.field === 'qty' ? row.qtyRaw : row.priceRaw;
+    return row[getRawKeyForField(activeTarget.field)];
   })();
 
   const handleKeypadPress = (key: DigiKeypadKey) => {
     if (!activeTarget) return;
     if (key === 'M+' || key === 'M-') return;
-    const rawKey = activeTarget.field === 'qty' ? 'qtyRaw' : 'priceRaw';
+    const rawKey = getRawKeyForField(activeTarget.field);
 
     if (key === 'AC' || key === 'BACKSPACE') {
       replaceNextRef.current = false;
@@ -498,11 +554,19 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       }
 
       if (key === 'ENTER') {
-        // Move to next numeric box (qty -> price -> next row qty -> close keypad)
+        // Move to next numeric box (qty -> price -> [salePrice on linked purchase row] -> next row qty -> close keypad)
         const idx = rows.findIndex((r) => r.id === activeTarget.rowId);
+        const curRow = idx >= 0 ? rows[idx] : undefined;
         if (activeTarget.field === 'qty') {
           replaceNextRef.current = true;
           setActiveTarget({ rowId: activeTarget.rowId, field: 'price' });
+        } else if (
+          activeTarget.field === 'price' &&
+          isPurchaseMode &&
+          Boolean(curRow?.stockItemId)
+        ) {
+          replaceNextRef.current = true;
+          setActiveTarget({ rowId: activeTarget.rowId, field: 'salePrice' });
         } else if (idx >= 0 && idx < rows.length - 1) {
           replaceNextRef.current = true;
           setActiveTarget({ rowId: rows[idx + 1].id, field: 'qty' });
@@ -523,7 +587,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
     );
   };
 
-  const focusNumericCell = (rowId: string, field: 'qty' | 'price') => {
+  const focusNumericCell = (rowId: string, field: 'qty' | 'price' | 'salePrice') => {
     if (nameBlurTimerRef.current !== null) {
       window.clearTimeout(nameBlurTimerRef.current);
       nameBlurTimerRef.current = null;
@@ -566,12 +630,28 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           unitSourcePrice > 0
             ? String(unitSourcePrice)
             : '';
+        const formattedSalePrice =
+          isPurchaseMode &&
+          typeof item.salePrice === 'number' &&
+          Number.isFinite(item.salePrice) &&
+          item.salePrice > 0
+            ? String(item.salePrice)
+            : '';
+        const snapshotUnitCost =
+          !isPurchaseMode &&
+          typeof item.purchasePrice === 'number' &&
+          Number.isFinite(item.purchasePrice) &&
+          item.purchasePrice > 0
+            ? item.purchasePrice
+            : undefined;
         return {
           ...r,
           stockItemId: item.id,
           name: item.name,
           priceRaw: formattedPrice,
+          salePriceRaw: formattedSalePrice,
           qtyRaw: '',
+          unitCost: snapshotUnitCost,
         };
       })
     );
@@ -661,6 +741,10 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           ...r,
           stockItemId: createdItem.id,
           name: createdItem.name,
+          salePriceRaw:
+            typeof createdItem.salePrice === 'number' && createdItem.salePrice > 0
+              ? String(createdItem.salePrice)
+              : '',
         };
       })
     );
@@ -688,7 +772,11 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
 
   const handleUnlinkStockItem = (rowId: string) => {
     setRows((prev) =>
-      prev.map((r) => (r.id === rowId ? { ...r, stockItemId: undefined } : r))
+      prev.map((r) =>
+        r.id === rowId
+          ? { ...r, stockItemId: undefined, salePriceRaw: '', unitCost: undefined }
+          : r
+      )
     );
     setUpdatePriceByRowId((prev) => {
       if (!prev[rowId]) return prev;
@@ -720,14 +808,14 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
 
   const buildValidItems = (): {
     items: EntryItem[];
-    stockPriceUpdates: Array<{ stockItemId: string; purchasePrice: number }>;
+    stockPriceUpdates: Array<{ stockItemId: string; purchasePrice?: number; salePrice?: number }>;
     newStockItems: StockItem[];
   } => {
     const validRows = computedRows.filter(
       (r) => r.name.trim().length > 0 || r.total > 0
     );
     const items: EntryItem[] = [];
-    const priceUpdatesMap = new Map<string, number>();
+    const priceUpdatesMap = new Map<string, { purchasePrice?: number; salePrice?: number }>();
     const pendingById = new Map<string, StockItem>();
     if (isPurchaseMode) {
       for (const s of pendingNewItems) {
@@ -749,25 +837,59 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
       };
       if (r.stockItemId) {
         built.stockItemId = r.stockItemId;
+        if (
+          !isPurchaseMode &&
+          typeof r.unitCost === 'number' &&
+          Number.isFinite(r.unitCost) &&
+          r.unitCost > 0
+        ) {
+          built.unitCost = r.unitCost;
+        }
         if (isPurchaseMode && pendingById.has(r.stockItemId)) {
           referencedNewIds.add(r.stockItemId);
+          const draft = pendingById.get(r.stockItemId)!;
+          const nextDraft: StockItem = { ...draft, openingQty: 0 };
           if (r.priceRaw.trim() !== '') {
-            const draft = pendingById.get(r.stockItemId)!;
-            pendingById.set(r.stockItemId, {
-              ...draft,
-              openingQty: 0,
-              purchasePrice: unitPrice,
-            });
+            nextDraft.purchasePrice = unitPrice;
           }
-        } else if (isPurchaseMode && updatePriceByRowId[r.id] && r.priceRaw.trim() !== '') {
-          priceUpdatesMap.set(r.stockItemId, unitPrice);
+          // Only set/update sale price if entered > 0 (blank never erases existing value)
+          if (r.salePriceRaw.trim() !== '' && r.salePrice > 0) {
+            nextDraft.salePrice = normalizeDecimal(r.salePrice);
+          }
+          pendingById.set(r.stockItemId, nextDraft);
+        } else if (isPurchaseMode) {
+          const existingUpdate = priceUpdatesMap.get(r.stockItemId) || {};
+          let touched = false;
+          if (updatePriceByRowId[r.id] && r.priceRaw.trim() !== '') {
+            existingUpdate.purchasePrice = unitPrice;
+            touched = true;
+          }
+          // Update sale price ONLY when user entered a value > 0 and changed it from current saved salePrice
+          if (r.salePriceRaw.trim() !== '' && r.salePrice > 0) {
+            const cleanSale = normalizeDecimal(r.salePrice);
+            const savedItem = stockById.get(r.stockItemId);
+            const prevSale =
+              savedItem &&
+              typeof savedItem.salePrice === 'number' &&
+              Number.isFinite(savedItem.salePrice) &&
+              savedItem.salePrice > 0
+                ? normalizeDecimal(savedItem.salePrice)
+                : undefined;
+            if (prevSale === undefined || Math.abs(cleanSale - prevSale) > 0.0001) {
+              existingUpdate.salePrice = cleanSale;
+              touched = true;
+            }
+          }
+          if (touched) {
+            priceUpdatesMap.set(r.stockItemId, existingUpdate);
+          }
         }
       }
       items.push(built);
     });
 
     const stockPriceUpdates = Array.from(priceUpdatesMap.entries()).map(
-      ([stockItemId, purchasePrice]) => ({ stockItemId, purchasePrice })
+      ([stockItemId, upd]) => ({ stockItemId, ...upd })
     );
     const newStockItems = isPurchaseMode
       ? Array.from(referencedNewIds)
@@ -1176,6 +1298,68 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
                 </div>
               </div>
 
+              {/* Optional Sale price / unit field below Price / unit (supplier purchases linked to stock or new item ONLY; never shown on customer bills) */}
+              {isPurchaseMode && linkedStockItem && (() => {
+                const effectivePurchasePrice =
+                  row.priceRaw.trim() !== ''
+                    ? row.unitPrice
+                    : typeof linkedStockItem.purchasePrice === 'number' &&
+                      Number.isFinite(linkedStockItem.purchasePrice)
+                    ? linkedStockItem.purchasePrice
+                    : 0;
+                const showBelowCostWarning =
+                  row.salePriceRaw.trim() !== '' &&
+                  row.salePrice > 0 &&
+                  effectivePurchasePrice > 0 &&
+                  row.salePrice < effectivePurchasePrice;
+                return (
+                  <div className="space-y-1.5">
+                    <div
+                      ref={(el) => {
+                        fieldElRefs.current[`${row.id}:salePrice`] = el;
+                      }}
+                      data-testid={`purchase-sale-price-field-${row.id}`}
+                      className="min-w-0 scroll-mt-4 scroll-mb-6"
+                    >
+                      <CalcAmountBox
+                        variant="compact"
+                        accent={accent}
+                        prefix="Rs."
+                        decimal
+                        label={ti.salePricePerUnitLabel}
+                        rawValue={row.salePriceRaw}
+                        active={
+                          activeTarget?.rowId === row.id &&
+                          activeTarget.field === 'salePrice'
+                        }
+                        placeholder="0"
+                        onFocusField={() => focusNumericCell(row.id, 'salePrice')}
+                        onClearField={() => {
+                          if (
+                            activeTarget?.rowId === row.id &&
+                            activeTarget.field === 'salePrice'
+                          ) {
+                            replaceNextRef.current = false;
+                          }
+                          updateRowRaw(row.id, 'salePriceRaw', () => '');
+                        }}
+                        clearAriaLabel={t.gaveSheet.clearAmountAria}
+                      />
+                    </div>
+                    {showBelowCostWarning && (
+                      <div
+                        role="alert"
+                        data-testid={`purchase-sale-below-cost-warning-${row.id}`}
+                        className="flex items-start gap-1.5 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] px-2.5 py-1.5 text-[11px] font-semibold text-[#92400E]"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-[#D97706] shrink-0 mt-0.5" />
+                        <span>{ti.salePriceBelowPurchaseWarning}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Non-blocking over-stock warning (sales only) */}
               {isOverStock && linkedAvailable !== null && (
                 <div
@@ -1266,7 +1450,7 @@ export const AddItemsSheet: React.FC<AddItemsSheetProps> = ({
           activeRawValue={activeRawValue}
           onKeyPress={handleKeypadPress}
           onRecallMemory={(valStr) => {
-            const rawKey = activeTarget.field === 'qty' ? 'qtyRaw' : 'priceRaw';
+            const rawKey = getRawKeyForField(activeTarget.field);
             replaceNextRef.current = true;
             updateRowRaw(activeTarget.rowId, rawKey, () => valStr);
           }}

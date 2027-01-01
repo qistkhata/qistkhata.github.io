@@ -1754,8 +1754,18 @@ export interface FinancialSummary {
   salesWithCostInMonth: number;
   /** Number of sales in selectedMonth excluded from profit because costPrice was not entered */
   salesWithoutCostInMonth: number;
+  /** Rs. total of sales in selectedMonth missing a known costPrice (excluded from profit) */
+  monthSalesWithoutCostAmount: number;
+  /** Total Profit (before expenses) for selectedMonth = sum(amount - costPrice) for sales with costPrice > 0 */
+  monthTotalProfit: number;
+  /** Total number of sales across all time with costPrice > 0 */
+  allTimeSalesWithCostCount: number;
   /** Total sales across all time missing costPrice */
   allTimeSalesWithoutCost: number;
+  /** Rs. total of sales across all time missing a known costPrice (excluded from profit) */
+  allTimeSalesWithoutCostAmount: number;
+  /** Total Profit (before expenses) across all time = sum(amount - costPrice) for sales with costPrice > 0 */
+  allTimeTotalProfit: number;
   monthNetSalesMinusPurchases: number;
   /** Monthly Profit = profit earned on money collected in selectedMonth from sales with costPrice > 0 */
   monthlyProfit: number;
@@ -1777,11 +1787,42 @@ export interface FinancialSummary {
 }
 
 /**
+ * Returns true if a customer ledger entry represents an opening balance / DigiKhata
+ * reconciliation adjustment rather than a real sale or payment.
+ * Used only to exclude opening balances from Total Sales and Profit figures
+ * (never alters customer ledger balances).
+ */
+export function isOpeningBalanceLedgerEntry(entry: LedgerEntry): boolean {
+  const id = (entry.id || '').toLowerCase();
+  if (
+    id.startsWith('le_dk_') &&
+    (id.includes('_opening_balance') ||
+      id.includes('_opening_debit') ||
+      id.includes('_opening_credit'))
+  ) {
+    return true;
+  }
+  const note = (entry.note || '').trim().toLowerCase();
+  return (
+    note === 'opening balance' ||
+    note === 'digikhata reconciled opening balance' ||
+    note === 'digikhata reconciled opening debit' ||
+    note === 'digikhata reconciliation debit adjustment' ||
+    note === 'digikhata reconciled opening credit' ||
+    note === 'digikhata reconciled opening credit balance'
+  );
+}
+
+/**
  * Computes accurate monthly & all-time financial summary.
- * PROFIT RULE:
- * - Only sales with a costPrice > 0 count toward profit; sales without cost are excluded
- *   (never treated as 0 cost).
- * - Monthly Profit = profit earned on the money collected in selectedMonth:
+ * PROFIT RULES:
+ * - Deleted records (`deletedAt != null`) are always excluded.
+ * - Opening balances are excluded from Total Sales, Total Profit, and missing-cost totals
+ *   (customer ledger balances are untouched).
+ * - Only sales with a known `costPrice > 0` count toward profit; missing cost is NEVER
+ *   treated as zero or guessed from current stock price.
+ * - Total Profit (before expenses) = sum(amount - costPrice) for sales with known cost.
+ * - Monthly Collected Profit (`monthlyProfit` / `monthMarkupProfit`, kept for existing reports):
  *   - Cash sales in selectedMonth with costPrice > 0 earn (amount - costPrice) immediately.
  *   - Installment collections (`got` entries in selectedMonth, including advances) are
  *     allocated FIFO against each customer's open installment sales, earning the proportional
@@ -1805,7 +1846,12 @@ export function computeFinancialSummary(params: {
   let hasRecordedMarkupInMonth = false;
   let salesWithCostInMonth = 0;
   let salesWithoutCostInMonth = 0;
+  let monthSalesWithoutCostAmount = 0;
+  let monthTotalProfit = 0;
+  let allTimeSalesWithCostCount = 0;
   let allTimeSalesWithoutCost = 0;
+  let allTimeSalesWithoutCostAmount = 0;
+  let allTimeTotalProfit = 0;
 
   let allTimeInstallmentSales = 0;
   let allTimeCashSales = 0;
@@ -1813,45 +1859,69 @@ export function computeFinancialSummary(params: {
 
   // Group ledger entries by customer for exact FIFO collected-profit allocation
   const entriesByCustomer = new Map<string, LedgerEntry[]>();
+  const activeLedgerEntries: LedgerEntry[] = [];
 
   for (const rawEntry of params.ledgerEntries) {
+    if (rawEntry.deletedAt) continue;
     const entryDate = normalizeLocalDateISO(rawEntry.date, today);
     const e = entryDate === rawEntry.date ? rawEntry : { ...rawEntry, date: entryDate };
+    activeLedgerEntries.push(e);
     const list = entriesByCustomer.get(e.customerId);
     if (list) list.push(e);
     else entriesByCustomer.set(e.customerId, [e]);
 
     const inMonth = e.date.startsWith(params.selectedMonth);
-    const hasCost = typeof e.costPrice === 'number' && e.costPrice > 0;
+    const hasCost =
+      typeof e.costPrice === 'number' && Number.isFinite(e.costPrice) && e.costPrice > 0;
+    const isOpening = isOpeningBalanceLedgerEntry(e);
 
     if (e.type === 'gave_installment') {
+      if (isOpening) continue;
       allTimeInstallmentSales += e.amount;
-      if (!hasCost) {
+      if (hasCost) {
+        allTimeSalesWithCostCount += 1;
+        allTimeTotalProfit += e.amount - e.costPrice!;
+        if (inMonth) {
+          salesWithCostInMonth += 1;
+          monthTotalProfit += e.amount - e.costPrice!;
+        }
+      } else {
         allTimeSalesWithoutCost += 1;
-        if (inMonth) salesWithoutCostInMonth += 1;
-      } else if (inMonth) {
-        salesWithCostInMonth += 1;
+        allTimeSalesWithoutCostAmount += e.amount;
+        if (inMonth) {
+          salesWithoutCostInMonth += 1;
+          monthSalesWithoutCostAmount += e.amount;
+        }
       }
       if (inMonth) {
         monthInstallmentSales += e.amount;
       }
     } else if (e.type === 'gave_cash') {
+      if (isOpening) continue;
       allTimeCashSales += e.amount;
-      if (!hasCost) {
-        allTimeSalesWithoutCost += 1;
-        if (inMonth) salesWithoutCostInMonth += 1;
-      } else if (inMonth) {
-        salesWithCostInMonth += 1;
-      }
-      if (inMonth) {
-        monthCashSales += e.amount;
-        // Cash sale is collected immediately
-        if (hasCost) {
+      if (hasCost) {
+        allTimeSalesWithCostCount += 1;
+        allTimeTotalProfit += e.amount - e.costPrice!;
+        if (inMonth) {
+          salesWithCostInMonth += 1;
+          monthTotalProfit += e.amount - e.costPrice!;
+          // Cash sale is collected immediately
           monthCollectedProfit += e.amount - e.costPrice!;
           hasRecordedMarkupInMonth = true;
         }
+      } else {
+        allTimeSalesWithoutCost += 1;
+        allTimeSalesWithoutCostAmount += e.amount;
+        if (inMonth) {
+          salesWithoutCostInMonth += 1;
+          monthSalesWithoutCostAmount += e.amount;
+        }
+      }
+      if (inMonth) {
+        monthCashSales += e.amount;
       }
     } else if (e.type === 'got') {
+      if (isOpening) continue;
       allTimeCollected += e.amount;
       if (inMonth) {
         monthCollection += e.amount;
@@ -1881,7 +1951,11 @@ export function computeFinancialSummary(params: {
 
     for (const e of sorted) {
       if (e.type === 'gave_installment') {
-        const hasCost = typeof e.costPrice === 'number' && e.costPrice > 0;
+        const hasCost =
+          !isOpeningBalanceLedgerEntry(e) &&
+          typeof e.costPrice === 'number' &&
+          Number.isFinite(e.costPrice) &&
+          e.costPrice > 0;
         const profitRatio =
           hasCost && e.amount > 0 ? (e.amount - e.costPrice!) / e.amount : 0;
         openSales.push({
@@ -1928,8 +2002,11 @@ export function computeFinancialSummary(params: {
   let monthSupplierPaid = 0;
   let allTimePurchases = 0;
   let allTimeSupplierPaid = 0;
+  const activeSupplierEntries: SupplierEntry[] = [];
 
   for (const se of params.supplierEntries) {
+    if (se.deletedAt) continue;
+    activeSupplierEntries.push(se);
     const seDate = normalizeLocalDateISO(se.date, today);
     const inMonth = seDate.startsWith(params.selectedMonth);
     if (se.type === 'purchase') {
@@ -1950,7 +2027,8 @@ export function computeFinancialSummary(params: {
   let overdueCount = 0;
 
   for (const c of params.customers) {
-    const sum = computeCustomerLedger(c, params.ledgerEntries, today);
+    if (c.deletedAt) continue;
+    const sum = computeCustomerLedger(c, activeLedgerEntries, today);
     if (sum.receivable > 0) {
       totalReceivable += sum.receivable;
       customersWithBalanceCount += 1;
@@ -1974,7 +2052,8 @@ export function computeFinancialSummary(params: {
   let totalPayable = 0;
   let suppliersWithPayableCount = 0;
   for (const s of params.suppliers) {
-    const sum = computeSupplierLedger(s, params.supplierEntries);
+    if (s.deletedAt) continue;
+    const sum = computeSupplierLedger(s, activeSupplierEntries);
     if (sum.payable > 0) {
       totalPayable += sum.payable;
       suppliersWithPayableCount += 1;
@@ -1998,7 +2077,12 @@ export function computeFinancialSummary(params: {
     hasRecordedMarkupInMonth,
     salesWithCostInMonth,
     salesWithoutCostInMonth,
+    monthSalesWithoutCostAmount: Math.round(monthSalesWithoutCostAmount),
+    monthTotalProfit: Math.round(monthTotalProfit),
+    allTimeSalesWithCostCount,
     allTimeSalesWithoutCost,
+    allTimeSalesWithoutCostAmount: Math.round(allTimeSalesWithoutCostAmount),
+    allTimeTotalProfit: Math.round(allTimeTotalProfit),
     monthNetSalesMinusPurchases,
     monthlyProfit: roundedCollectedProfit,
     allTimeSales,

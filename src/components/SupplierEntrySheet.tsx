@@ -77,12 +77,12 @@ interface SupplierEntrySheetProps {
   onSaveEntry: (
     entry: SupplierEntry,
     walletAccountId?: string | null,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice?: number; salePrice?: number }>,
     newStockItems?: StockItem[]
   ) => Promise<void>;
   onUpdateEntry?: (
     entry: SupplierEntry,
-    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice: number }>,
+    stockPriceUpdates?: Array<{ stockItemId: string; purchasePrice?: number; salePrice?: number }>,
     newStockItems?: StockItem[]
   ) => Promise<void>;
   onClose: () => void;
@@ -122,7 +122,9 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
   const [amountRaw, setAmountRaw] = useState('');
   const [items, setItems] = useState<EntryItem[]>([]);
   const [itemsSheetOpen, setItemsSheetOpen] = useState(false);
-  const [pendingPriceUpdates, setPendingPriceUpdates] = useState<Record<string, number>>({});
+  const [pendingPriceUpdates, setPendingPriceUpdates] = useState<
+    Record<string, { purchasePrice?: number; salePrice?: number }>
+  >({});
   const [pendingNewStockItems, setPendingNewStockItems] = useState<StockItem[]>([]);
   const [note, setNote] = useState('');
   const [noteFocused, setNoteFocused] = useState(false);
@@ -342,9 +344,10 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
     const nowISO = new Date().toISOString();
     const priceUpdatesArr =
       isPurchase && Object.keys(pendingPriceUpdates).length > 0
-        ? Object.entries(pendingPriceUpdates).map(([stockItemId, purchasePrice]) => ({
+        ? Object.entries(pendingPriceUpdates).map(([stockItemId, upd]) => ({
             stockItemId,
-            purchasePrice,
+            ...(typeof upd.purchasePrice === 'number' ? { purchasePrice: upd.purchasePrice } : {}),
+            ...(typeof upd.salePrice === 'number' ? { salePrice: upd.salePrice } : {}),
           }))
         : undefined;
     const referencedStockIds = new Set(
@@ -844,14 +847,26 @@ export const SupplierEntrySheet: React.FC<SupplierEntrySheetProps> = ({
         ledgerEntries={ledgerEntries}
         supplierEntries={supplierEntries}
         excludePurchaseEntryId={isEditMode ? editingEntry?.id : undefined}
-        initialUpdatePriceStockIds={Object.keys(pendingPriceUpdates)}
+        initialUpdatePriceStockIds={Object.entries(pendingPriceUpdates)
+          .filter(([, upd]) => typeof upd.purchasePrice === 'number')
+          .map(([id]) => id)}
+        initialSalePriceUpdates={Object.fromEntries(
+          Object.entries(pendingPriceUpdates)
+            .filter(([, upd]) => typeof upd.salePrice === 'number' && upd.salePrice > 0)
+            .map(([id, upd]) => [id, upd.salePrice as number])
+        )}
         onSave={(nextItems, applyTotalAsAmount, stockPriceUpdates, nextNewStockItems) => {
           setItems(nextItems);
           if (isPurchase) {
-            const nextMap: Record<string, number> = {};
+            const nextMap: Record<string, { purchasePrice?: number; salePrice?: number }> = {};
             if (stockPriceUpdates && stockPriceUpdates.length > 0) {
               for (const upd of stockPriceUpdates) {
-                nextMap[upd.stockItemId] = upd.purchasePrice;
+                const entry: { purchasePrice?: number; salePrice?: number } = {};
+                if (typeof upd.purchasePrice === 'number') entry.purchasePrice = upd.purchasePrice;
+                if (typeof upd.salePrice === 'number' && upd.salePrice > 0) entry.salePrice = upd.salePrice;
+                if (entry.purchasePrice !== undefined || entry.salePrice !== undefined) {
+                  nextMap[upd.stockItemId] = entry;
+                }
               }
             }
             setPendingPriceUpdates(nextMap);

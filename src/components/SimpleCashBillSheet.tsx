@@ -54,6 +54,7 @@ import {
   buildSimpleCashBillTransaction,
   classifySimpleCashPayment,
 } from '../utils/simpleCashBill';
+import { computeBillItemsTotalCost } from '../utils/stock';
 import {
   BACK_PRIORITY,
   handleBackOrCloseWithDirty,
@@ -153,6 +154,7 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
 
   const savingRef = useRef(false);
   const replaceNextRef = useRef(true);
+  const costManuallyEditedRef = useRef(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const billWrapRef = useRef<HTMLDivElement | null>(null);
@@ -200,6 +202,7 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
     setReceivedRaw('');
     setReceivedEdited(false);
     setCostRaw('');
+    costManuallyEditedRef.current = false;
     setShowCost(false);
     setItems([]);
     setItemsSheetOpen(false);
@@ -309,7 +312,10 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
     else if (field === 'received') {
       setReceivedEdited(true);
       setReceivedRaw(next);
-    } else setCostRaw(next);
+    } else {
+      if (next !== costRaw) costManuallyEditedRef.current = true;
+      setCostRaw(next);
+    }
   };
 
   const focusField = (field: ActiveField) => {
@@ -833,6 +839,7 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
                     placeholder="0"
                     onFocusField={() => focusField('cost')}
                     onClearField={() => {
+                      costManuallyEditedRef.current = true;
                       setCostRaw('');
                       replaceNextRef.current = false;
                       setActiveField('cost');
@@ -1133,6 +1140,10 @@ export const SimpleCashBillSheet: React.FC<SimpleCashBillSheetProps> = ({
         supplierEntries={supplierEntries}
         onSave={(nextItems, applyTotalAsAmount) => {
           setItems(nextItems);
+          if (!costManuallyEditedRef.current) {
+            const autoCost = computeBillItemsTotalCost(nextItems);
+            setCostRaw(autoCost !== undefined ? String(autoCost) : '');
+          }
           if (applyTotalAsAmount) {
             const sum = normalizeDecimal(
               nextItems.reduce((acc, it) => acc + it.total, 0)

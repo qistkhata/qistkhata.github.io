@@ -45,7 +45,11 @@ import {
   getCustomerWhatsAppPhone,
   useLocalTodayISO,
 } from '../utils/formatters';
-import { computeBusinessTotalStockValue } from '../utils/stock';
+import {
+  buildAvailableQtyMap,
+  computeBusinessTotalStockValue,
+  computeExpectedStockProfit,
+} from '../utils/stock';
 import { getBusinessShopType, isCashCustomerId } from '../utils/cashCustomer';
 
 interface DashboardScreenProps {
@@ -59,6 +63,11 @@ interface DashboardScreenProps {
   stockItems?: StockItem[];
   allCustomers: Customer[];
   allLedgerEntries: LedgerEntry[];
+  allSuppliers?: Supplier[];
+  allSupplierEntries?: SupplierEntry[];
+  allStockItems?: StockItem[];
+  showAllBusinesses?: boolean;
+  onToggleAllBusinesses?: (value: boolean) => void;
   settings: AppSettings;
   backupBusy: boolean;
   isOnline: boolean;
@@ -90,6 +99,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   stockItems = [],
   allCustomers,
   allLedgerEntries,
+  allSuppliers,
+  allSupplierEntries,
+  allStockItems,
+  showAllBusinesses,
+  onToggleAllBusinesses,
   settings,
   backupBusy,
   isOnline,
@@ -117,10 +131,28 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const clientConfigured = isGoogleClientConfigured();
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [profitPeriod, setProfitPeriod] = useState<'month' | 'all'>('month');
   const [firstBizName, setFirstBizName] = useState('');
   const [firstBizError, setFirstBizError] = useState('');
   const [creatingBiz, setCreatingBiz] = useState(false);
-  const [showAllBusinessesTotal, setShowAllBusinessesTotal] = useState(false);
+  const [localShowAllBusinesses, setLocalShowAllBusinesses] = useState(false);
+
+  const showAllBusinessesTotal =
+    typeof showAllBusinesses === 'boolean' ? showAllBusinesses : localShowAllBusinesses;
+  const setShowAllBusinessesTotal = (val: boolean) => {
+    if (onToggleAllBusinesses) onToggleAllBusinesses(val);
+    else setLocalShowAllBusinesses(val);
+  };
+  const isAllBusinessesScope = allBusinesses.length > 1 && showAllBusinessesTotal;
+
+  const scopedCustomers = isAllBusinessesScope ? allCustomers : customers;
+  const scopedLedgerEntries = isAllBusinessesScope ? allLedgerEntries : ledgerEntries;
+  const scopedSuppliers =
+    isAllBusinessesScope && allSuppliers ? allSuppliers : suppliers;
+  const scopedSupplierEntries =
+    isAllBusinessesScope && allSupplierEntries ? allSupplierEntries : supplierEntries;
+  const scopedStockItems =
+    isAllBusinessesScope && allStockItems ? allStockItems : stockItems;
 
   const enrichedCustomers = useMemo(
     () =>
@@ -134,15 +166,43 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const financial = useMemo(
     () =>
       computeFinancialSummary({
-        customers,
-        ledgerEntries,
-        suppliers,
-        supplierEntries,
+        customers: scopedCustomers,
+        ledgerEntries: scopedLedgerEntries,
+        suppliers: scopedSuppliers,
+        supplierEntries: scopedSupplierEntries,
         selectedMonth,
         todayISO: today,
       }),
-    [customers, ledgerEntries, suppliers, supplierEntries, selectedMonth, today]
+    [
+      scopedCustomers,
+      scopedLedgerEntries,
+      scopedSuppliers,
+      scopedSupplierEntries,
+      selectedMonth,
+      today,
+    ]
   );
+
+  const activeBizFinancial = useMemo(() => {
+    if (!isAllBusinessesScope) return financial;
+    return computeFinancialSummary({
+      customers,
+      ledgerEntries,
+      suppliers,
+      supplierEntries,
+      selectedMonth,
+      todayISO: today,
+    });
+  }, [
+    isAllBusinessesScope,
+    financial,
+    customers,
+    ledgerEntries,
+    suppliers,
+    supplierEntries,
+    selectedMonth,
+    today,
+  ]);
 
   const metrics = useMemo(() => {
     const dueToday = enrichedCustomers
@@ -156,22 +216,26 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     return {
       dueToday,
       overdue,
-      dueTodayTotal: financial.dueTodayTotal,
-      overdueTotal: financial.overdueTotal,
+      dueTodayTotal: activeBizFinancial.dueTodayTotal,
+      overdueTotal: activeBizFinancial.overdueTotal,
     };
-  }, [enrichedCustomers, financial.dueTodayTotal, financial.overdueTotal]);
+  }, [enrichedCustomers, activeBizFinancial.dueTodayTotal, activeBizFinancial.overdueTotal]);
 
-  const { totalStockValue, activeStockItemsCount } = useMemo(() => {
-    const active = stockItems.filter((i) => !i.deletedAt);
+  const { totalStockValue, activeStockItemsCount, expectedProfitSummary } = useMemo(() => {
+    const active = scopedStockItems.filter((i) => !i.deletedAt);
+    const availMap = buildAvailableQtyMap(active, scopedLedgerEntries, {
+      supplierEntries: scopedSupplierEntries,
+    });
     return {
       totalStockValue: computeBusinessTotalStockValue(
         active,
-        ledgerEntries,
-        supplierEntries
+        scopedLedgerEntries,
+        scopedSupplierEntries
       ),
       activeStockItemsCount: active.length,
+      expectedProfitSummary: computeExpectedStockProfit(active, availMap),
     };
-  }, [stockItems, ledgerEntries, supplierEntries]);
+  }, [scopedStockItems, scopedLedgerEntries, scopedSupplierEntries]);
 
   const [selectedYear, selectedMonthNum] = selectedMonth.split('-');
   const currentYearNum = Number(today.slice(0, 4));
@@ -180,16 +244,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   );
 
   const combinedAllBusinesses = useMemo(() => {
-    if (allBusinesses.length <= 1 || !showAllBusinessesTotal) return null;
-    const totalReceivable = allCustomers.reduce(
-      (sum, c) => sum + computeCustomerLedger(c, allLedgerEntries, today).receivable,
-      0
-    );
-    const monthCollection = allLedgerEntries
-      .filter((e) => e.type === 'got' && e.date.startsWith(selectedMonth))
-      .reduce((sum, e) => sum + e.amount, 0);
-    return { totalReceivable, monthCollection };
-  }, [allBusinesses.length, showAllBusinessesTotal, allCustomers, allLedgerEntries, today, selectedMonth]);
+    if (!isAllBusinessesScope) return null;
+    return {
+      totalReceivable: financial.totalReceivable,
+      monthCollection: financial.monthCollection,
+    };
+  }, [isAllBusinessesScope, financial.totalReceivable, financial.monthCollection]);
 
   // FIRST LAUNCH: Ask ONLY for the business name (+ Restore from Google Drive or Try sample)
   if (!activeBusiness) {
@@ -634,113 +694,204 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </div>
       )}
 
-      {/* Monthly Profit & Financial Summary Header + Month Filter */}
+      {/* Profit & Financial Summary Header + Period Switch + Month Filter */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div>
           <h2 className="text-sm sm:text-base font-bold text-[var(--theme-text)]">
             {td.financialOverviewHeading}
           </h2>
           <p className="text-xs text-[var(--theme-text-muted)]">
-            {td.selectedMonthLabel} {formatMonthLabel(selectedMonth, lang)}
+            {profitPeriod === 'month'
+              ? `${td.selectedMonthLabel} ${formatMonthLabel(selectedMonth, lang)}`
+              : td.periodAllTime}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <select
-            aria-label={t.reports.monthLabel}
-            value={selectedMonthNum}
-            onChange={(e) => setSelectedMonth(`${selectedYear}-${e.target.value}`)}
-            className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-sm font-semibold text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)]"
+          {/* Period switch: This month / All time */}
+          <div
+            role="group"
+            aria-label={td.financialOverviewHeading}
+            className="inline-flex rounded-xl border border-[#CBD5E1] bg-white p-0.5"
           >
-            {t.months.map((mName, idx) => {
-              const mm = String(idx + 1).padStart(2, '0');
-              return (
-                <option key={mm} value={mm}>
-                  {mName}
-                </option>
-              );
-            })}
-          </select>
-          <select
-            aria-label={t.reports.yearLabel}
-            dir="ltr"
-            value={selectedYear}
-            onChange={(e) => setSelectedMonth(`${e.target.value}-${selectedMonthNum}`)}
-            className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-sm font-num font-semibold text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)]"
-          >
-            {yearOptions.map((yr) => (
-              <option key={yr} value={yr}>
-                {yr}
-              </option>
-            ))}
-          </select>
+            <button
+              type="button"
+              onClick={() => setProfitPeriod('month')}
+              aria-pressed={profitPeriod === 'month'}
+              data-testid="profit-period-month"
+              className={`min-h-[36px] px-2.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                profitPeriod === 'month'
+                  ? 'bg-[var(--theme-primary)] text-white'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
+              }`}
+            >
+              {td.periodThisMonth}
+            </button>
+            <button
+              type="button"
+              onClick={() => setProfitPeriod('all')}
+              aria-pressed={profitPeriod === 'all'}
+              data-testid="profit-period-all"
+              className={`min-h-[36px] px-2.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                profitPeriod === 'all'
+                  ? 'bg-[var(--theme-primary)] text-white'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
+              }`}
+            >
+              {td.periodAllTime}
+            </button>
+          </div>
+
+          {profitPeriod === 'month' && (
+            <>
+              <select
+                aria-label={t.reports.monthLabel}
+                value={selectedMonthNum}
+                onChange={(e) => setSelectedMonth(`${selectedYear}-${e.target.value}`)}
+                className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-sm font-semibold text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)]"
+              >
+                {t.months.map((mName, idx) => {
+                  const mm = String(idx + 1).padStart(2, '0');
+                  return (
+                    <option key={mm} value={mm}>
+                      {mName}
+                    </option>
+                  );
+                })}
+              </select>
+              <select
+                aria-label={t.reports.yearLabel}
+                dir="ltr"
+                value={selectedYear}
+                onChange={(e) => setSelectedMonth(`${e.target.value}-${selectedMonthNum}`)}
+                className="min-h-[40px] rounded-xl border border-[#CBD5E1] bg-white px-2.5 text-sm font-num font-semibold text-[var(--theme-text)] focus:outline-none focus:border-[var(--theme-primary)]"
+              >
+                {yearOptions.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
         </div>
       </div>
 
-      {/* 8 Financial KPI Cards (Profit, Sales, Purchases, Collection, Receivables, Payables, Due Today, Overdue) */}
+      {/* Financial KPI Cards (Profit, Sales, Purchases, Collection, Receivables, Payables, Stock, Expected Profit, Due Today, Overdue) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        {/* Monthly Profit */}
+        {/* Total Profit (before expenses) */}
+        {(() => {
+          const isMonth = profitPeriod === 'month';
+          const periodProfit = isMonth ? financial.monthTotalProfit : financial.allTimeTotalProfit;
+          const periodWithCost = isMonth
+            ? financial.salesWithCostInMonth
+            : financial.allTimeSalesWithCostCount;
+          const periodWithoutCostAmount = isMonth
+            ? financial.monthSalesWithoutCostAmount
+            : financial.allTimeSalesWithoutCostAmount;
+          const isLoss = periodWithCost > 0 && periodProfit < 0;
+          const periodLabel = isMonth
+            ? selectedMonth === currentMonth
+              ? `${td.periodThisMonth} · ${formatMonthLabel(selectedMonth, lang)}`
+              : formatMonthLabel(selectedMonth, lang)
+            : td.periodAllTime;
+          return (
+            <div
+              data-testid="dashboard-profit-card"
+              className={`rounded-2xl border p-3 sm:p-4 min-w-0 ${
+                isLoss
+                  ? 'bg-[var(--card-overdue-bg)] border-[var(--card-overdue-border)] text-[var(--card-overdue-fg)]'
+                  : 'bg-[var(--card-profit-bg)] border-[var(--card-profit-border)] text-[var(--card-profit-fg)]'
+              }`}
+            >
+              <p className="text-xs font-bold leading-snug break-words opacity-90">
+                {td.totalProfitBeforeExpensesLabel}
+              </p>
+              <p
+                data-testid="dashboard-profit-period"
+                className="mt-0.5 text-[11px] font-semibold leading-snug break-words opacity-80"
+              >
+                {periodLabel}
+              </p>
+              <p
+                className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
+                dir="ltr"
+                data-testid="dashboard-profit-value"
+              >
+                {periodWithCost > 0 ? formatPKR(periodProfit) : '—'}
+              </p>
+              {isMonth && periodWithCost > 0 && (
+                <p className="mt-1 text-[11px] leading-snug break-words opacity-85">
+                  {td.kpiMarkupProfitSub(formatPKR(financial.monthlyProfit))}
+                </p>
+              )}
+              {periodWithoutCostAmount > 0 ? (
+                <p
+                  data-testid="dashboard-sales-without-cost"
+                  className="mt-1 text-[11px] leading-snug break-words font-semibold text-[#7A4B00]"
+                >
+                  {td.salesWithoutCostAmountLine(formatPKR(periodWithoutCostAmount))}
+                </p>
+              ) : periodWithCost === 0 ? (
+                <p className="mt-1 text-[11px] leading-snug break-words opacity-80">
+                  {td.noCostSalesPeriod}
+                </p>
+              ) : null}
+            </div>
+          );
+        })()}
+
+        {/* Total Sales */}
         <div
-          className={`rounded-2xl border p-3 sm:p-4 min-w-0 ${
-            financial.salesWithCostInMonth > 0 && financial.monthlyProfit < 0
-              ? 'bg-[var(--card-overdue-bg)] border-[var(--card-overdue-border)] text-[var(--card-overdue-fg)]'
-              : 'bg-[var(--card-profit-bg)] border-[var(--card-profit-border)] text-[var(--card-profit-fg)]'
-          }`}
+          data-testid="dashboard-sales-card"
+          className="rounded-2xl bg-[var(--card-sales-bg)] border border-[var(--card-sales-border)] text-[var(--card-sales-fg)] p-3 sm:p-4 min-w-0"
         >
           <p className="text-xs font-bold leading-snug break-words opacity-90">
-            {td.kpiMonthlyProfit}
+            {profitPeriod === 'month' ? td.kpiMonthSales : td.totalSalesPeriodLabel}
           </p>
           <p
             className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
+            data-testid="dashboard-sales-value"
           >
-            {financial.salesWithCostInMonth > 0
-              ? formatPKR(financial.monthlyProfit)
-              : '—'}
+            {formatPKR(profitPeriod === 'month' ? financial.monthSales : financial.allTimeSales)}
           </p>
-          <p className="mt-1 text-[11px] leading-snug break-words opacity-85">
-            {td.kpiProfitExplain}
-          </p>
-          {financial.salesWithoutCostInMonth > 0 ? (
-            <p className="mt-0.5 text-[11px] leading-snug break-words font-semibold text-[#7A4B00]">
-              {td.costNotEnteredForSales(financial.salesWithoutCostInMonth)}
+          {profitPeriod === 'month' ? (
+            <>
+              <p className="mt-1 text-[11px] leading-snug break-words opacity-85">
+                {td.kpiSalesExplain}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug break-words opacity-80">
+                {td.kpiAllTimeSalesSub(formatPKR(financial.allTimeSales))}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-[11px] leading-snug break-words opacity-85">
+              {td.periodAllTime}
             </p>
-          ) : financial.salesWithCostInMonth === 0 ? (
-            <p className="mt-0.5 text-[11px] leading-snug break-words opacity-80">
-              {td.noCostSalesYet}
-            </p>
-          ) : null}
+          )}
         </div>
 
-        {/* Monthly Sales (+ All-Time Sales) */}
-        <div className="rounded-2xl bg-[var(--card-sales-bg)] border border-[var(--card-sales-border)] text-[var(--card-sales-fg)] p-3 sm:p-4 min-w-0">
-          <p className="text-xs font-bold leading-snug break-words opacity-90">{td.kpiMonthSales}</p>
-          <p
-            className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
-            dir="ltr"
-          >
-            {formatPKR(financial.monthSales)}
-          </p>
-          <p className="mt-1 text-[11px] leading-snug break-words opacity-85">
-            {td.kpiSalesExplain}
-          </p>
-          <p className="mt-0.5 text-[11px] leading-snug break-words opacity-80">
-            {td.kpiAllTimeSalesSub(formatPKR(financial.allTimeSales))}
-          </p>
-        </div>
-
-        {/* Monthly Purchases (+ All-Time Purchases) */}
-        <div className="rounded-2xl bg-[var(--card-purchases-bg)] border border-[var(--card-purchases-border)] text-[var(--card-purchases-fg)] p-3 sm:p-4 min-w-0">
+        {/* Total Purchases */}
+        <div
+          data-testid="dashboard-purchases-card"
+          className="rounded-2xl bg-[var(--card-purchases-bg)] border border-[var(--card-purchases-border)] text-[var(--card-purchases-fg)] p-3 sm:p-4 min-w-0"
+        >
           <p className="text-xs font-bold leading-snug break-words opacity-90">
-            {td.kpiMonthPurchases}
+            {profitPeriod === 'month' ? td.kpiMonthPurchases : td.totalPurchasesPeriodLabel}
           </p>
           <p
             className="mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words"
             dir="ltr"
+            data-testid="dashboard-purchases-value"
           >
-            {formatPKR(financial.monthPurchases)}
+            {formatPKR(
+              profitPeriod === 'month' ? financial.monthPurchases : financial.allTimePurchases
+            )}
           </p>
           <p className="mt-1 text-xs leading-snug break-words opacity-85">
-            {td.kpiAllTimePurchasesSub(formatPKR(financial.allTimePurchases))}
+            {profitPeriod === 'month'
+              ? td.kpiAllTimePurchasesSub(formatPKR(financial.allTimePurchases))
+              : td.periodAllTime}
           </p>
         </div>
 
@@ -803,6 +954,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <button
             type="button"
             onClick={onOpenStock}
+            data-testid="dashboard-stock-card"
             className="text-start rounded-2xl bg-[var(--card-balance-bg)] border border-[var(--card-balance-border)] text-[var(--card-balance-fg)] hover:brightness-[0.98] transition p-3 sm:p-4 min-w-0 flex flex-col justify-start"
           >
             <p className="text-xs font-bold leading-snug break-words opacity-90">
@@ -819,6 +971,70 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             </p>
           </button>
         )}
+
+        {/* Expected Profit Card (separate estimate, NEVER added to actual profit) */}
+        {(() => {
+          const isExpLoss =
+            expectedProfitSummary.includedItemsCount > 0 &&
+            expectedProfitSummary.expectedProfit < 0;
+          const cardClasses = `text-start rounded-2xl border-2 border-dashed p-3 sm:p-4 min-w-0 flex flex-col justify-start ${
+            isExpLoss
+              ? 'bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]'
+              : 'bg-[#EEF2FF] border-[#C7D2FE] text-[#1E1B4B]'
+          }`;
+          const cardContent = (
+            <>
+              <p className="text-xs font-bold leading-snug break-words opacity-95">
+                {isExpLoss ? t.stock.expectedLossLabel : t.stock.expectedProfitLabel}
+              </p>
+              <p
+                data-testid="dashboard-expected-profit-value"
+                dir="ltr"
+                className={`mt-1.5 text-[15px] min-[360px]:text-lg sm:text-2xl font-extrabold font-num leading-tight break-words ${
+                  isExpLoss
+                    ? 'text-[#B91C1C]'
+                    : expectedProfitSummary.includedItemsCount > 0
+                    ? 'text-[#312E81]'
+                    : 'text-[#64748B]'
+                }`}
+              >
+                {expectedProfitSummary.includedItemsCount > 0
+                  ? formatPKR(expectedProfitSummary.expectedProfit)
+                  : '—'}
+              </p>
+              <p
+                data-testid="dashboard-expected-profit-sub"
+                className="mt-1 text-[11px] leading-snug break-words opacity-85"
+              >
+                {td.expectedProfitCardSub}
+              </p>
+              {expectedProfitSummary.skippedMissingPriceCount > 0 && (
+                <p
+                  data-testid="dashboard-expected-profit-skipped"
+                  className="mt-1 text-[11px] font-semibold leading-snug break-words text-[#92400E]"
+                >
+                  {t.stock.skippedMissingPriceNote(
+                    expectedProfitSummary.skippedMissingPriceCount
+                  )}
+                </p>
+              )}
+            </>
+          );
+          return onOpenStock ? (
+            <button
+              type="button"
+              onClick={onOpenStock}
+              data-testid="dashboard-expected-profit-card"
+              className={`${cardClasses} hover:brightness-[0.98] transition`}
+            >
+              {cardContent}
+            </button>
+          ) : (
+            <div data-testid="dashboard-expected-profit-card" className={cardClasses}>
+              {cardContent}
+            </div>
+          );
+        })()}
 
         {/* Due Today (Always amber across themes) */}
         <div className="rounded-2xl bg-[var(--card-due-today-bg)] border border-[var(--card-due-today-border)] text-[var(--card-due-today-fg)] p-3 sm:p-4 min-w-0">

@@ -314,6 +314,14 @@ export interface TranslationStrings {
     kpiTotalPayables: string;
     suppliersWithBalance: (count: number) => string;
     kpiMonthlyDue: string;
+    periodThisMonth: string;
+    periodAllTime: string;
+    totalProfitBeforeExpensesLabel: string;
+    totalSalesPeriodLabel: string;
+    totalPurchasesPeriodLabel: string;
+    salesWithoutCostAmountLine: (amount: string) => string;
+    noCostSalesPeriod: string;
+    expectedProfitCardSub: string;
   };
 
   customers: {
@@ -657,6 +665,8 @@ export interface TranslationStrings {
     newItemDuplicatePrompt: (name: string, size?: string) => string;
     useExistingItemBtn: string;
     notAddedToStock: string;
+    salePricePerUnitLabel: string;
+    salePriceBelowPurchaseWarning: string;
   };
 
   entryDetails: {
@@ -741,6 +751,13 @@ export interface TranslationStrings {
     profitNoteFallback: string;
     feedbackShared: string;
     feedbackDownloaded: string;
+    periodThisMonth: string;
+    periodAllTime: string;
+    totalProfitBeforeExpensesLabel: string;
+    totalSalesPeriodLabel: string;
+    totalPurchasesPeriodLabel: string;
+    salesWithoutCostAmountLine: (amount: string) => string;
+    noCostSalesPeriod: string;
   };
 
   stock: {
@@ -789,6 +806,16 @@ export interface TranslationStrings {
     statusNormal: string;
     statusLow: string;
     statusOut: string;
+    expectedProfitBoxTitle: string;
+    expectedProfitLabel: string;
+    expectedLossLabel: string;
+    stockValueAtSalePriceLabel: string;
+    expectedProfitSeparateNote: string;
+    skippedMissingPriceNote: (count: number) => string;
+    lossBadgeLabel: string;
+    lossPerItemNote: (amount: string) => string;
+    lossItemsCountNote: (count: number) => string;
+    noExpectedProfitItems: string;
     units: Record<string, string>;
   };
 
@@ -1718,6 +1745,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       kpiTotalPayables: 'کل دینا ہے (سپلائرز)',
       suppliersWithBalance: (count) => `${count} سپلائرز واجب الادا`,
       kpiMonthlyDue: 'ماہانہ واجب / زائد المیعاد',
+      periodThisMonth: 'اس ماہ',
+      periodAllTime: 'کل (اب تک)',
+      totalProfitBeforeExpensesLabel: 'کل منافع (اخراجات سے پہلے)',
+      totalSalesPeriodLabel: 'کل فروخت',
+      totalPurchasesPeriodLabel: 'کل خریداری',
+      salesWithoutCostAmountLine: (amount) =>
+        `بغیر لاگت فروخت: ${amount} (منافع میں شامل نہیں)`,
+      expectedProfitCardSub: 'اگر باقی سٹاک فروخت قیمت پر بکے',
+      noCostSalesPeriod: 'اس مدت میں لاگت والی کوئی فروخت نہیں',
     },
 
     customers: {
@@ -2067,6 +2103,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `"${name}${size ? ` (${size})` : ''}" اس کاروبار میں پہلے سے موجود ہے۔`,
       useExistingItemBtn: 'موجودہ استعمال کریں',
       notAddedToStock: 'سٹاک میں شامل نہیں',
+      salePricePerUnitLabel: 'فروخت قیمت / یونٹ (اختیاری)',
+      salePriceBelowPurchaseWarning: 'فروخت قیمت خرید قیمت سے کم ہے',
     },
 
     entryDetails: {
@@ -2176,6 +2214,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'لاگت درج نہ ہونے والی فروخت منافع میں شامل نہیں ہوتیں۔',
       feedbackShared: 'ماہانہ رپورٹ تصویر شیئر کے لیے تیار ہے',
       feedbackDownloaded: 'ماہانہ رپورٹ تصویر محفوظ ہو گئی',
+      periodThisMonth: 'اس ماہ',
+      periodAllTime: 'کل (اب تک)',
+      totalProfitBeforeExpensesLabel: 'کل منافع (اخراجات سے پہلے)',
+      totalSalesPeriodLabel: 'کل فروخت',
+      totalPurchasesPeriodLabel: 'کل خریداری',
+      salesWithoutCostAmountLine: (amount) =>
+        `بغیر لاگت فروخت: ${amount} (منافع میں شامل نہیں)`,
+      noCostSalesPeriod: 'اس مدت میں لاگت والی کوئی فروخت نہیں',
     },
 
     stock: {
@@ -2224,6 +2270,18 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       statusNormal: 'ٹھیک',
       statusLow: 'کم سٹاک',
       statusOut: 'ختم',
+      expectedProfitBoxTitle: 'متوقع منافع اگر باقی سٹاک فروخت قیمت پر بکے',
+      expectedProfitLabel: 'متوقع منافع',
+      expectedLossLabel: 'متوقع نقصان',
+      stockValueAtSalePriceLabel: 'فروخت قیمت پر سٹاک کی مالیت',
+      expectedProfitSeparateNote: 'الگ اندازہ — اصل منافع میں شامل نہیں۔',
+      skippedMissingPriceNote: (count) =>
+        `${count} آئٹمز شامل نہیں (خرید یا فروخت قیمت درج نہیں)`,
+      lossBadgeLabel: 'نقصان',
+      lossPerItemNote: (amount) => `متوقع نقصان: ${amount}`,
+      lossItemsCountNote: (count) =>
+        `${count} آئٹمز کی فروخت قیمت خرید قیمت سے کم ہے (نقصان کے طور پر شامل)`,
+      noExpectedProfitItems: 'متوقع منافع دیکھنے کے لیے سٹاک آئٹمز میں خرید اور فروخت قیمت درج کریں۔',
       units: {
         pcs: 'Pieces (pcs)',
         suit: 'سوٹ (Suit)',
@@ -3346,6 +3404,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       kpiTotalPayables: 'Kul Dena Hai (Suppliers)',
       suppliersWithBalance: (count) => `${count} suppliers baqaya`,
       kpiMonthlyDue: 'Mahana Wajib / Late',
+      periodThisMonth: 'Is mah',
+      periodAllTime: 'All time',
+      totalProfitBeforeExpensesLabel: 'Kul Munafa (akhrajaat se pehle)',
+      totalSalesPeriodLabel: 'Kul Farokht',
+      totalPurchasesPeriodLabel: 'Kul Kharidari',
+      salesWithoutCostAmountLine: (amount) =>
+        `Bina laagat farokht: ${amount} (munafa mein shamil nahi)`,
+      expectedProfitCardSub: 'Agar baqi stock farokht qeemat par bike',
+      noCostSalesPeriod: 'Is muddat mein laagat wali koi farokht nahi',
     },
 
     customers: {
@@ -3694,6 +3761,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `"${name}${size ? ` (${size})` : ''}" is karobar mein pehle se mojood hai.`,
       useExistingItemBtn: 'Mojooda istemal karein',
       notAddedToStock: 'Stock mein shamil nahi',
+      salePricePerUnitLabel: 'Sale qeemat / unit (ikhtiyari)',
+      salePriceBelowPurchaseWarning: 'Sale qeemat khareed qeemat se kam hai',
     },
 
     entryDetails: {
@@ -3803,6 +3872,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'Bina laagat wali farokht munafa mein shamil nahi hoti.',
       feedbackShared: 'Mahana report image share ke liye tayyar hai',
       feedbackDownloaded: 'Mahana report image save ho gayi',
+      periodThisMonth: 'Is mah',
+      periodAllTime: 'All time',
+      totalProfitBeforeExpensesLabel: 'Kul Munafa (akhrajaat se pehle)',
+      totalSalesPeriodLabel: 'Kul Farokht',
+      totalPurchasesPeriodLabel: 'Kul Kharidari',
+      salesWithoutCostAmountLine: (amount) =>
+        `Bina laagat farokht: ${amount} (munafa mein shamil nahi)`,
+      noCostSalesPeriod: 'Is muddat mein laagat wali koi farokht nahi',
     },
 
     stock: {
@@ -3851,6 +3928,18 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       statusNormal: 'Theek',
       statusLow: 'Kam Stock',
       statusOut: 'Khatam',
+      expectedProfitBoxTitle: 'Mutawaqqa munafa agar baqi stock farokht qeemat par bike',
+      expectedProfitLabel: 'Mutawaqqa munafa',
+      expectedLossLabel: 'Mutawaqqa nuqsan',
+      stockValueAtSalePriceLabel: 'Farokht qeemat par stock ki maliyat',
+      expectedProfitSeparateNote: 'Alag andaza — asal munafa mein shamil nahi.',
+      skippedMissingPriceNote: (count) =>
+        `${count} items chhoray gaye (khareed ya farokht qeemat darj nahi)`,
+      lossBadgeLabel: 'Nuqsan',
+      lossPerItemNote: (amount) => `Mutawaqqa nuqsan: ${amount}`,
+      lossItemsCountNote: (count) =>
+        `${count} items ki farokht qeemat khareed qeemat se kam hai (nuqsan shamil)`,
+      noExpectedProfitItems: 'Mutawaqqa munafa dekhne ke liye items mein khareed aur farokht qeemat darj karein.',
       units: {
         pcs: 'Pieces (pcs)',
         suit: 'Suit',
@@ -4976,6 +5065,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       kpiTotalPayables: 'Total Payables (Suppliers)',
       suppliersWithBalance: (count) => `${count} suppliers payable`,
       kpiMonthlyDue: 'Monthly Due / Overdue',
+      periodThisMonth: 'This month',
+      periodAllTime: 'All time',
+      totalProfitBeforeExpensesLabel: 'Total Profit (before expenses)',
+      totalSalesPeriodLabel: 'Total Sales',
+      totalPurchasesPeriodLabel: 'Total Purchases',
+      salesWithoutCostAmountLine: (amount) =>
+        `Sales without cost: ${amount} (not in profit)`,
+      expectedProfitCardSub: 'If remaining stock sells at sale price',
+      noCostSalesPeriod: 'No sales with cost price in this period',
     },
 
     customers: {
@@ -5329,6 +5427,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `"${name}${size ? ` (${size})` : ''}" already exists in this business.`,
       useExistingItemBtn: 'Use existing',
       notAddedToStock: 'Not added to stock',
+      salePricePerUnitLabel: 'Sale price / unit (optional)',
+      salePriceBelowPurchaseWarning: 'Sale price is below purchase price',
     },
 
     entryDetails: {
@@ -5439,6 +5539,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'Sales without a cost price entered are excluded from profit calculations.',
       feedbackShared: 'Monthly report image ready to share',
       feedbackDownloaded: 'Monthly report image saved',
+      periodThisMonth: 'This month',
+      periodAllTime: 'All time',
+      totalProfitBeforeExpensesLabel: 'Total Profit (before expenses)',
+      totalSalesPeriodLabel: 'Total Sales',
+      totalPurchasesPeriodLabel: 'Total Purchases',
+      salesWithoutCostAmountLine: (amount) =>
+        `Sales without cost: ${amount} (not in profit)`,
+      noCostSalesPeriod: 'No sales with cost price in this period',
     },
 
     stock: {
@@ -5487,6 +5595,18 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       statusNormal: 'Normal',
       statusLow: 'Low Stock',
       statusOut: 'Out of Stock',
+      expectedProfitBoxTitle: 'Expected profit if remaining stock sells at sale price',
+      expectedProfitLabel: 'Expected profit',
+      expectedLossLabel: 'Expected loss',
+      stockValueAtSalePriceLabel: 'Stock value at sale price',
+      expectedProfitSeparateNote: 'Separate estimate — never added to actual profit.',
+      skippedMissingPriceNote: (count) =>
+        `${count} ${count === 1 ? 'item' : 'items'} skipped (missing purchase or sale price)`,
+      lossBadgeLabel: 'Loss',
+      lossPerItemNote: (amount) => `Expected loss: ${amount}`,
+      lossItemsCountNote: (count) =>
+        `${count} ${count === 1 ? 'item priced' : 'items priced'} below purchase price (included as loss)`,
+      noExpectedProfitItems: 'Enter both purchase and sale prices on stocked items to see expected profit.',
       units: {
         pcs: 'Pieces (pcs)',
         suit: 'Suit',
@@ -6610,6 +6730,15 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       kpiTotalPayables: 'سوداګرو ته باقي',
       suppliersWithBalance: (count) => `${count} سوداګرو ته باقي`,
       kpiMonthlyDue: 'د میاشتې / ناوخته قسط',
+      periodThisMonth: 'دا میاشت',
+      periodAllTime: 'ټول وخت',
+      totalProfitBeforeExpensesLabel: 'ټوله ګټه (له لګښتونو مخکې)',
+      totalSalesPeriodLabel: 'ټول پلور',
+      totalPurchasesPeriodLabel: 'ټول اخیستل',
+      salesWithoutCostAmountLine: (amount) =>
+        `بې له لاګت پلور: ${amount} (په ګټه کې نه دي)`,
+      expectedProfitCardSub: 'که پاتې سټاک د خرڅلاو په بیه وپلورل شي',
+      noCostSalesPeriod: 'په دې موده کې د اخیستلو بیې والا پلور نشته',
     },
 
     customers: {
@@ -6963,6 +7092,8 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         `"${name}${size ? ` (${size})` : ''}" په دې کاروبار کې مخکې له مخکې شته.`,
       useExistingItemBtn: 'موجود وکاروئ',
       notAddedToStock: 'په سټاک کې ندی شامل',
+      salePricePerUnitLabel: 'د پلور بیه / واحد (اختیاري)',
+      salePriceBelowPurchaseWarning: 'د پلور بیه د پیرود له بیې کمه ده',
     },
 
     entryDetails: {
@@ -7073,6 +7204,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
         'هغه پلورنه چې د اخیستلو بیه یې نه وي لیکل شوې د ګټې په حساب کې نه راځي.',
       feedbackShared: 'د راپور انځور د لېږلو لپاره چمتو دی',
       feedbackDownloaded: 'د راپور انځور خوندي شو',
+      periodThisMonth: 'دا میاشت',
+      periodAllTime: 'ټول وخت',
+      totalProfitBeforeExpensesLabel: 'ټوله ګټه (له لګښتونو مخکې)',
+      totalSalesPeriodLabel: 'ټول پلور',
+      totalPurchasesPeriodLabel: 'ټول اخیستل',
+      salesWithoutCostAmountLine: (amount) =>
+        `بې له لاګت پلور: ${amount} (په ګټه کې نه دي)`,
+      noCostSalesPeriod: 'په دې موده کې د اخیستلو بیې والا پلور نشته',
     },
 
     stock: {
@@ -7121,6 +7260,18 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       statusNormal: 'سم',
       statusLow: 'کم سټاک',
       statusOut: 'ختم',
+      expectedProfitBoxTitle: 'تمه کېدونکې ګټه که پاتې سټاک د خرڅلاو په بیه وپلورل شي',
+      expectedProfitLabel: 'تمه کېدونکې ګټه',
+      expectedLossLabel: 'تمه کېدونکی تاوان',
+      stockValueAtSalePriceLabel: 'د خرڅلاو په بیه د سټاک ارزښت',
+      expectedProfitSeparateNote: 'جلا اټکل — په اصلي ګټه کې نه جمع کېږي.',
+      skippedMissingPriceNote: (count) =>
+        `${count} توکي پریښودل شوي (د پیرودلو یا خرڅلاو بیه نشته)`,
+      lossBadgeLabel: 'تاوان',
+      lossPerItemNote: (amount) => `تمه کېدونکی تاوان: ${amount}`,
+      lossItemsCountNote: (count) =>
+        `د ${count} توکو د خرڅلاو بیه له پیرودلو کمه ده (تاوان شامل دی)`,
+      noExpectedProfitItems: 'د تمه کېدونکې ګټې لپاره په توکو کې د پیرودلو او خرڅلاو بیې ولیکئ.',
       units: {
         pcs: 'Pieces (pcs)',
         suit: 'سوٹ (Suit)',

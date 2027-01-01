@@ -54,6 +54,8 @@ export interface EntryItem {
   unitPrice: number;
   total: number;
   stockItemId?: string;
+  /** Purchase price per unit snapshotted at the time of sale (customer bills only; never shown on receipts/PDF/WhatsApp/SMS) */
+  unitCost?: number;
 }
 
 export interface LedgerEntry {

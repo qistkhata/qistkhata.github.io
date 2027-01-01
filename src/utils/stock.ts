@@ -1,4 +1,4 @@
-import type { LedgerEntry, StockItem, SupplierEntry } from '../types/models';
+import type { EntryItem, LedgerEntry, StockItem, SupplierEntry } from '../types/models';
 
 /**
  * Standard preset units required for inventory items.
@@ -301,6 +301,84 @@ export function computeBusinessTotalStockValue(
   return total;
 }
 
+export interface ExpectedStockProfitSummary {
+  /** Sum of qty * (salePrice - purchasePrice) for active items with qty > 0 and both prices > 0 */
+  expectedProfit: number;
+  /** Sum of qty * salePrice for active items with qty > 0 and salePrice > 0 */
+  stockValueAtSalePrice: number;
+  /** Active items with qty > 0 that have both purchasePrice and salePrice */
+  includedItemsCount: number;
+  /** Active items with qty > 0 missing purchasePrice or salePrice (excluded from expectedProfit) */
+  skippedMissingPriceCount: number;
+  /** Active items with qty > 0 where salePrice < purchasePrice */
+  lossItemsCount: number;
+  /** Item IDs with qty > 0 where salePrice < purchasePrice */
+  lossItemIds: Set<string>;
+  /** Expected profit (negative for loss) keyed by item id */
+  itemExpectedProfitMap: Map<string, number>;
+}
+
+/**
+ * Computes expected profit if remaining stock (qty > 0) sells at each item's salePrice.
+ * - Reuses available quantities derived from openingQty + linked purchases - linked sales.
+ * - Skips items missing either purchasePrice or salePrice (counted in skippedMissingPriceCount).
+ * - Includes items where salePrice < purchasePrice as negative profit (loss) and marks them.
+ * - Separate estimate: NEVER added to actual profit.
+ */
+export function computeExpectedStockProfit(
+  items: ReadonlyArray<StockItem>,
+  availableQtyMap: ReadonlyMap<string, number>
+): ExpectedStockProfitSummary {
+  const isValidPrice = (v: unknown): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+  let expectedProfit = 0;
+  let stockValueAtSalePrice = 0;
+  let includedItemsCount = 0;
+  let skippedMissingPriceCount = 0;
+  let lossItemsCount = 0;
+  const lossItemIds = new Set<string>();
+  const itemExpectedProfitMap = new Map<string, number>();
+
+  for (const item of items) {
+    if (item.deletedAt) continue;
+    const qty = roundStockQty(availableQtyMap.get(item.id) ?? 0);
+    if (qty <= 0) continue;
+
+    const hasPurchase = isValidPrice(item.purchasePrice);
+    const hasSale = isValidPrice(item.salePrice);
+
+    if (hasSale) {
+      stockValueAtSalePrice += qty * item.salePrice!;
+    }
+
+    if (!hasPurchase || !hasSale) {
+      skippedMissingPriceCount += 1;
+      continue;
+    }
+
+    const itemProfit = qty * (item.salePrice! - item.purchasePrice!);
+    expectedProfit += itemProfit;
+    includedItemsCount += 1;
+    itemExpectedProfitMap.set(item.id, Math.round(itemProfit));
+
+    if (item.salePrice! < item.purchasePrice!) {
+      lossItemsCount += 1;
+      lossItemIds.add(item.id);
+    }
+  }
+
+  return {
+    expectedProfit: Math.round(expectedProfit),
+    stockValueAtSalePrice: Math.round(stockValueAtSalePrice),
+    includedItemsCount,
+    skippedMissingPriceCount,
+    lossItemsCount,
+    lossItemIds,
+    itemExpectedProfitMap,
+  };
+}
+
 export type StockQuantityLevel = 'normal' | 'low' | 'out';
 
 /**
@@ -406,4 +484,54 @@ export function formatStockQty(qty: number): string {
   if (!Number.isFinite(qty)) return '0';
   const rounded = roundStockQty(qty);
   return String(rounded);
+}
+
+/**
+ * Computes total bill cost strictly from per-row saved `unitCost` snapshots (qty * unitCost).
+ * - Returns `undefined` if there are no items OR if ANY row has no known positive unitCost
+ *   (e.g., free-text row, stock item without purchase price, or legacy bill item without snapshot).
+ * - Never treats a missing cost as zero and never reads today's stock price.
+ */
+export function computeBillItemsTotalCost(
+  items: ReadonlyArray<EntryItem> | undefined
+): number | undefined {
+  if (!items || items.length === 0) return undefined;
+  let total = 0;
+  for (const item of items) {
+    if (
+      typeof item.qty !== 'number' ||
+      !Number.isFinite(item.qty) ||
+      item.qty <= 0
+    ) {
+      return undefined;
+    }
+    if (
+      typeof item.unitCost !== 'number' ||
+      !Number.isFinite(item.unitCost) ||
+      item.unitCost <= 0
+    ) {
+      return undefined;
+    }
+    total += item.qty * item.unitCost;
+  }
+  const rounded = Math.round(total * 100) / 100;
+  return rounded > 0 ? rounded : undefined;
+}
+
+/**
+ * Deterministic signature of bill items relevant to cost calculation (id, stock link, name, qty, saved unitCost).
+ * Used when editing an existing bill so saved cost is preserved unless items or quantities change.
+ */
+export function getBillItemsCostSignature(
+  items: ReadonlyArray<EntryItem> | undefined
+): string {
+  if (!items || items.length === 0) return '';
+  return items
+    .map(
+      (it) =>
+        `${it.id}:${it.stockItemId || ''}:${(it.name || '').trim()}:${roundStockQty(
+          it.qty
+        )}:${typeof it.unitCost === 'number' && Number.isFinite(it.unitCost) ? it.unitCost : ''}`
+    )
+    .join('|');
 }
